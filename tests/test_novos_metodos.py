@@ -1,4 +1,5 @@
-"""Testes para os métodos adicionados nesta sessão:
+"""Testes de planos empresariais, atualização cadastral e métricas ambientais.
+
 - dados.buscar_plano_empresa
 - dados.atualizar_plano_empresa
 - dados.atualizar_usuario
