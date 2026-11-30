@@ -2,52 +2,116 @@ import 'package:flutter/material.dart';
 
 import '../../../core/formatters/app_formatters.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/finance/finance_data.dart';
+import '../../../shared/widgets/app_states.dart';
 
 class WithdrawalReceipt extends StatelessWidget {
   const WithdrawalReceipt(this.withdrawal, {super.key});
   final SaqueData withdrawal;
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Icon(
-            Icons.receipt_long_outlined,
-            size: 48,
-            color: AppColors.primary,
+  Widget build(BuildContext context) => AppSectionCard(
+    padding: const EdgeInsets.all(22),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(
+              color: AppColors.secondary,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.receipt_long_outlined,
+              size: 28,
+              color: AppColors.primaryDark,
+            ),
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Registro do saque',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 14),
+        Text(
+          'Registro do saque',
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
+        const SizedBox(height: 10),
+        Text(
+          AppFormatters.moeda(withdrawal.valor),
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+            fontWeight: FontWeight.w900,
+            color: AppColors.primaryDark,
           ),
-          const SizedBox(height: 16),
-          Text(
-            AppFormatters.moeda(withdrawal.valor),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium,
+        ),
+        const Divider(height: 28),
+        _LinhaRecibo('Método', withdrawal.metodo),
+        if (withdrawal.titular != null)
+          _LinhaRecibo('Titular', withdrawal.titular!),
+        _LinhaRecibo(
+          'Status',
+          withdrawal.status.isEmpty ? 'Pendente' : withdrawal.status,
+          textoCompleto:
+              'Status: ${withdrawal.status.isEmpty ? 'Pendente' : withdrawal.status}',
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.canvas,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
           ),
-          const SizedBox(height: 24),
-          Text('Método: ${withdrawal.metodo}'),
-          if (withdrawal.titular != null)
-            Text('Titular: ${withdrawal.titular}'),
-          Text(
-            'Status: ${withdrawal.status.isEmpty ? 'Pendente' : withdrawal.status}',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SelectableText(
+                'Protocolo: ${withdrawal.id}',
+                style: AppTextStyles.monoId.copyWith(
+                  fontSize: 12,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Data: ${AppFormatters.dataHoraTexto(withdrawal.dataHora)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textLight,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
-          SelectableText('Protocolo: ${withdrawal.id}'),
-          Text('Data: ${AppFormatters.dataHoraTexto(withdrawal.dataHora)}'),
-          const Divider(height: 32),
-          const Text(
-            'Registro demonstrativo. Não comprova transferência de dinheiro.',
-            textAlign: TextAlign.center,
-          ),
-        ],
+        ),
+        const Divider(height: 28),
+        const Text(
+          'Registro demonstrativo. Não comprova transferência de dinheiro.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12, color: AppColors.textLight),
+        ),
+      ],
+    ),
+  );
+}
+
+class _LinhaRecibo extends StatelessWidget {
+  const _LinhaRecibo(this.rotulo, this.valor, {this.textoCompleto});
+
+  final String rotulo;
+  final String valor;
+  final String? textoCompleto;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      textoCompleto ?? '$rotulo: $valor',
+      style: const TextStyle(
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textDark,
       ),
     ),
   );

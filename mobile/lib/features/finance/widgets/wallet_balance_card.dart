@@ -17,24 +17,39 @@ class WalletBalanceCard extends StatelessWidget {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [AppColors.primaryLight, AppColors.primaryDark],
+        colors: [
+          AppColors.gradientStart,
+          AppColors.gradientMid,
+          AppColors.gradientEnd,
+        ],
       ),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x28195437),
+          blurRadius: 16,
+          offset: Offset(0, 8),
+        ),
+      ],
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           children: [
             Icon(
               Icons.account_balance_wallet_outlined,
-              color: Colors.white,
-              size: 20,
+              color: Colors.white.withValues(alpha: .90),
+              size: 19,
             ),
-            SizedBox(width: 8),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'Saldo disponível',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .90),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ],
@@ -42,21 +57,52 @@ class WalletBalanceCard extends StatelessWidget {
         const SizedBox(height: 10),
         Text(
           AppFormatters.moeda(wallet.saldo),
-          style: Theme.of(context).textTheme.headlineMedium
-              ?.copyWith(color: Colors.white, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          '${wallet.pontos} EcoPontos acumulados',
-          style: const TextStyle(
+          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
             color: Colors.white,
-            fontWeight: FontWeight.w700,
+            fontSize: 32,
+            fontWeight: FontWeight.w900,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          '${wallet.pontosPorReal} pontos = R\$ 1,00',
-          style: const TextStyle(color: Colors.white),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .14),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: Colors.white.withValues(alpha: .22)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.auto_awesome_outlined,
+                color: AppColors.gold,
+                size: 17,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${wallet.pontos} EcoPontos acumulados',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      '${wallet.pontosPorReal} pontos = R\$ 1,00',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: .85),
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     ),

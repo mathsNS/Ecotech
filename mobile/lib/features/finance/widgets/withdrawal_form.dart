@@ -150,6 +150,7 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                                   width: width,
                                   child: OutlinedButton(
                                     style: OutlinedButton.styleFrom(
+                                      shape: const StadiumBorder(),
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 4,
                                       ),

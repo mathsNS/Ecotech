@@ -9,15 +9,15 @@ import 'package:go_router/go_router.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../data/dashboard/dashboard_data.dart';
 
-const _background = AppColors.backgroundAlt;
+const _background = AppColors.canvas;
 const _green = AppColors.primary;
 const _darkGreen = AppColors.primaryDark;
 const _softGreen = AppColors.secondary;
 const _border = AppColors.border;
 const _muted = AppColors.textLight;
-const _gold = Color(0xFFFFD574);
-const _goldSoft = Color(0xFFFFF5D6);
-const _goldText = Color(0xFF6B4A00);
+const _gold = AppColors.gold;
+const _goldSoft = AppColors.goldSoft;
+const _goldText = AppColors.goldText;
 
 class CitizenDashboardView extends StatefulWidget {
   const CitizenDashboardView({
@@ -518,7 +518,7 @@ class _MissionCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '+${mission['recompensa_pontos'] ?? 0} pontos e 4 estrelas',
+                        '+${mission['recompensa_pontos'] ?? 0} EcoPoints ao completar',
                         style: const TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,

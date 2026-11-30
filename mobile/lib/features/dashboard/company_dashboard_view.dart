@@ -7,10 +7,10 @@ import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/dashboard/dashboard_data.dart';
 
-const _pageBackground = Color(0xFFF6F7F8);
-const _cardBorder = Color(0xFFE9EBED);
-const _deepGreen = Color(0xFF1E5D3B);
-const _softGreen = Color(0xFFEAF3EE);
+const _pageBackground = AppColors.canvas;
+const _cardBorder = AppColors.border;
+const _deepGreen = AppColors.primaryDark;
+const _softGreen = AppColors.navSelectedPill;
 
 class CompanyDashboardView extends StatelessWidget {
   const CompanyDashboardView({
@@ -79,7 +79,7 @@ class CompanyDashboardView extends StatelessWidget {
                           SizedBox(width: 10),
                           Expanded(
                             child: _QuickAction(
-                              icon: Icons.nature_people_outlined,
+                              icon: Icons.workspace_premium_outlined,
                               title: 'Seu plano',
                               subtitle: 'Veja e atualize',
                               button: 'Ver planos',
@@ -87,6 +87,13 @@ class CompanyDashboardView extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                      const SizedBox(height: 10),
+                      const _WideQuickAction(
+                        icon: Icons.warehouse_outlined,
+                        title: 'Bases Operacionais',
+                        subtitle: 'Configure raio de coleta, capacidade e atendimento domiciliar',
+                        route: '/empresa/bases',
                       ),
                       const SizedBox(height: 33),
                       const Text(
@@ -895,13 +902,94 @@ class _QuickAction extends StatelessWidget {
   );
 }
 
+class _WideQuickAction extends StatelessWidget {
+  const _WideQuickAction({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.route,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String route;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.background,
+    borderRadius: BorderRadius.circular(19),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(19),
+      onTap: () => context.push(route),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(19),
+          border: Border.all(color: _cardBorder),
+          boxShadow: const [
+            BoxShadow(
+              color: AppColors.cardShadow,
+              blurRadius: 3,
+              offset: Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: const BoxDecoration(
+                color: AppColors.secondary,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: _deepGreen, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AppColors.textMuted,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _CompanyFooter extends StatelessWidget {
   const _CompanyFooter();
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    color: const Color(0xFF111416),
+    color: AppColors.darkFooter,
     padding: const EdgeInsets.fromLTRB(16, 34, 16, 34),
     child: Center(
       child: ConstrainedBox(
@@ -920,7 +1008,7 @@ class _CompanyFooter extends StatelessWidget {
             const Text(
               'Conectamos sua empresa a descartes responsáveis, com rastreabilidade operacional e relatórios ambientais.',
               style: TextStyle(
-                color: Color(0xFFD7D9DA),
+                color: AppColors.footerText,
                 fontSize: 13.5,
                 height: 1.65,
               ),
@@ -950,7 +1038,7 @@ class _CompanyFooter extends StatelessWidget {
             const SizedBox(height: 21),
             Text(
               '© ${DateTime.now().year} EcoTech. Todos os direitos reservados.',
-              style: const TextStyle(color: Color(0xFF9DA1A4), fontSize: 11.5),
+              style: const TextStyle(color: AppColors.footerMuted, fontSize: 11.5),
             ),
           ],
         ),

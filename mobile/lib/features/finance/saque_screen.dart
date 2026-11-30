@@ -90,8 +90,37 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
           'Saque demonstrativo',
           maxLines: 2,
           softWrap: true,
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
         ),
+        actions: [
+          Container(
+            margin: const EdgeInsets.only(right: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.secondary,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.verified_user_outlined,
+                  size: 14,
+                  color: AppColors.primaryDark,
+                ),
+                SizedBox(width: 4),
+                Text(
+                  'Seguro',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         toolbarHeight: 32 + MediaQuery.textScalerOf(context).scale(24),
       ),
       body: !_review
