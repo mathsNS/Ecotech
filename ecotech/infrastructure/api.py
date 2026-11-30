@@ -541,6 +541,20 @@ def criar_blueprint_api_v1(
             and confirmado is not None
             and status_peso == 'pendente_aprovacao'
         )
+        tem_empresa = bool(
+            raw['empresa_responsavel_id'] or solicitacao.ponto_coleta is not None
+        )
+        pode_gerar_qr = (
+            tipo_atual == 'cidadao'
+            and solicitacao.usuario.id == uid_atual
+            and estado_nome == 'Solicitado'
+            and tem_empresa
+        )
+        pode_confirmar_entrega_qr = (
+            tipo_atual == 'empresa'
+            and estado_nome == 'Solicitado'
+            and usuario_pode_operar_solicitacao(_usuario_token_dict(), solicitacao, dados)
+        )
         pode_cancelar = (
             (tipo_atual == 'cidadao' and solicitacao.usuario.id == uid_atual
              and estado_nome in ('Solicitado', 'Buscando Empresa'))
@@ -580,6 +594,12 @@ def criar_blueprint_api_v1(
             'peso_contestacao_motivo': raw['peso_contestacao_motivo'],
             'peso_resolucao_justificativa': raw['peso_resolucao_justificativa'],
             'historico_pesagem': historico_pesagem,
+            'confirmado_cidadao': bool(raw['confirmado_cidadao']),
+            'confirmado_empresa': bool(raw['confirmado_empresa']),
+            'foto_entrega_url': (
+                f'/api/v1/solicitacoes/{solicitacao.id}/fotos/{raw["foto_entrega_id"]}'
+                if raw['foto_entrega_id'] else None
+            ),
             'motivo_cancelamento': raw['motivo_cancelamento'],
             'redespachos_count': int(raw['redespachos_count'] or 0),
             'noshow_count': int(raw['noshow_count'] or 0),
@@ -608,6 +628,8 @@ def criar_blueprint_api_v1(
                 'pode_registrar_noshow': pode_noshow,
                 'pode_responder_peso': pode_responder_peso,
                 'em_disputa_peso': status_peso == 'em_disputa',
+                'pode_gerar_qr': pode_gerar_qr,
+                'pode_confirmar_entrega_qr': pode_confirmar_entrega_qr,
                 'agenda': estado_nome not in estados_finais | {'Cancelado'},
                 'chat': estado_nome not in {'Buscando Empresa', 'Cancelado'},
             },
@@ -1635,6 +1657,85 @@ def criar_blueprint_api_v1(
         return jsonify({
             'itens': servico_excecoes.listar_ocorrencias(solicitacao.id),
         })
+
+    @bp.route('/solicitacoes/<solicitacao_id>/comprovante-entrega', methods=['GET'])
+    @requer_autenticacao_api
+    def comprovante_entrega_api(solicitacao_id):
+        solicitacao = servico_descarte.obter_solicitacao(solicitacao_id)
+        if solicitacao is None:
+            return jsonify({'erro': 'Solicitacao nao encontrada'}), 404
+        tipo = request.usuario_token['tipo']
+        uid = request.usuario_token['sub']
+        if tipo == 'empresa':
+            return jsonify({
+                'erro': 'Apenas o cidadao titular pode consultar o QR Code de entrega'
+            }), 403
+        if tipo == 'cidadao' and solicitacao.usuario.id != uid:
+            return jsonify({'erro': 'Acesso nao autorizado'}), 403
+        try:
+            comp = dados.obter_ou_gerar_comprovante_entrega(
+                solicitacao.id,
+                segredo=str(_chave_jwt() or 'ecotech-entrega-default'),
+            )
+            if comp.get('foto_entrega_id'):
+                comp['foto_entrega_url'] = (
+                    f'/api/v1/solicitacoes/{solicitacao.id}/fotos/{comp["foto_entrega_id"]}'
+                )
+            return jsonify(comp)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/operacoes/<solicitacao_id>/confirmar-entrega', methods=['POST'])
+    @requer_autenticacao_api
+    def confirmar_entrega_antifraude_api(solicitacao_id):
+        bloqueio = _exigir_empresa()
+        if bloqueio:
+            return bloqueio
+        solicitacao, erro = _buscar_operacao_autorizada(solicitacao_id)
+        if erro:
+            return erro
+        try:
+            agora = datetime.now().isoformat(timespec='seconds')
+            if request.content_type and 'multipart/form-data' in request.content_type:
+                codigo = str(request.form.get('codigo') or '').strip()
+                peso_raw = str(request.form.get('peso_kg') or '').strip().replace(',', '.')
+                justificativa = str(request.form.get('justificativa') or '').strip()
+                foto_id = request.form.get('foto_id') or None
+                arquivos = [f for f in request.files.getlist('foto') if f and f.filename]
+                if arquivos:
+                    validadas = _validar_fotos(arquivos[:1])
+                    nome_arq, mime, conteudo = validadas[0]
+                    foto_id = str(uuid.uuid4())
+                    dados.salvar_foto_solicitacao(
+                        foto_id, solicitacao.id, nome_arq, mime, conteudo, agora
+                    )
+            else:
+                payload = request.get_json(silent=True) or {}
+                codigo = str(payload.get('codigo') or '').strip()
+                peso_raw = str(payload.get('peso_kg') or '').strip().replace(',', '.')
+                justificativa = str(payload.get('justificativa') or '').strip()
+                foto_id = payload.get('foto_id') or None
+
+            peso_val = float(peso_raw) if peso_raw else None
+            res = dados.confirmar_entrega_antifraude(
+                solicitacao_id=solicitacao.id,
+                empresa_id=request.usuario_token['sub'],
+                codigo_informado=codigo,
+                foto_entrega_id=foto_id,
+                peso_aferido_kg=peso_val,
+                justificativa_peso=justificativa,
+                agora=agora,
+            )
+            servico_descarte._sincronizar_solicitacoes_com_banco()
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except (TypeError, ValueError) as exc:
+            return jsonify({'erro': str(exc)}), 400
 
     @bp.route('/solicitacoes/<solicitacao_id>/fotos/<foto_id>', methods=['GET'])
     @requer_autenticacao_api
