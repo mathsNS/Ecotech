@@ -618,10 +618,10 @@ def test_operacao_exige_peso_avalia_produto_e_gera_mtr(client):
     assert sem_peso.status_code == 400
     aferido = client.post(
         f'/api/v1/operacoes/{solicitacao_id}/peso',
-        headers=empresa, json={'peso_kg': '2,75'},
+        headers=empresa, json={'peso_kg': '0,44'},
     )
     assert aferido.status_code == 200, aferido.get_json()
-    assert aferido.get_json()['peso_confirmado_kg'] == 2.75
+    assert aferido.get_json()['peso_confirmado_kg'] == 0.44
 
     for estado_esperado in ('Coletado', 'Em Processamento'):
         resposta = client.post(
@@ -644,7 +644,7 @@ def test_operacao_exige_peso_avalia_produto_e_gera_mtr(client):
     assert finalizada.status_code == 200, finalizada.get_json()
     assert finalizada.get_json()['novo_estado'] == 'Reciclado'
     detalhes = finalizada.get_json()['operacao']
-    assert detalhes['peso_confirmado_kg'] == 2.75
+    assert detalhes['peso_confirmado_kg'] == 0.44
     assert detalhes['peso_confirmado_por'] == 'Recicla Kariri'
     assert detalhes['avaliacao']['estado_produto'] == 'defeito_leve'
     assert detalhes['itens'][0]['precos']['funcionando'] >= 0

@@ -519,10 +519,28 @@ def criar_blueprint_api_v1(
         if confirmado is not None and estimado > 0:
             diferenca = round((float(confirmado) - estimado) / estimado * 100, 1)
         ocorrencias = servico_excecoes.listar_ocorrencias(solicitacao.id)
+        historico_pesagem = [
+            {
+                **dict(item),
+                'divergencia_relevante': bool(item['divergencia_relevante']),
+                'foto_url': (
+                    f'/api/v1/solicitacoes/{solicitacao.id}/fotos/{item["foto_id"]}'
+                    if item['foto_id'] else None
+                ),
+            }
+            for item in dados.listar_historico_pesagem(solicitacao.id)
+        ]
+        status_peso = str(raw['status_peso'] or 'estimado')
         estado_nome = solicitacao.estado.obter_nome()
         usuario_atual = getattr(request, 'usuario_token', None) or {}
         tipo_atual = usuario_atual.get('tipo')
         uid_atual = usuario_atual.get('sub')
+        pode_responder_peso = (
+            tipo_atual == 'cidadao'
+            and solicitacao.usuario.id == uid_atual
+            and confirmado is not None
+            and status_peso == 'pendente_aprovacao'
+        )
         pode_cancelar = (
             (tipo_atual == 'cidadao' and solicitacao.usuario.id == uid_atual
              and estado_nome in ('Solicitado', 'Buscando Empresa'))
@@ -557,6 +575,11 @@ def criar_blueprint_api_v1(
             'diferenca_peso_relevante': (
                 diferenca is not None and abs(diferenca) >= 20
             ),
+            'status_peso': status_peso,
+            'peso_prazo_aprovacao_em': raw['peso_prazo_aprovacao_em'],
+            'peso_contestacao_motivo': raw['peso_contestacao_motivo'],
+            'peso_resolucao_justificativa': raw['peso_resolucao_justificativa'],
+            'historico_pesagem': historico_pesagem,
             'motivo_cancelamento': raw['motivo_cancelamento'],
             'redespachos_count': int(raw['redespachos_count'] or 0),
             'noshow_count': int(raw['noshow_count'] or 0),
@@ -583,6 +606,8 @@ def criar_blueprint_api_v1(
                 'pode_cancelar': pode_cancelar,
                 'pode_desistir': pode_desistir,
                 'pode_registrar_noshow': pode_noshow,
+                'pode_responder_peso': pode_responder_peso,
+                'em_disputa_peso': status_peso == 'em_disputa',
                 'agenda': estado_nome not in estados_finais | {'Cancelado'},
                 'chat': estado_nome not in {'Buscando Empresa', 'Cancelado'},
             },
@@ -2866,21 +2891,85 @@ def criar_blueprint_api_v1(
                 'erro': 'O peso deve ser aferido no recebimento da solicitacao'
             }), 409
         try:
-            payload = request.get_json(silent=True) or {}
-            peso = dados.confirmar_peso_solicitacao(
-                solicitacao.id,
-                str(payload.get('peso_kg', '')).replace(',', '.'),
-                request.usuario_token['sub'],
-                datetime.now().isoformat(timespec='seconds'),
+            agora = datetime.now().isoformat(timespec='seconds')
+            if request.content_type and 'multipart/form-data' in request.content_type:
+                peso_raw = request.form.get('peso_kg', '')
+                justificativa = request.form.get('justificativa', '')
+                foto_id = request.form.get('foto_id') or None
+                arquivos = [f for f in request.files.getlist('foto') if f and f.filename]
+                if not arquivos:
+                    arquivos = [f for f in request.files.getlist('fotos') if f and f.filename]
+                if arquivos:
+                    validadas = _validar_fotos(arquivos[:1])
+                    nome_arq, mime, conteudo = validadas[0]
+                    foto_id = str(uuid.uuid4())
+                    dados.salvar_foto_solicitacao(
+                        foto_id, solicitacao.id, nome_arq, mime, conteudo, agora
+                    )
+            else:
+                payload = request.get_json(silent=True) or {}
+                peso_raw = payload.get('peso_kg', '')
+                justificativa = str(payload.get('justificativa', '') or '')
+                foto_id = payload.get('foto_id') or None
+
+            res = dados.registrar_pesagem_auditada(
+                solicitacao_id=solicitacao.id,
+                peso_aferido_kg=float(str(peso_raw).replace(',', '.')),
+                autor_id=request.usuario_token['sub'],
+                autor_tipo=request.usuario_token['tipo'],
+                justificativa=justificativa,
+                foto_id=foto_id,
+                agora=agora,
             )
-            solicitacao.confirmar_peso(peso)
-            dados.salvar_historico_rastreamento(
-                solicitacao.id, f'Peso aferido no recebimento: {peso:g} kg'
+            solicitacao.confirmar_peso(res['peso_confirmado_kg'])
+            return jsonify(res)
+        except (TypeError, ValueError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/solicitacoes/<solicitacao_id>/peso/responder', methods=['POST'])
+    @requer_autenticacao_api
+    def responder_pesagem_api(solicitacao_id):
+        bloqueio = _exigir_cidadao()
+        if bloqueio:
+            return bloqueio
+        payload = request.get_json(silent=True) or {}
+        try:
+            res = dados.responder_pesagem_cidadao(
+                solicitacao_id=solicitacao_id,
+                cidadao_id=request.usuario_token['sub'],
+                decisao=str(payload.get('decisao') or ''),
+                motivo=str(payload.get('motivo') or ''),
             )
-            return jsonify({
-                'peso_confirmado_kg': peso,
-                'peso_origem': 'aferido',
-            })
+            servico_descarte._sincronizar_solicitacoes_com_banco()
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/admin/disputas-peso/<solicitacao_id>/resolver', methods=['POST'])
+    @requer_autenticacao_api
+    def resolver_disputa_peso_api(solicitacao_id):
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        payload = request.get_json(silent=True) or {}
+        try:
+            peso_final = float(str(payload.get('peso_final_kg', '')).replace(',', '.'))
+            res = dados.resolver_disputa_peso_admin(
+                solicitacao_id=solicitacao_id,
+                admin_id=request.usuario_token['sub'],
+                peso_final_kg=peso_final,
+                justificativa=str(payload.get('justificativa') or ''),
+            )
+            solicitacao = servico_descarte.obter_solicitacao(solicitacao_id)
+            if solicitacao is not None:
+                solicitacao.confirmar_peso(res['peso_confirmado_kg'])
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
         except (TypeError, ValueError) as exc:
             return jsonify({'erro': str(exc)}), 400
 
@@ -2895,6 +2984,15 @@ def criar_blueprint_api_v1(
             return erro
         if not solicitacao.estado.pode_avancar():
             return jsonify({'erro': 'A operacao ja esta em estado final'}), 409
+        raw_disputa = dados.buscar_solicitacao(solicitacao.id)
+        if (
+            solicitacao.estado.obter_nome() == 'Em Processamento'
+            and raw_disputa
+            and str(raw_disputa['status_peso'] or '').lower() == 'em_disputa'
+        ):
+            return jsonify({
+                'erro': 'Operacao pausada por disputa de peso aguardando decisao administrativa.'
+            }), 409
         operador = _usuario_token_dict()
         if operador['tipo'] == 'empresa' and dados.buscar_plano_empresa(
             operador['id']
