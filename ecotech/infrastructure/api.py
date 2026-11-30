@@ -819,12 +819,13 @@ def criar_blueprint_api_v1(
         saques = [dict(item) for item in servico_saque.listar_saques(usuario_id)]
         total_reservado = sum(
             float(item['valor']) for item in saques
-            if item.get('status') != 'cancelado'
+            if str(item.get('status') or '').lower() not in ('cancelado', 'estornado')
         )
         saldo = max(
             round(pontos * servico_saque.TAXA_REAIS_POR_PONTO - total_reservado, 2),
             0.0,
         )
+        ledger = dados.obter_resumo_ledger_cidadao(usuario_id)
         def data_hora_iso(item):
             if item.get('criado_em'):
                 return item['criado_em']
@@ -837,7 +838,11 @@ def criar_blueprint_api_v1(
 
         return {
             'saldo': saldo,
+            'saldo_disponivel': saldo,
+            'saldo_pendente': ledger['saldo_pendente'],
+            'saldo_reservado': ledger['saldo_reservado'],
             'pontos': pontos,
+            'ecopoints': max(pontos, ledger['ecopoints_ledger']),
             'conversao': {
                 'pontos_por_real': int(
                     round(1 / servico_saque.TAXA_REAIS_POR_PONTO)
@@ -863,6 +868,9 @@ def criar_blueprint_api_v1(
                     'data_hora': data_hora_iso(item),
                     'status': item['status'],
                     'titular': item.get('titular') or '',
+                    'chave_pix': item.get('chave_pix') or '',
+                    'comprovante_protocolo': item.get('comprovante_protocolo'),
+                    'motivo_rejeicao': item.get('motivo_rejeicao'),
                 }
                 for item in saques
             ],
@@ -1120,6 +1128,14 @@ def criar_blueprint_api_v1(
         )
         if entrega_criada and is_cidadao and (pontos + bonus) > 0:
             solicitacao.usuario.adicionar_pontos(pontos + bonus)
+        if entrega_criada and is_cidadao:
+            dados.registrar_credito_coleta_ledger(
+                usuario_id=solicitacao.usuario.id,
+                solicitacao_id=solicitacao.id,
+                valor_avaliado_reais=valor_total,
+                peso_kg=solicitacao.calcular_peso_total(),
+                bonus_pontos=bonus,
+            )
         return empresa_id, plano
 
     def _validar_fotos(arquivos):
@@ -2565,6 +2581,7 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': 'Informe o nome completo do titular'}), 400
         try:
             valor = float(str(payload.get('valor', '')).replace(',', '.'))
+            chave_pix = str(payload.get('chave_pix', '') or '').strip()
             carteira = _carteira_json(request.usuario_token['sub'])
             resultado = servico_saque.solicitar_saque(
                 request.usuario_token['sub'],
@@ -2575,6 +2592,10 @@ def criar_blueprint_api_v1(
                 titular=titular,
             )
             if not resultado.get('repetido'):
+                dados.atualizar_dados_saque_pix(
+                    resultado['id'], request.usuario_token['sub'], chave_pix, valor
+                )
+                resultado['chave_pix'] = chave_pix
                 dados.salvar_notificacao(
                     request.usuario_token['sub'],
                     f'Saque de R$ {valor:.2f} solicitado com sucesso.',
@@ -2893,6 +2914,77 @@ def criar_blueprint_api_v1(
             ],
             'atribuicoes': atribuicoes,
         })
+
+    @bp.route('/operacoes/<solicitacao_id>/liquidar-repasse', methods=['POST'])
+    @requer_autenticacao_api
+    def liquidar_repasse_api(solicitacao_id):
+        bloqueio = _exigir_operador()
+        if bloqueio:
+            return bloqueio
+        solicitacao, erro = _buscar_operacao_autorizada(solicitacao_id)
+        if erro:
+            return erro
+        try:
+            res = dados.liquidar_repasse_coleta(
+                solicitacao.id, request.usuario_token['sub']
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/admin/saques', methods=['GET'])
+    @requer_autenticacao_api
+    def admin_saques_api():
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        status = str(request.args.get('status') or '').strip() or None
+        rows = dados.listar_saques_admin(status=status)
+        return jsonify({
+            'saques': [
+                {
+                    'id': r['id'],
+                    'usuario_id': r['id_usuario'],
+                    'usuario_nome': r['usuario_nome'],
+                    'usuario_email': r['usuario_email'],
+                    'valor': float(r['valor']),
+                    'metodo': r['metodo'],
+                    'titular': r['titular'] or '',
+                    'chave_pix': r['chave_pix'] or '',
+                    'status': r['status'],
+                    'data': r['data'],
+                    'hora': r['hora'],
+                    'criado_em': r['criado_em'],
+                    'comprovante_protocolo': r['comprovante_protocolo'],
+                    'motivo_rejeicao': r['motivo_rejeicao'],
+                }
+                for r in rows
+            ],
+            'total': len(rows),
+        })
+
+    @bp.route('/admin/saques/<saque_id>/decisao', methods=['POST'])
+    @requer_autenticacao_api
+    def admin_decisao_saque_api(saque_id):
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        payload = request.get_json(silent=True) or {}
+        try:
+            res = dados.atualizar_status_saque_admin(
+                saque_id=saque_id,
+                admin_id=request.usuario_token['sub'],
+                acao=str(payload.get('acao') or ''),
+                protocolo=str(payload.get('protocolo') or ''),
+                motivo=str(payload.get('motivo') or ''),
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
 
     @bp.route('/admin/overrides', methods=['GET'])
     @requer_autenticacao_api

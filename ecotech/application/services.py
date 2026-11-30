@@ -649,6 +649,9 @@ class ServicoSaque:
                 'status': r['status'],
                 'titular': r['titular'] if 'titular' in chaves else '',
                 'criado_em': r['criado_em'] if 'criado_em' in chaves else None,
+                'chave_pix': r['chave_pix'] if 'chave_pix' in chaves else '',
+                'comprovante_protocolo': r['comprovante_protocolo'] if 'comprovante_protocolo' in chaves else None,
+                'motivo_rejeicao': r['motivo_rejeicao'] if 'motivo_rejeicao' in chaves else None,
             })
         return resultado
 
