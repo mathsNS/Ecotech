@@ -8,13 +8,15 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../data/company/operation_data.dart';
 import '../../shared/widgets/app_back_button.dart';
-import '../../shared/widgets/dashboard_widgets.dart';
-import '../communication/widgets/communication_actions.dart';
+import '../../shared/widgets/app_states.dart';
+import '../operations/operations_widgets.dart';
 import 'company_controller.dart';
 import 'widgets/company_states.dart';
+import 'widgets/weight_confirmation_sheet.dart';
 
 class OperacaoDetalhesScreen extends ConsumerWidget {
   const OperacaoDetalhesScreen({required this.id, super.key});
@@ -27,10 +29,23 @@ class OperacaoDetalhesScreen extends ConsumerWidget {
     return AppBackScope(
       fallbackRoute: '/empresa/operacoes',
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: const AppBackButton(fallbackRoute: '/empresa/operacoes'),
-          title: Text('Operação #$shortId'),
-          actions: const [CommunicationActions()],
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Operação #$shortId',
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text('Gestão operacional', style: AppTextStyles.monoId),
+            ],
+          ),
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
         ),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -101,38 +116,49 @@ class _Cabecalho extends StatelessWidget {
   final OperacaoDetalhesData dados;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(17),
-      child: Row(
-        children: [
-          const CircleAvatar(
-            radius: 26,
-            backgroundColor: AppColors.secondary,
-            child: Icon(Icons.inventory_2_outlined, color: AppColors.primary),
+  Widget build(BuildContext context) => AppSectionCard(
+    child: Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(15),
           ),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  dados.cidadao,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 6),
-                StatusBadge(dados.estado),
-                const SizedBox(height: 6),
-                Text(
-                  'Criada em ${AppFormatters.data(dados.dataCriacao)}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
-            ),
+          child: const Icon(
+            Icons.inventory_2_outlined,
+            color: AppColors.primaryDark,
+            size: 24,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                dados.cidadao,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              OperationsStatus(dados.estado),
+              const SizedBox(height: 6),
+              Text(
+                'Criada em ${AppFormatters.data(dados.dataCriacao)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textLight,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     ),
   );
 }
@@ -299,10 +325,13 @@ class _Fotos extends ConsumerWidget {
               borderRadius: BorderRadius.circular(10),
             ),
             child: snapshot.hasData
-                ? Image.memory(
-                    snapshot.data!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const _FotoIndisponivel(),
+                ? InkWell(
+                    onTap: () => _abrirLightbox(context, snapshot.data!),
+                    child: Image.memory(
+                      snapshot.data!,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const _FotoIndisponivel(),
+                    ),
                   )
                 : snapshot.hasError ||
                       snapshot.connectionState == ConnectionState.done
@@ -313,6 +342,40 @@ class _Fotos extends ConsumerWidget {
       ),
     ),
   );
+
+  void _abrirLightbox(BuildContext context, Uint8List bytes) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                child: Image.memory(bytes, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: IconButton.filled(
+                  tooltip: 'Fechar',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _FotoIndisponivel extends StatelessWidget {
@@ -451,17 +514,25 @@ class _AcoesState extends ConsumerState<_Acoes> {
   );
 
   Future<void> _avancar() async {
-    final payload = widget.dados.exigeAvaliacao
-        ? await showDialog<_AvaliacaoPayload>(
-            context: context,
-            builder: (_) => const _AvaliacaoDialog(),
-          )
-        : widget.dados.exigePeso
-        ? await showDialog<_AvaliacaoPayload>(
-            context: context,
-            builder: (_) => const _PesoDialog(),
-          )
-        : const _AvaliacaoPayload();
+    _AvaliacaoPayload? payload;
+    if (widget.dados.exigeAvaliacao) {
+      payload = await showModalBottomSheet<_AvaliacaoPayload>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => const _AvaliacaoSheet(),
+      );
+    } else if (widget.dados.exigePeso) {
+      final peso = await showWeightConfirmationSheet(
+        context,
+        title: 'Confirmar recebimento',
+        description:
+            'Informe o peso aferido na balança para avançar esta operação.',
+        initialWeight: widget.dados.pesoEstimadoKg,
+      );
+      if (peso != null) payload = _AvaliacaoPayload(peso: peso);
+    } else {
+      payload = const _AvaliacaoPayload();
+    }
     if (payload == null || !mounted) return;
     setState(() => _processando = true);
     try {
@@ -550,61 +621,14 @@ class _AvaliacaoPayload {
   final String justificativa;
 }
 
-class _PesoDialog extends StatefulWidget {
-  const _PesoDialog();
+class _AvaliacaoSheet extends StatefulWidget {
+  const _AvaliacaoSheet();
 
   @override
-  State<_PesoDialog> createState() => _PesoDialogState();
+  State<_AvaliacaoSheet> createState() => _AvaliacaoSheetState();
 }
 
-class _PesoDialogState extends State<_PesoDialog> {
-  final _controller = TextEditingController();
-  String? _erro;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Confirmar recebimento'),
-    content: TextField(
-      controller: _controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(
-        labelText: 'Peso aferido (kg)',
-        errorText: _erro,
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      ElevatedButton(onPressed: _confirmar, child: const Text('Confirmar')),
-    ],
-  );
-
-  void _confirmar() {
-    final peso = double.tryParse(_controller.text.replaceAll(',', '.'));
-    if (peso == null || peso <= 0) {
-      setState(() => _erro = 'Informe um peso maior que zero');
-      return;
-    }
-    Navigator.pop(context, _AvaliacaoPayload(peso: peso));
-  }
-}
-
-class _AvaliacaoDialog extends StatefulWidget {
-  const _AvaliacaoDialog();
-
-  @override
-  State<_AvaliacaoDialog> createState() => _AvaliacaoDialogState();
-}
-
-class _AvaliacaoDialogState extends State<_AvaliacaoDialog> {
+class _AvaliacaoSheetState extends State<_AvaliacaoSheet> {
   String _estado = 'funcionando';
   String _metodo = 'reciclagem';
   final _valor = TextEditingController();
@@ -619,75 +643,114 @@ class _AvaliacaoDialogState extends State<_AvaliacaoDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Avaliar material'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DropdownButtonFormField<String>(
-            initialValue: _estado,
-            decoration: const InputDecoration(labelText: 'Estado do produto'),
-            items: const [
-              DropdownMenuItem(
-                value: 'funcionando',
-                child: Text('Funcionando'),
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 4, 20, inset + 20),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Avaliar material',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
               ),
-              DropdownMenuItem(
-                value: 'defeito_leve',
-                child: Text('Defeito leve'),
+              const SizedBox(height: 6),
+              const Text(
+                'Defina o estado, o tratamento ambiental e o valor final do material.',
+                style: TextStyle(fontSize: 13, color: AppColors.textLight),
               ),
-              DropdownMenuItem(
-                value: 'defeito_grave',
-                child: Text('Defeito grave'),
+              const SizedBox(height: 16),
+              DropdownButtonFormField<String>(
+                initialValue: _estado,
+                decoration: const InputDecoration(
+                  labelText: 'Estado do produto',
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'funcionando',
+                    child: Text('Funcionando'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'defeito_leve',
+                    child: Text('Defeito leve'),
+                  ),
+                  DropdownMenuItem(
+                    value: 'defeito_grave',
+                    child: Text('Defeito grave'),
+                  ),
+                  DropdownMenuItem(value: 'sucata', child: Text('Sucata')),
+                ],
+                onChanged: (value) => setState(() => _estado = value!),
               ),
-              DropdownMenuItem(value: 'sucata', child: Text('Sucata')),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: _metodo,
+                decoration: const InputDecoration(labelText: 'Tratamento'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'reciclagem',
+                    child: Text('Reciclagem'),
+                  ),
+                  DropdownMenuItem(value: 'reuso', child: Text('Reuso')),
+                  DropdownMenuItem(
+                    value: 'descarte_controlado',
+                    child: Text('Descarte controlado'),
+                  ),
+                ],
+                onChanged: (value) => setState(() => _metodo = value!),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _valor,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Valor por item (opcional)',
+                  helperText: 'Em branco usa a tabela de preços',
+                  prefixText: 'R\$ ',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _justificativa,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: 'Justificativa do valor',
+                  errorText: _erro,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _confirmar,
+                      child: const Text('Finalizar'),
+                    ),
+                  ),
+                ],
+              ),
             ],
-            onChanged: (value) => setState(() => _estado = value!),
           ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            initialValue: _metodo,
-            decoration: const InputDecoration(labelText: 'Tratamento'),
-            items: const [
-              DropdownMenuItem(value: 'reciclagem', child: Text('Reciclagem')),
-              DropdownMenuItem(value: 'reuso', child: Text('Reuso')),
-              DropdownMenuItem(
-                value: 'descarte_controlado',
-                child: Text('Descarte controlado'),
-              ),
-            ],
-            onChanged: (value) => setState(() => _metodo = value!),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _valor,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(
-              labelText: 'Valor por item (opcional)',
-              helperText: 'Em branco usa a tabela de preços',
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _justificativa,
-            maxLines: 3,
-            decoration: InputDecoration(
-              labelText: 'Justificativa do valor',
-              errorText: _erro,
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      ElevatedButton(onPressed: _confirmar, child: const Text('Finalizar')),
-    ],
-  );
+    );
+  }
 
   void _confirmar() {
     final textoValor = _valor.text.trim().replaceAll(',', '.');
@@ -714,18 +777,21 @@ class _Secao extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(17),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
+  Widget build(BuildContext context) => AppSectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: const TextStyle(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
+        ),
+        const SizedBox(height: 12),
+        child,
+      ],
     ),
   );
 }
