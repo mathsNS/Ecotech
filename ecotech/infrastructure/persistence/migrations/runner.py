@@ -18,6 +18,7 @@ from .v013_ano_dispositivo import aplicar as aplicar_v013
 from .v014_saque_titular import aplicar as aplicar_v014
 from .v015_cancelamento_redespacho_noshow import aplicar as aplicar_v015
 from .v016_horarios_ponto_coleta import aplicar as aplicar_v016
+from .v017_auditoria_peso import aplicar as aplicar_v017
 
 
 MIGRATIONS = (
@@ -37,6 +38,7 @@ MIGRATIONS = (
     (14, "saque_titular", aplicar_v014),
     (15, "cancelamento_redespacho_noshow", aplicar_v015),
     (16, "horarios_ponto_coleta", aplicar_v016),
+    (17, "auditoria_peso", aplicar_v017),
 )
 
 
