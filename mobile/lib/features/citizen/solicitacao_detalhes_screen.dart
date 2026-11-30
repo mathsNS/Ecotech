@@ -6,12 +6,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
-import '../../shared/widgets/dashboard_widgets.dart';
-import '../communication/widgets/communication_actions.dart';
+import '../../shared/widgets/app_states.dart';
+import '../operations/operations_widgets.dart';
 import 'citizen_controller.dart';
-import 'widgets/citizen_states.dart';
 
 class SolicitacaoDetalhesScreen extends ConsumerWidget {
   const SolicitacaoDetalhesScreen({required this.id, super.key});
@@ -24,116 +24,213 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
     return AppBackScope(
       fallbackRoute: '/solicitacoes',
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: const AppBackButton(fallbackRoute: '/solicitacoes'),
-          title: Text('Solicitação #$shortId'),
-          actions: const [CommunicationActions()],
-        ),
-      body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => CitizenError(
-          error: error,
-          onRetry: () => ref.invalidate(solicitacaoDetalhesProvider(id)),
-        ),
-        data: (dados) => RefreshIndicator(
-          onRefresh: () => ref.refresh(solicitacaoDetalhesProvider(id).future),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Cabecalho(dados),
-              const SizedBox(height: 12),
-              _Pesos(dados),
-              const SizedBox(height: 12),
-              _Secao(
-                titulo: 'Produtos',
-                child: Column(
-                  children: dados.itens.map(_ProdutoTile.new).toList(),
-                ),
+              const Text(
+                'Detalhes da coleta',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
               ),
-              if (dados.fotos.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                _Secao(
-                  titulo: 'Fotos do produto',
-                  child: SizedBox(
-                    height: 150,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: dados.fotos.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 10),
-                      itemBuilder: (context, index) =>
-                          _FotoProtegida(dados.fotos[index]),
-                    ),
+              Text('Solicitação #$shortId', style: AppTextStyles.monoId),
+            ],
+          ),
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
+        ),
+        body: state.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => AppErrorState(
+            error: error,
+            onRetry: () => ref.invalidate(solicitacaoDetalhesProvider(id)),
+          ),
+          data: (dados) => Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  onRefresh: () =>
+                      ref.refresh(solicitacaoDetalhesProvider(id).future),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                    children: [
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 640),
+                          child: Column(
+                            children: [
+                              _CabecalhoStatus(dados),
+                              const SizedBox(height: 14),
+                              _Pesos(dados),
+                              const SizedBox(height: 14),
+                              _Secao(
+                                eyebrow: 'EQUIPAMENTOS',
+                                titulo: 'Produtos informados',
+                                child: dados.itens.isEmpty
+                                    ? const Text(
+                                        'Nenhum produto listado.',
+                                        style: TextStyle(
+                                          color: AppColors.textLight,
+                                        ),
+                                      )
+                                    : Column(
+                                        children: [
+                                          for (
+                                            var i = 0;
+                                            i < dados.itens.length;
+                                            i++
+                                          ) ...[
+                                            if (i > 0)
+                                              const Divider(height: 22),
+                                            _ProdutoTile(dados.itens[i]),
+                                          ],
+                                        ],
+                                      ),
+                              ),
+                              if (dados.fotos.isNotEmpty) ...[
+                                const SizedBox(height: 14),
+                                _Secao(
+                                  eyebrow: 'REGISTRO VISUAL',
+                                  titulo: 'Fotos do produto',
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      SizedBox(
+                                        height: 150,
+                                        child: ListView.separated(
+                                          scrollDirection: Axis.horizontal,
+                                          itemCount: dados.fotos.length,
+                                          separatorBuilder: (_, _) =>
+                                              const SizedBox(width: 10),
+                                          itemBuilder: (context, index) =>
+                                              _FotoProtegida(
+                                                dados.fotos[index],
+                                              ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'Toque em uma foto para ampliar.',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 14),
+                              _Secao(
+                                eyebrow: 'LOGÍSTICA',
+                                titulo: 'Entrega e contato',
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _Dado(
+                                      'Forma de entrega',
+                                      _tipoColeta(dados.tipoColeta),
+                                    ),
+                                    _Dado(
+                                      'Ponto de coleta',
+                                      dados.pontoColeta ?? 'Não se aplica',
+                                    ),
+                                    _Dado(
+                                      'Endereço',
+                                      dados.enderecoColeta ??
+                                          'Liberado após atribuição',
+                                    ),
+                                    _Dado(
+                                      'Contato',
+                                      dados.nomeContato ?? 'Não informado',
+                                    ),
+                                    _Dado(
+                                      'Agendamento',
+                                      AppFormatters.dataTexto(
+                                        dados.dataAgendamento ?? 'Não definido',
+                                      ),
+                                    ),
+                                    _Dado(
+                                      'Tratamento',
+                                      dados.metodoTratamento ??
+                                          'Ainda não definido',
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              _Secao(
+                                eyebrow: 'LINHA DO TEMPO',
+                                titulo: 'Acompanhamento',
+                                child: dados.historico.isEmpty
+                                    ? const Text(
+                                        'A solicitação foi registrada e aguarda atualização.',
+                                        style: TextStyle(
+                                          color: AppColors.textLight,
+                                        ),
+                                      )
+                                    : Column(
+                                        children: dados.historico
+                                            .map(_HistoricoTile.new)
+                                            .toList(),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-              const SizedBox(height: 12),
-              _Secao(
-                titulo: 'Entrega e contato',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _Dado('Forma de entrega', _tipoColeta(dados.tipoColeta)),
-                    _Dado(
-                      'Ponto de coleta',
-                      dados.pontoColeta ?? 'Não se aplica',
-                    ),
-                    _Dado(
-                      'Endereço',
-                      dados.enderecoColeta ?? 'Liberado após atribuição',
-                    ),
-                    _Dado('Contato', dados.nomeContato ?? 'Não informado'),
-                    _Dado(
-                      'Agendamento',
-                      AppFormatters.dataTexto(
-                        dados.dataAgendamento ?? 'Não definido',
+              ),
+              Container(
+                decoration: const BoxDecoration(
+                  color: AppColors.background,
+                  border: Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: SafeArea(
+                  top: false,
+                  minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () =>
+                                  context.push('/solicitacoes/$id/agenda'),
+                              icon: const Icon(
+                                Icons.calendar_month_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Agenda'),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              onPressed: dados.empresa == null
+                                  ? null
+                                  : () => context.push('/conversas/$id'),
+                              icon: const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 18,
+                              ),
+                              label: const Text('Conversa'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    _Dado(
-                      'Tratamento',
-                      dados.metodoTratamento ?? 'Ainda não definido',
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              _Secao(
-                titulo: 'Acompanhamento',
-                child: dados.historico.isEmpty
-                    ? const Text(
-                        'A solicitação foi registrada e aguarda atualização.',
-                      )
-                    : Column(
-                        children: dados.historico
-                            .map(_HistoricoTile.new)
-                            .toList(),
-                      ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => context.push('/solicitacoes/$id/agenda'),
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: const Text('Agenda'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: dados.empresa == null
-                          ? null
-                          : () => context.push('/conversas/$id'),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text('Conversa'),
-                    ),
-                  ),
-                ],
               ),
             ],
           ),
         ),
-      ),
       ),
     );
   }
@@ -143,43 +240,164 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
       : 'Coleta domiciliar';
 }
 
-class _Cabecalho extends StatelessWidget {
-  const _Cabecalho(this.dados);
+class _CabecalhoStatus extends StatelessWidget {
+  const _CabecalhoStatus(this.dados);
   final SolicitacaoDetalhesData dados;
+
+  int get _etapaAtual {
+    final s = dados.estado.toLowerCase();
+    if (s.contains('recicl') ||
+        s.contains('reutiliz') ||
+        s.contains('descart') ||
+        s.contains('finaliz')) {
+      return 4;
+    }
+    if (s.contains('processamento')) return 3;
+    if (s.contains('coletado')) return 2;
+    if (dados.empresa != null && dados.empresa!.isNotEmpty) return 1;
+    return 0;
+  }
+
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
+  Widget build(BuildContext context) {
+    final cancelado = dados.estado.toLowerCase().contains('cancel');
+    final etapa = _etapaAtual;
+    const passos = [
+      'Solicitado',
+      'Atribuído',
+      'Coletado',
+      'Triagem',
+      'Concluído',
+    ];
+
+    return AppSectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Image.asset('assets/images/coleta.png', width: 52, height: 52),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                StatusBadge(dados.estado),
-                const SizedBox(height: 8),
-                Text(dados.empresa ?? 'Buscando empresa responsável'),
-                Text(
-                  AppFormatters.data(dados.dataCriacao),
-                  style: Theme.of(context).textTheme.bodyMedium,
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: cancelado ? AppColors.errorSoft : AppColors.secondary,
+                  borderRadius: BorderRadius.circular(15),
                 ),
+                child: Icon(
+                  cancelado
+                      ? Icons.cancel_outlined
+                      : Icons.local_shipping_outlined,
+                  color: cancelado
+                      ? AppColors.errorText
+                      : AppColors.primaryDark,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    OperationsStatus(dados.estado),
+                    const SizedBox(height: 6),
+                    Text(
+                      dados.empresa ?? 'Buscando empresa responsável',
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Criada em ${AppFormatters.data(dados.dataCriacao)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (!cancelado) ...[
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                for (var i = 0; i < passos.length; i++) ...[
+                  if (i > 0)
+                    Expanded(
+                      child: Container(
+                        height: 3,
+                        color: i <= etapa
+                            ? AppColors.primary
+                            : AppColors.border,
+                      ),
+                    ),
+                  Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: i <= etapa
+                          ? AppColors.primary
+                          : AppColors.background,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: i <= etapa
+                            ? AppColors.primary
+                            : AppColors.border,
+                        width: 2,
+                      ),
+                    ),
+                    child: i <= etapa
+                        ? const Icon(
+                            Icons.check,
+                            size: 13,
+                            color: Colors.white,
+                          )
+                        : null,
+                  ),
+                ],
               ],
             ),
-          ),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (var i = 0; i < passos.length; i++)
+                  Flexible(
+                    child: Text(
+                      passos[i],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 9.5,
+                        fontWeight: i == etapa
+                            ? FontWeight.w800
+                            : FontWeight.w500,
+                        color: i <= etapa
+                            ? AppColors.primaryDark
+                            : AppColors.textMuted,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Pesos extends StatelessWidget {
   const _Pesos(this.dados);
   final SolicitacaoDetalhesData dados;
+
   @override
   Widget build(BuildContext context) => _Secao(
+    eyebrow: 'PESAGEM',
     titulo: 'Peso do material',
     child: Row(
       children: [
@@ -203,6 +421,7 @@ class _Pesos extends StatelessWidget {
             dados.pesoConfirmadoKg == null
                 ? 'Pendente'
                 : '${AppFormatters.numero(dados.pesoConfirmadoKg, casas: 2)} kg',
+            destaque: dados.pesoConfirmadoKg != null,
           ),
         ),
       ],
@@ -211,20 +430,38 @@ class _Pesos extends StatelessWidget {
 }
 
 class _PesoItem extends StatelessWidget {
-  const _PesoItem(this.label, this.value);
+  const _PesoItem(this.label, this.value, {this.destaque = false});
   final String label;
   final String value;
+  final bool destaque;
+
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(10),
+    padding: const EdgeInsets.all(11),
     decoration: BoxDecoration(
-      color: AppColors.secondary,
-      borderRadius: BorderRadius.circular(10),
+      color: destaque ? AppColors.successSoft : AppColors.surfaceSubtle,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(
+        color: destaque
+            ? AppColors.primary.withValues(alpha: .35)
+            : AppColors.border,
+      ),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: destaque ? AppColors.primaryDark : AppColors.textDark,
+            ),
+          ),
+        ),
         const SizedBox(height: 4),
         Text(
           label,
@@ -238,31 +475,90 @@ class _PesoItem extends StatelessWidget {
 class _ProdutoTile extends StatelessWidget {
   const _ProdutoTile(this.item);
   final ItemSolicitacaoData item;
+
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    tilePadding: EdgeInsets.zero,
-    title: Text(item.nome),
-    subtitle: Text('${item.quantidade} unidade(s) · ${item.subcategoria}'),
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      _Dado('Tipo', item.tipo),
-      _Dado('Modelo', item.modelo ?? item.nome),
-      _Dado(
-        'Ano de fabricação',
-        item.anoFabricacao?.toString() ?? 'Não informado',
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              item.nome,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: AppColors.secondary,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              '${item.quantidade}x',
+              style: const TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primaryDark,
+              ),
+            ),
+          ),
+        ],
       ),
-      _Dado(
-        'Peso unitário estimado',
-        '${AppFormatters.numero(item.pesoUnitarioKg, casas: 2)} kg',
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          _MiniTag(item.subcategoria.replaceAll('_', ' ')),
+          if (item.anoFabricacao != null) _MiniTag('Ano ${item.anoFabricacao}'),
+          _MiniTag(
+            '${AppFormatters.numero(item.pesoUnitarioKg, casas: 2)} kg/un',
+          ),
+        ],
       ),
-      if (item.observacoes?.isNotEmpty == true)
-        _Dado('Observações', item.observacoes!),
+      if (item.observacoes?.isNotEmpty == true) ...[
+        const SizedBox(height: 8),
+        Text(
+          item.observacoes!,
+          style: const TextStyle(fontSize: 12.5, color: AppColors.textLight),
+        ),
+      ],
     ],
+  );
+}
+
+class _MiniTag extends StatelessWidget {
+  const _MiniTag(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(
+      color: AppColors.canvas,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Text(
+      texto,
+      style: const TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textLight,
+      ),
+    ),
   );
 }
 
 class _HistoricoTile extends StatelessWidget {
   const _HistoricoTile(this.item);
   final HistoricoSolicitacaoData item;
+
   @override
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -283,10 +579,21 @@ class _HistoricoTile extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(item.mensagem),
+              Text(
+                item.mensagem,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 2),
               Text(
                 AppFormatters.dataHoraTexto(item.timestamp),
-                style: Theme.of(context).textTheme.bodyMedium,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textMuted,
+                ),
               ),
             ],
           ),
@@ -299,6 +606,7 @@ class _HistoricoTile extends StatelessWidget {
 class _FotoProtegida extends ConsumerWidget {
   const _FotoProtegida(this.foto);
   final FotoSolicitacaoData foto;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => FutureBuilder<Uint8List>(
     future: ref.read(citizenRepositoryProvider).baixarFoto(foto.url),
@@ -306,14 +614,18 @@ class _FotoProtegida extends ConsumerWidget {
       width: 190,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: AppColors.backgroundAlt,
-        borderRadius: BorderRadius.circular(10),
+        color: AppColors.canvas,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
       ),
       child: snapshot.hasData
-          ? Image.memory(
-              snapshot.data!,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const _FotoErro(),
+          ? InkWell(
+              onTap: () => _abrirLightbox(context, snapshot.data!),
+              child: Image.memory(
+                snapshot.data!,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const _FotoErro(),
+              ),
             )
           : snapshot.hasError ||
                 snapshot.connectionState == ConnectionState.done
@@ -321,6 +633,40 @@ class _FotoProtegida extends ConsumerWidget {
           : const Center(child: CircularProgressIndicator()),
     ),
   );
+
+  void _abrirLightbox(BuildContext context, Uint8List bytes) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => Dialog.fullscreen(
+        backgroundColor: Colors.black,
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                child: Image.memory(bytes, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: SafeArea(
+                child: IconButton.filled(
+                  tooltip: 'Fechar',
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black54,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _FotoErro extends StatelessWidget {
@@ -351,22 +697,34 @@ class _FotoErro extends StatelessWidget {
 }
 
 class _Secao extends StatelessWidget {
-  const _Secao({required this.titulo, required this.child});
+  const _Secao({
+    required this.eyebrow,
+    required this.titulo,
+    required this.child,
+  });
+
+  final String eyebrow;
   final String titulo;
   final Widget child;
+
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(17),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
+  Widget build(BuildContext context) => AppSectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(eyebrow, style: AppTextStyles.sectionEyebrow),
+        const SizedBox(height: 4),
+        Text(
+          titulo,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
+        ),
+        const SizedBox(height: 14),
+        child,
+      ],
     ),
   );
 }
@@ -375,20 +733,28 @@ class _Dado extends StatelessWidget {
   const _Dado(this.label, this.value);
   final String label;
   final String value;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 9),
+    padding: const EdgeInsets.only(bottom: 10),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 125,
-          child: Text(label, style: Theme.of(context).textTheme.bodyMedium),
+          width: 122,
+          child: Text(
+            label,
+            style: const TextStyle(fontSize: 13, color: AppColors.textLight),
+          ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textDark,
+            ),
           ),
         ),
       ],

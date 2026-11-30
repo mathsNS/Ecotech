@@ -5,10 +5,21 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/communication/communication_data.dart';
 import '../../shared/widgets/app_back_button.dart';
-import '../company/widgets/company_states.dart';
+import '../../shared/widgets/app_states.dart';
+import '../operations/operations_widgets.dart';
 import 'communication_controller.dart';
+
+String rotuloEventoAgenda(String acao) => switch (acao.trim().toUpperCase()) {
+  'PROPOSTA' => 'Novo horário proposto',
+  'ACEITA' || 'ACEITE' => 'Horário aceito',
+  'REJEITADA' || 'RECUSA' => 'Proposta recusada',
+  'JANELA_SOLICITADA' => 'Janela solicitada',
+  'CRIACAO' => 'Agenda criada',
+  _ => acao.replaceAll('_', ' ').toLowerCase(),
+};
 
 class AgendaScreen extends ConsumerStatefulWidget {
   const AgendaScreen({required this.solicitacaoId, super.key});
@@ -27,66 +38,87 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     final state = ref.watch(agendaProvider(widget.solicitacaoId));
     return AppBackScope(
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: const AppBackButton(),
-          title: const Text('Agenda da coleta'),
+          title: const Text(
+            'Agenda da coleta',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
         ),
-      body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => CompanyError(
-          error: error,
-          onRetry: () => ref.invalidate(agendaProvider(widget.solicitacaoId)),
-        ),
-        data: (agenda) => RefreshIndicator(
-          onRefresh: () =>
-              ref.refresh(agendaProvider(widget.solicitacaoId).future),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              _ResumoAgenda(agenda),
-              const SizedBox(height: 12),
-              _AcoesAgenda(
-                agenda: agenda,
-                processando: _processando,
-                onPropor: _propor,
-                onAceitar: _aceitar,
-                onRejeitar: _rejeitar,
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    context.push('/conversas/${widget.solicitacaoId}'),
-                icon: const Icon(Icons.chat_bubble_outline),
-                label: const Text('Abrir conversa desta coleta'),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Histórico da agenda',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              if (agenda.historico.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('Ainda não há alterações de horário.'),
+        body: state.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => AppErrorState(
+            error: error,
+            onRetry: () =>
+                ref.invalidate(agendaProvider(widget.solicitacaoId)),
+          ),
+          data: (agenda) => RefreshIndicator(
+            onRefresh: () =>
+                ref.refresh(agendaProvider(widget.solicitacaoId).future),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 36),
+              children: [
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 640),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _HeroJanelaAgenda(agenda),
+                        if (agenda.propostaInicio != null &&
+                            agenda.inicioConfirmado == null) ...[
+                          const SizedBox(height: 14),
+                          _CardPropostaPendente(
+                            agenda: agenda,
+                            processando: _processando,
+                            onAceitar: _aceitar,
+                            onRejeitar: _rejeitar,
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        _AcoesSecundariasAgenda(
+                          agenda: agenda,
+                          processando: _processando,
+                          onPropor: _propor,
+                          onChat: () => context.push(
+                            '/conversas/${widget.solicitacaoId}',
+                          ),
+                        ),
+                        const SizedBox(height: 22),
+                        const Padding(
+                          padding: EdgeInsets.only(left: 4, bottom: 10),
+                          child: Text(
+                            'HISTÓRICO DA AGENDA',
+                            style: AppTextStyles.sectionEyebrow,
+                          ),
+                        ),
+                        if (agenda.historico.isEmpty)
+                          const AppEmptyState(
+                            icon: Icons.history_rounded,
+                            message: 'Ainda não há alterações de horário.',
+                          )
+                        else
+                          ...agenda.historico.reversed.map(_EventoAgenda.new),
+                      ],
+                    ),
                   ),
-                )
-              else
-                ...agenda.historico.reversed.map(_EventoAgenda.new),
-            ],
+                ),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 
   Future<void> _propor() async {
-    final periodo = await showDialog<({DateTime inicio, DateTime fim})>(
+    final periodo = await showModalBottomSheet<({DateTime inicio, DateTime fim})>(
       context: context,
-      builder: (_) => const _PropostaDialog(),
+      isScrollControlled: true,
+      builder: (_) => const _PropostaSheet(),
     );
     if (periodo == null || !mounted) return;
     await _executar(
@@ -122,13 +154,15 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
       ref.invalidate(notificacoesProvider);
       ref.invalidate(badgesProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(sucesso)));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(sucesso)));
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_mensagemErro(error))));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(_mensagemErro(error))));
       }
     } finally {
       if (mounted) setState(() => _processando = false);
@@ -140,201 +174,276 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
       : 'Não foi possível atualizar a agenda.';
 }
 
-class _ResumoAgenda extends StatelessWidget {
-  const _ResumoAgenda(this.agenda);
+class _HeroJanelaAgenda extends StatelessWidget {
+  const _HeroJanelaAgenda(this.agenda);
 
   final AgendaData agenda;
 
   @override
   Widget build(BuildContext context) {
     final confirmado = agenda.inicioConfirmado != null;
-    final proposta = agenda.propostaInicio != null && !confirmado;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const CircleAvatar(
-                  backgroundColor: AppColors.secondary,
-                  child: Icon(
-                    Icons.calendar_month_outlined,
-                    color: AppColors.primary,
-                  ),
+    final shortId = agenda.solicitacaoId.length > 8
+        ? agenda.solicitacaoId.substring(0, 8)
+        : agenda.solicitacaoId;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.gradientStart,
+            AppColors.gradientMid,
+            AppColors.gradientEnd,
+          ],
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x26195437),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      agenda.cidadao,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Coleta #$shortId',
+                      style: AppTextStyles.monoId.copyWith(
+                        color: Colors.white.withValues(alpha: .82),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        agenda.cidadao,
-                        style: Theme.of(context).textTheme.titleMedium,
+              ),
+              OperationsStatus(agenda.estado),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .15),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withValues(alpha: .24)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      confirmado
+                          ? Icons.check_circle_outline_rounded
+                          : Icons.calendar_today_outlined,
+                      size: 16,
+                      color: confirmado ? AppColors.gold : Colors.white,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      confirmado
+                          ? 'HORÁRIO CONFIRMADO'
+                          : 'JANELA SOLICITADA',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: Colors.white.withValues(alpha: .90),
                       ),
-                      Text(
-                        '#${agenda.solicitacaoId.substring(0, 8)} · ${agenda.estado}',
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  confirmado
+                      ? _formatarPeriodo(
+                          agenda.inicioConfirmado,
+                          agenda.fimConfirmado,
+                        )
+                      : _formatarPeriodo(agenda.janelaInicio, agenda.janelaFim),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ),
-            const Divider(height: 28),
-            _LinhaPeriodo(
-              titulo: 'Janela solicitada',
-              inicio: agenda.janelaInicio,
-              fim: agenda.janelaFim,
-            ),
-            if (proposta) ...[
-              const SizedBox(height: 14),
-              _LinhaPeriodo(
-                titulo: 'Proposta atual',
-                inicio: agenda.propostaInicio,
-                fim: agenda.propostaFim,
-                destaque: true,
-              ),
-              const SizedBox(height: 5),
-              Text(
-                'Enviada por ${agenda.propostaAutorNome ?? 'participante'} '
-                '(${_tipo(agenda.propostaAutorTipo)})',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-            ],
-            if (confirmado) ...[
-              const SizedBox(height: 14),
-              _LinhaPeriodo(
-                titulo: 'Horário confirmado',
-                inicio: agenda.inicioConfirmado,
-                fim: agenda.fimConfirmado,
-                destaque: true,
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
-
-  static String _tipo(String? tipo) => switch (tipo) {
-    'cidadao' => 'cidadão',
-    'empresa' => 'empresa',
-    _ => 'sistema',
-  };
 }
 
-class _LinhaPeriodo extends StatelessWidget {
-  const _LinhaPeriodo({
-    required this.titulo,
-    required this.inicio,
-    required this.fim,
-    this.destaque = false,
-  });
-
-  final String titulo;
-  final String? inicio;
-  final String? fim;
-  final bool destaque;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: destaque ? const EdgeInsets.all(12) : EdgeInsets.zero,
-    decoration: destaque
-        ? BoxDecoration(
-            color: AppColors.secondary,
-            borderRadius: BorderRadius.circular(10),
-          )
-        : null,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(titulo, style: const TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 4),
-        Text(_periodo(inicio, fim)),
-      ],
-    ),
-  );
-
-  static String _periodo(String? inicio, String? fim) {
-    if (inicio == null || inicio.isEmpty) return 'Não informado';
-    final textoInicio = AppFormatters.dataHoraTexto(inicio);
-    if (fim == null || fim.isEmpty) return textoInicio;
-    final dataInicio = DateTime.tryParse(inicio);
-    final dataFim = DateTime.tryParse(fim);
-    if (dataInicio != null &&
-        dataFim != null &&
-        dataInicio.year == dataFim.year &&
-        dataInicio.month == dataFim.month &&
-        dataInicio.day == dataFim.day) {
-      final horaFim =
-          '${dataFim.hour.toString().padLeft(2, '0')}:'
-          '${dataFim.minute.toString().padLeft(2, '0')}';
-      return '$textoInicio até $horaFim';
-    }
-    return '$textoInicio até ${AppFormatters.dataHoraTexto(fim)}';
-  }
-}
-
-class _AcoesAgenda extends StatelessWidget {
-  const _AcoesAgenda({
+class _CardPropostaPendente extends StatelessWidget {
+  const _CardPropostaPendente({
     required this.agenda,
     required this.processando,
-    required this.onPropor,
     required this.onAceitar,
     required this.onRejeitar,
   });
 
   final AgendaData agenda;
   final bool processando;
-  final VoidCallback onPropor;
   final VoidCallback onAceitar;
   final VoidCallback onRejeitar;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (agenda.podeAceitar)
-        ElevatedButton.icon(
-          onPressed: processando ? null : onAceitar,
-          icon: const Icon(Icons.check_circle_outline),
-          label: const Text('Aceitar horário'),
+  Widget build(BuildContext context) => AppSectionCard(
+    color: AppColors.goldSoft,
+    borderColor: AppColors.goldBorder,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(
+              Icons.schedule_send_outlined,
+              size: 18,
+              color: AppColors.goldText,
+            ),
+            SizedBox(width: 8),
+            Text(
+              'PROPOSTA DE HORÁRIO PENDENTE',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+                color: AppColors.goldText,
+              ),
+            ),
+          ],
         ),
-      if (agenda.podeRejeitar) ...[
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: processando ? null : onRejeitar,
-          icon: const Icon(Icons.cancel_outlined),
-          label: const Text('Recusar proposta'),
+        const SizedBox(height: 10),
+        Text(
+          _formatarPeriodo(agenda.propostaInicio, agenda.propostaFim),
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
         ),
+        const SizedBox(height: 4),
+        Text(
+          'Enviada por ${agenda.propostaAutorNome ?? 'participante'} '
+          '(${_rotuloTipoAutor(agenda.propostaAutorTipo)})',
+          style: const TextStyle(
+            fontSize: 12.5,
+            color: AppColors.goldText,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        if (agenda.podeAceitar || agenda.podeRejeitar) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              if (agenda.podeAceitar)
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: processando ? null : onAceitar,
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    label: const Text('Aceitar horário'),
+                  ),
+                ),
+              if (agenda.podeAceitar && agenda.podeRejeitar)
+                const SizedBox(width: 8),
+              if (agenda.podeRejeitar)
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: AppColors.background,
+                      foregroundColor: AppColors.errorText,
+                      side: const BorderSide(color: AppColors.errorSoft),
+                    ),
+                    onPressed: processando ? null : onRejeitar,
+                    icon: const Icon(Icons.cancel_outlined, size: 18),
+                    label: const Text('Recusar'),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
-      if (agenda.podePropor) ...[
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: processando ? null : onPropor,
-          icon: const Icon(Icons.edit_calendar_outlined),
-          label: const Text('Propor outro horário'),
-        ),
-      ],
-      if (!agenda.podeAceitar && !agenda.podeRejeitar && !agenda.podePropor)
-        const Text(
-          'O horário já está confirmado e não possui ações pendentes.',
-        ),
-    ],
+    ),
   );
 }
 
-String rotuloEventoAgenda(String acao) => switch (acao.trim().toUpperCase()) {
-  'PROPOSTA' => 'Novo horário proposto',
-  'ACEITA' || 'ACEITE' => 'Horário aceito',
-  'REJEITADA' || 'RECUSA' => 'Proposta recusada',
-  'JANELA_SOLICITADA' => 'Janela solicitada',
-  'CRIACAO' => 'Agenda criada',
-  _ => acao.replaceAll('_', ' ').toLowerCase(),
-};
+class _AcoesSecundariasAgenda extends StatelessWidget {
+  const _AcoesSecundariasAgenda({
+    required this.agenda,
+    required this.processando,
+    required this.onPropor,
+    required this.onChat,
+  });
+
+  final AgendaData agenda;
+  final bool processando;
+  final VoidCallback onPropor;
+  final VoidCallback onChat;
+
+  @override
+  Widget build(BuildContext context) => AppSectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (agenda.podePropor) ...[
+          ElevatedButton.icon(
+            onPressed: processando ? null : onPropor,
+            icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+            label: const Text('Propor novo horário'),
+          ),
+          const SizedBox(height: 10),
+        ] else if (!agenda.podeAceitar && !agenda.podeRejeitar) ...[
+          const Row(
+            children: [
+              Icon(
+                Icons.verified_outlined,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'O horário já está confirmado e não possui ações pendentes.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: AppColors.textLight,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        OutlinedButton.icon(
+          onPressed: onChat,
+          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+          label: const Text('Abrir conversa desta coleta'),
+        ),
+      ],
+    ),
+  );
+}
 
 class _EventoAgenda extends StatelessWidget {
   const _EventoAgenda(this.evento);
@@ -342,35 +451,85 @@ class _EventoAgenda extends StatelessWidget {
   final EventoAgendaData evento;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
-      leading: const Icon(Icons.history),
-      title: Text(rotuloEventoAgenda(evento.acao)),
-      subtitle: Text(
-        '${evento.autorNome} (${_tipo(evento.autorTipo)})\n'
-        '${AppFormatters.dataHoraTexto(evento.criadoEm)}'
-        '${evento.inicio == null ? '' : '\n${_LinhaPeriodo._periodo(evento.inicio, evento.fim)}'}',
-      ),
-      isThreeLine: evento.inicio != null,
+  Widget build(BuildContext context) => AppSectionCard(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Icon(
+            Icons.history_rounded,
+            size: 19,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                rotuloEventoAgenda(evento.acao),
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                '${evento.autorNome} (${_rotuloTipoAutor(evento.autorTipo)}) · '
+                '${AppFormatters.dataHoraTexto(evento.criadoEm)}',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textLight,
+                ),
+              ),
+              if (evento.inicio != null) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.canvas,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Text(
+                    _formatarPeriodo(evento.inicio, evento.fim),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     ),
   );
-
-  static String _tipo(String tipo) => switch (tipo) {
-    'cidadao' => 'cidadão',
-    'empresa' => 'empresa',
-    _ => 'sistema',
-  };
 }
 
-class _PropostaDialog extends StatefulWidget {
-  const _PropostaDialog();
+class _PropostaSheet extends StatefulWidget {
+  const _PropostaSheet();
 
   @override
-  State<_PropostaDialog> createState() => _PropostaDialogState();
+  State<_PropostaSheet> createState() => _PropostaSheetState();
 }
 
-class _PropostaDialogState extends State<_PropostaDialog> {
+class _PropostaSheetState extends State<_PropostaSheet> {
   late DateTime inicio;
   late DateTime fim;
 
@@ -383,61 +542,118 @@ class _PropostaDialogState extends State<_PropostaDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Propor horário'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.event_available_outlined),
-          title: const Text('Início'),
-          subtitle: Text(AppFormatters.dataHoraTexto(inicio.toIso8601String())),
-          onTap: () => _selecionar(true),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.event_busy_outlined),
-          title: const Text('Fim'),
-          subtitle: Text(AppFormatters.dataHoraTexto(fim.toIso8601String())),
-          onTap: () => _selecionar(false),
-        ),
-        if (!fim.isAfter(inicio))
+  Widget build(BuildContext context) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           const Text(
-            'O fim precisa ser posterior ao início.',
-            style: TextStyle(color: AppColors.error),
+            'Propor novo horário',
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
+            ),
           ),
-      ],
+          const SizedBox(height: 6),
+          const Text(
+            'Escolha a data e a janela de disponibilidade para esta coleta.',
+            style: TextStyle(fontSize: 13, color: AppColors.textLight),
+          ),
+          const SizedBox(height: 16),
+          AppSectionCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: Column(
+              children: [
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.event_available_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text(
+                    'Início',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    AppFormatters.dataHoraTexto(inicio.toIso8601String()),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _selecionar(true),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.event_busy_outlined,
+                    color: AppColors.primary,
+                  ),
+                  title: const Text(
+                    'Fim',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(
+                    AppFormatters.dataHoraTexto(fim.toIso8601String()),
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _selecionar(false),
+                ),
+              ],
+            ),
+          ),
+          if (!fim.isAfter(inicio)) ...[
+            const SizedBox(height: 10),
+            const Text(
+              'O fim precisa ser posterior ao início.',
+              style: TextStyle(
+                color: AppColors.errorText,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: fim.isAfter(inicio)
+                      ? () => Navigator.pop(context, (inicio: inicio, fim: fim))
+                      : null,
+                  child: const Text('Enviar proposta'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancelar'),
-      ),
-      ElevatedButton(
-        onPressed: fim.isAfter(inicio)
-            ? () => Navigator.pop(context, (inicio: inicio, fim: fim))
-            : null,
-        child: const Text('Enviar proposta'),
-      ),
-    ],
   );
 
-  Future<void> _selecionar(bool selecionaInicio) async {
-    final atual = selecionaInicio ? inicio : fim;
+  Future<void> _selecionar(bool ehInicio) async {
+    final base = ehInicio ? inicio : fim;
     final data = await showDatePicker(
       context: context,
-      initialDate: atual,
+      initialDate: base,
       firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      lastDate: DateTime.now().add(const Duration(days: 120)),
     );
     if (data == null || !mounted) return;
     final hora = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(atual),
+      initialTime: TimeOfDay.fromDateTime(base),
     );
-    if (hora == null) return;
-    final valor = DateTime(
+    if (hora == null || !mounted) return;
+    final escolhido = DateTime(
       data.year,
       data.month,
       data.day,
@@ -445,12 +661,39 @@ class _PropostaDialogState extends State<_PropostaDialog> {
       hora.minute,
     );
     setState(() {
-      if (selecionaInicio) {
-        inicio = valor;
-        if (!fim.isAfter(inicio)) fim = inicio.add(const Duration(hours: 2));
+      if (ehInicio) {
+        inicio = escolhido;
+        if (!fim.isAfter(inicio)) {
+          fim = inicio.add(const Duration(hours: 2));
+        }
       } else {
-        fim = valor;
+        fim = escolhido;
       }
     });
   }
+}
+
+String _rotuloTipoAutor(String? tipo) => switch (tipo) {
+  'cidadao' => 'cidadão',
+  'empresa' => 'empresa',
+  _ => 'sistema',
+};
+
+String _formatarPeriodo(String? inicio, String? fim) {
+  if (inicio == null || inicio.isEmpty) return 'Não informado';
+  final textoInicio = AppFormatters.dataHoraTexto(inicio);
+  if (fim == null || fim.isEmpty) return textoInicio;
+  final dataInicio = DateTime.tryParse(inicio);
+  final dataFim = DateTime.tryParse(fim);
+  if (dataInicio != null &&
+      dataFim != null &&
+      dataInicio.year == dataFim.year &&
+      dataInicio.month == dataFim.month &&
+      dataInicio.day == dataFim.day) {
+    final horaFim =
+        '${dataFim.hour.toString().padLeft(2, '0')}:'
+        '${dataFim.minute.toString().padLeft(2, '0')}';
+    return '$textoInicio até $horaFim';
+  }
+  return '$textoInicio até ${AppFormatters.dataHoraTexto(fim)}';
 }
