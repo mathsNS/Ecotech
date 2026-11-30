@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/schedule_validator.dart';
 import '../../data/citizen/citizen_repository.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../dashboard/dashboard_controller.dart';
@@ -844,13 +845,25 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
 
   Future<void> _selecionarData() async {
     final hoje = DateUtils.dateOnly(DateTime.now());
+    final domiciliar = _tipoColeta == 'domiciliar';
+    final janelas = _pontoSelecionado?.horarioFuncionamento ?? const [];
+    bool diaValido(DateTime d) => ScheduleValidator.diaPermitido(
+      d,
+      domiciliar: domiciliar,
+      janelasPonto: janelas,
+    );
+    var inicial = _data != null && !_data!.isBefore(hoje) && diaValido(_data!)
+        ? _data!
+        : hoje.add(const Duration(days: 1));
+    for (var i = 0; i < 8 && !diaValido(inicial); i++) {
+      inicial = inicial.add(const Duration(days: 1));
+    }
     final data = await showDatePicker(
       context: context,
-      initialDate: _data != null && !_data!.isBefore(hoje)
-          ? _data!
-          : hoje.add(const Duration(days: 1)),
+      initialDate: inicial,
       firstDate: hoje,
       lastDate: DateTime(hoje.year + 1),
+      selectableDayPredicate: diaValido,
     );
     if (mounted && data != null) setState(() => _data = data);
   }
@@ -882,10 +895,15 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
       _mensagem('Selecione a data e a janela de horário.', erro: true);
       return;
     }
-    final inicioMinutos = _inicio!.hour * 60 + _inicio!.minute;
-    final fimMinutos = _fim!.hour * 60 + _fim!.minute;
-    if (fimMinutos <= inicioMinutos) {
-      _mensagem('O horário final deve ser posterior ao inicial.', erro: true);
+    final erroJanela = ScheduleValidator.validarJanela(
+      data: _data!,
+      inicio: _inicio!,
+      fim: _fim!,
+      domiciliar: _tipoColeta == 'domiciliar',
+      janelasPonto: _pontoSelecionado?.horarioFuncionamento ?? const [],
+    );
+    if (erroJanela != null) {
+      _mensagem(erroJanela, erro: true);
       return;
     }
     setState(() => _enviando = true);

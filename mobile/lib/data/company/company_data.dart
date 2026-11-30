@@ -1,3 +1,5 @@
+import '../../core/utils/schedule_validator.dart';
+
 double _double(dynamic value) => (value as num?)?.toDouble() ?? 0;
 
 class EntregaPontoData {
@@ -48,6 +50,9 @@ class PontoEmpresaData {
     required this.ocupacaoKg,
     required this.ativa,
     required this.solicitacoes,
+    this.horarioFuncionamento = const [],
+    this.horarioResumo = 'Seg–Sex 08:00–18:00 · Sáb 08:00–12:00',
+    this.categoriasAceitas = const ['*'],
   });
 
   factory PontoEmpresaData.fromJson(Map<String, dynamic> json) =>
@@ -58,6 +63,19 @@ class PontoEmpresaData {
         capacidadeKg: _double(json['capacidade_kg']),
         ocupacaoKg: _double(json['ocupacao_kg']),
         ativa: json['ativa'] == true,
+        horarioFuncionamento: (json['horario_funcionamento'] as List? ?? const [])
+            .map(
+              (item) => JanelaFuncionamento.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList(),
+        horarioResumo:
+            json['horario_resumo'] as String? ??
+            'Seg–Sex 08:00–18:00 · Sáb 08:00–12:00',
+        categoriasAceitas: (json['categorias_aceitas'] as List? ?? const ['*'])
+            .map((e) => e.toString())
+            .toList(),
         solicitacoes: (json['solicitacoes'] as List? ?? const [])
             .map(
               (item) => EntregaPontoData.fromJson(
@@ -73,6 +91,9 @@ class PontoEmpresaData {
   final double capacidadeKg;
   final double ocupacaoKg;
   final bool ativa;
+  final List<JanelaFuncionamento> horarioFuncionamento;
+  final String horarioResumo;
+  final List<String> categoriasAceitas;
   final List<EntregaPontoData> solicitacoes;
 
   double get ocupacaoPercentual => capacidadeKg <= 0
@@ -92,6 +113,9 @@ class BaseEmpresaData {
     required this.realizaColetaDomiciliar,
     required this.ativa,
     this.pontoColetaId,
+    this.categoriasAtendidas = const ['*'],
+    this.disponibilidade = const [],
+    this.indisponivelAte,
   });
 
   factory BaseEmpresaData.fromJson(Map<String, dynamic> json) =>
@@ -106,6 +130,18 @@ class BaseEmpresaData {
         realizaColetaDomiciliar: json['realiza_coleta_domiciliar'] == true,
         ativa: json['ativa'] == true,
         pontoColetaId: json['ponto_coleta_id'] as String?,
+        categoriasAtendidas:
+            (json['categorias_atendidas'] as List? ?? const ['*'])
+                .map((e) => e.toString())
+                .toList(),
+        disponibilidade: (json['disponibilidade'] as List? ?? const [])
+            .map(
+              (item) => JanelaFuncionamento.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList(),
+        indisponivelAte: json['indisponivel_ate'] as String?,
       );
 
   final String id;
@@ -118,6 +154,9 @@ class BaseEmpresaData {
   final bool realizaColetaDomiciliar;
   final bool ativa;
   final String? pontoColetaId;
+  final List<String> categoriasAtendidas;
+  final List<JanelaFuncionamento> disponibilidade;
+  final String? indisponivelAte;
 }
 
 class OportunidadeData {

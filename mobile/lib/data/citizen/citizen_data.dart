@@ -1,3 +1,5 @@
+import '../../core/utils/schedule_validator.dart';
+
 double _double(dynamic value) => (value as num?)?.toDouble() ?? 0;
 int _int(dynamic value) => (value as num?)?.toInt() ?? 0;
 
@@ -10,6 +12,9 @@ class PontoColetaData {
     required this.capacidadeKg,
     required this.ocupacaoKg,
     required this.disponibilidadePercentual,
+    this.horarioFuncionamento = const [],
+    this.horarioResumo = 'Seg–Sex 08:00–18:00 · Sáb 08:00–12:00',
+    this.categoriasAceitas = const ['*'],
   });
 
   factory PontoColetaData.fromJson(Map<String, dynamic> json) =>
@@ -21,6 +26,19 @@ class PontoColetaData {
         capacidadeKg: _double(json['capacidade_kg']),
         ocupacaoKg: _double(json['ocupacao_kg']),
         disponibilidadePercentual: _double(json['disponibilidade_percentual']),
+        horarioFuncionamento: (json['horario_funcionamento'] as List? ?? const [])
+            .map(
+              (item) => JanelaFuncionamento.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ),
+            )
+            .toList(),
+        horarioResumo:
+            json['horario_resumo'] as String? ??
+            'Seg–Sex 08:00–18:00 · Sáb 08:00–12:00',
+        categoriasAceitas: (json['categorias_aceitas'] as List? ?? const ['*'])
+            .map((e) => e.toString())
+            .toList(),
       );
 
   final String id;
@@ -30,6 +48,9 @@ class PontoColetaData {
   final double capacidadeKg;
   final double ocupacaoKg;
   final double disponibilidadePercentual;
+  final List<JanelaFuncionamento> horarioFuncionamento;
+  final String horarioResumo;
+  final List<String> categoriasAceitas;
 
   bool get aceitaEntrega =>
       capacidadeKg > 0 &&

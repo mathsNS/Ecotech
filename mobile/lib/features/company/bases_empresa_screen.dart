@@ -86,6 +86,8 @@ class BasesEmpresaScreen extends ConsumerWidget {
           initialCapacity: base?.capacidadeKg ?? 1000,
           initialRadius: base?.raioAtendimentoKm ?? 25,
           initialHomeCollection: base?.realizaColetaDomiciliar ?? true,
+          initialCategories: base?.categoriasAtendidas ?? const ['*'],
+          initialSchedule: base?.disponibilidade ?? const [],
           onSave: (data) => ref
               .read(companyRepositoryProvider)
               .salvarBase(data, id: base?.id),

@@ -86,6 +86,8 @@ class PontosEmpresaScreen extends ConsumerWidget {
           initialName: ponto?.nome ?? '',
           currentAddress: ponto?.endereco,
           initialCapacity: ponto?.capacidadeKg ?? 1000,
+          initialCategories: ponto?.categoriasAceitas ?? const ['*'],
+          initialSchedule: ponto?.horarioFuncionamento ?? const [],
           onSave: (data) => ref
               .read(companyRepositoryProvider)
               .salvarPonto(data, id: ponto?.id),

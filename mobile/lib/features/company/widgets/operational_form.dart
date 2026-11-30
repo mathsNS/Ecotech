@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/schedule_validator.dart';
 import '../../../shared/widgets/app_states.dart';
 import '../company_controller.dart';
 
@@ -16,6 +17,8 @@ class OperationalForm extends ConsumerStatefulWidget {
     this.initialCapacity = 1000,
     this.initialRadius,
     this.initialHomeCollection = true,
+    this.initialCategories = const ['*'],
+    this.initialSchedule = const [],
     super.key,
   });
 
@@ -25,6 +28,8 @@ class OperationalForm extends ConsumerStatefulWidget {
   final double initialCapacity;
   final double? initialRadius;
   final bool initialHomeCollection;
+  final List<String> initialCategories;
+  final List<JanelaFuncionamento> initialSchedule;
   final Future<void> Function(Map<String, dynamic> data) onSave;
 
   @override
@@ -44,6 +49,8 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
   late final TextEditingController _capacity;
   TextEditingController? _radius;
   late bool _homeCollection;
+  late Set<String> _categorias;
+  late String _presetHorario;
   bool _loadingCep = false;
   bool _saving = false;
 
@@ -63,7 +70,24 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
       );
     }
     _homeCollection = widget.initialHomeCollection;
+    _categorias = widget.initialCategories.isEmpty
+        ? {'*'}
+        : widget.initialCategories.toSet();
+    _presetHorario = _detectarPreset(widget.initialSchedule);
   }
+
+  static String _detectarPreset(List<JanelaFuncionamento> janelas) {
+    if (janelas.isEmpty) return 'comercial';
+    if (janelas.any((j) => j.diaSemana == 6)) return 'shopping';
+    if (!janelas.any((j) => j.diaSemana == 5)) return 'seg_sex';
+    return 'comercial';
+  }
+
+  List<JanelaFuncionamento> _janelasSelecionadas() => switch (_presetHorario) {
+    'seg_sex' => ScheduleValidator.segundaASextaComercial,
+    'shopping' => ScheduleValidator.todosOsDiasShopping,
+    _ => ScheduleValidator.padraoComercial,
+  };
 
   @override
   void dispose() {
@@ -338,6 +362,91 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
                               ],
                             ),
                           ),
+                          const SizedBox(height: 14),
+                          AppSectionCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'HORÁRIOS E CATEGORIAS ACEITAS',
+                                  style: AppTextStyles.sectionEyebrow,
+                                ),
+                                const SizedBox(height: 12),
+                                DropdownButtonFormField<String>(
+                                  initialValue: _presetHorario,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Horário de funcionamento',
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: 'comercial',
+                                      child: Text(
+                                        'Seg–Sex 08h–18h · Sáb 08h–12h',
+                                      ),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'seg_sex',
+                                      child: Text('Seg–Sex 09h–18h'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'shopping',
+                                      child: Text(
+                                        'Seg–Sáb 10h–20h · Dom 12h–18h',
+                                      ),
+                                    ),
+                                  ],
+                                  onChanged: _saving
+                                      ? null
+                                      : (v) {
+                                          if (v != null) {
+                                            setState(() => _presetHorario = v);
+                                          }
+                                        },
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Categorias aceitas',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textDark,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final entry in const [
+                                      ('*', 'Todas'),
+                                      ('celular', 'Celulares'),
+                                      ('computador', 'Computadores'),
+                                      ('eletrodomestico', 'Eletrodomésticos'),
+                                    ])
+                                      FilterChip(
+                                        label: Text(entry.$2),
+                                        selected: _categorias.contains(entry.$1),
+                                        onSelected: _saving
+                                            ? null
+                                            : (selected) => setState(() {
+                                                if (entry.$1 == '*') {
+                                                  _categorias = {'*'};
+                                                } else if (selected) {
+                                                  _categorias.remove('*');
+                                                  _categorias.add(entry.$1);
+                                                } else {
+                                                  _categorias.remove(entry.$1);
+                                                  if (_categorias.isEmpty) {
+                                                    _categorias = {'*'};
+                                                  }
+                                                }
+                                              }),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -415,11 +524,22 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
     if (_key.currentState?.validate() != true) return;
     setState(() => _saving = true);
     try {
+      final janelasJson = _janelasSelecionadas()
+          .map((j) => j.toJson())
+          .toList();
+      final cats = _categorias.toList()..sort();
       await widget.onSave({
         'nome': _name.text.trim(),
         'capacidade_kg': _numberValue(_capacity.text),
-        if (_radius != null) 'raio_atendimento_km': _numberValue(_radius!.text),
-        if (_radius != null) 'realiza_coleta_domiciliar': _homeCollection,
+        if (_radius != null) ...{
+          'raio_atendimento_km': _numberValue(_radius!.text),
+          'realiza_coleta_domiciliar': _homeCollection,
+          'categorias_atendidas': cats,
+          'disponibilidade': janelasJson,
+        } else ...{
+          'categorias_aceitas': cats,
+          'horario_funcionamento': janelasJson,
+        },
         if (!_isEditing || _changingAddress) ...{
           'cep': _cep.text,
           'logradouro': _street.text.trim(),
