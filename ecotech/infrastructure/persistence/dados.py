@@ -8,9 +8,10 @@ from ...domain.dispositivos import Celular
 from ...domain.descarte import PontoColeta, ItemDescarte, SolicitacaoDescarte, RastreamentoEntrega
 from ...domain.repositorio import RepositorioBase
 from ...domain.logistica import BaseOperacional
+from .excecoes_repo import ExcecoesOperacionaisRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(RepositorioBase):
+class Dados(ExcecoesOperacionaisRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
@@ -747,6 +748,60 @@ class Dados(RepositorioBase):
                 WHERE id = ? AND tipo_coleta = 'domiciliar'
             """, (solicitacao_id,))
 
+    def salvar_ofertas_redespacho(
+        self, solicitacao_id: str, ofertas, criada_em: str
+    ) -> None:
+        """Substitui ofertas pendentes/canceladas anteriores e cria nova onda de redespacho."""
+        if not ofertas:
+            return
+        with self.conn:
+            self.conn.execute("""
+                DELETE FROM oferta_coleta
+                WHERE solicitacao_id = ? AND status IN ('CANCELADA', 'AGUARDANDO', 'ATIVA')
+            """, (solicitacao_id,))
+            row = self.conn.execute("""
+                SELECT COALESCE(MAX(prioridade), 0) AS max_prio,
+                       COALESCE(MAX(rodada), 0) AS max_rodada
+                FROM oferta_coleta WHERE solicitacao_id = ?
+            """, (solicitacao_id,)).fetchone()
+            offset_prio = int(row['max_prio'] or 0)
+            offset_rodada = int(row['max_rodada'] or 0)
+            bases_existentes = {
+                r['base_operacional_id']
+                for r in self.conn.execute(
+                    "SELECT base_operacional_id FROM oferta_coleta WHERE solicitacao_id = ?",
+                    (solicitacao_id,),
+                ).fetchall()
+            }
+            elegiveis = [o for o in ofertas if o.base_operacional_id not in bases_existentes]
+            if not elegiveis:
+                self.conn.execute("""
+                    UPDATE solicitacao_descarte
+                    SET estado = 'BUSCANDO_EMPRESA', despacho_esgotado_em = ?
+                    WHERE id = ? AND tipo_coleta = 'domiciliar'
+                """, (criada_em, solicitacao_id))
+                return
+            self.conn.executemany("""
+                INSERT INTO oferta_coleta (
+                    id, solicitacao_id, empresa_id, base_operacional_id,
+                    distancia_km, score_prioridade, prioridade, rodada,
+                    status, snapshot_fatores, criada_em
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, [(
+                oferta.id, oferta.solicitacao_id, oferta.empresa_id,
+                oferta.base_operacional_id, oferta.distancia_km,
+                oferta.score_prioridade, offset_prio + idx,
+                offset_rodada + oferta.rodada,
+                oferta.status.value, json.dumps(
+                    oferta.snapshot_fatores or {}, sort_keys=True
+                ), criada_em,
+            ) for idx, oferta in enumerate(elegiveis, start=1)])
+            self.conn.execute("""
+                UPDATE solicitacao_descarte
+                SET estado = 'BUSCANDO_EMPRESA', despacho_esgotado_em = NULL
+                WHERE id = ? AND tipo_coleta = 'domiciliar'
+            """, (solicitacao_id,))
+
     def _ativar_proxima_rodada(
         self, solicitacao_id: str, ativada_em: str, expira_em: str
     ):
@@ -980,7 +1035,13 @@ class Dados(RepositorioBase):
                 INSERT INTO historico_rastreamento(id_solicitacao, timestamp, mensagem)
                 VALUES (?, ?, ?)
             """, (oferta['solicitacao_id'], agora, f'Coleta atribuída à base {oferta["base_operacional_id"]}'))
-            chave = f'coleta:{oferta["solicitacao_id"]}:atribuida'
+            versao_row = self.conn.execute(
+                "SELECT versao_atribuicao FROM solicitacao_descarte WHERE id = ?",
+                (oferta['solicitacao_id'],),
+            ).fetchone()
+            versao = int(versao_row['versao_atribuicao'] or 1) if versao_row else 1
+            sufixo = '' if versao <= 1 else f':v{versao}'
+            chave = f'coleta:{oferta["solicitacao_id"]}:atribuida{sufixo}'
             self.conn.execute("""
                 INSERT OR IGNORE INTO notificacao(
                     id_usuario, timestamp, mensagem, chave_idempotencia
@@ -996,11 +1057,15 @@ class Dados(RepositorioBase):
             """, (
                 empresa_id, datetime.fromisoformat(agora).strftime('%d/%m/%Y %H:%M:%S'),
                 'Coleta aceita com sucesso. Os dados completos já estão disponíveis em Operações.',
-                f'coleta:{oferta["solicitacao_id"]}:atribuida:empresa',
+                f'coleta:{oferta["solicitacao_id"]}:atribuida:empresa{sufixo}',
             ))
-            self.conn.execute("""INSERT OR IGNORE INTO conversa_solicitacao
-                (id,solicitacao_id,cidadao_id,empresa_id,criada_em)
-                VALUES(?,?,?,?,?)""",(str(uuid.uuid4()),oferta['solicitacao_id'],oferta['id_usuario'],empresa_id,agora))
+            self.conn.execute("""INSERT INTO conversa_solicitacao
+                (id,solicitacao_id,cidadao_id,empresa_id,criada_em,encerrada_em)
+                VALUES(?,?,?,?,?,NULL)
+                ON CONFLICT(solicitacao_id) DO UPDATE SET
+                    empresa_id=excluded.empresa_id,
+                    encerrada_em=NULL""",
+                (str(uuid.uuid4()),oferta['solicitacao_id'],oferta['id_usuario'],empresa_id,agora))
             self.conn.execute("INSERT INTO evento_operacional(tipo,solicitacao_id,oferta_id,detalhes,criado_em) VALUES('OFERTA_ACEITA',?,?,?,?)",
                 (oferta['solicitacao_id'],oferta_id,json.dumps({'empresa_id':empresa_id,'base_id':oferta['base_operacional_id']},sort_keys=True),agora))
             self.conn.commit()

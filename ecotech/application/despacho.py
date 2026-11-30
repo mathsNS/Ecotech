@@ -59,9 +59,15 @@ class ServicoDespacho:
     def criar_ofertas(
         self, solicitacao_id: str, demanda: DemandaColeta,
         agora: datetime | None = None,
+        empresas_excluidas: set[str] | None = None,
+        redespacho: bool = False,
     ):
         agora = agora or datetime.now()
-        bases = self._bases.listar_candidatas()
+        excluidas = {str(e) for e in (empresas_excluidas or set()) if e}
+        bases = [
+            base for base in self._bases.listar_candidatas()
+            if base.empresa_id not in excluidas
+        ]
         por_id = {base.id: base for base in bases}
         elegiveis = self._elegibilidade.selecionar(bases, demanda, agora)
         ranking = self._ranking.ordenar(elegiveis)
@@ -87,18 +93,28 @@ class ServicoDespacho:
                 solicitacao_id, self._iso(agora)
             )
             self._dados.registrar_evento_operacional(
-                'SEM_EMPRESA_ELEGIVEL', solicitacao_id,
-                detalhes={'categorias': sorted(demanda.categorias)},
+                'REDESPACHO_ESGOTADO' if redespacho else 'SEM_EMPRESA_ELEGIVEL',
+                solicitacao_id,
+                detalhes={
+                    'categorias': sorted(demanda.categorias),
+                    'empresas_excluidas': sorted(excluidas),
+                },
                 agora=self._iso(agora),
             )
             return []
-        self._dados.salvar_ofertas_coleta(ofertas, self._iso(agora))
+        if redespacho and hasattr(self._dados, 'salvar_ofertas_redespacho'):
+            self._dados.salvar_ofertas_redespacho(
+                solicitacao_id, ofertas, self._iso(agora)
+            )
+        else:
+            self._dados.salvar_ofertas_coleta(ofertas, self._iso(agora))
         ativas = self._dados.ativar_proxima_rodada_ofertas(
             solicitacao_id, self._iso(agora), self._iso(self._expiracao(agora))
         )
         self._notificar_ativas(ativas)
         self._dados.registrar_evento_operacional(
-            'OFERTAS_CRIADAS', solicitacao_id,
+            'REDESPACHO_CRIADO' if redespacho else 'OFERTAS_CRIADAS',
+            solicitacao_id,
             detalhes={'total': len(ofertas), 'ativas': len(ativas)},
             agora=self._iso(agora),
         )
