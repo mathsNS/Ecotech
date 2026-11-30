@@ -20,6 +20,7 @@ from .v015_cancelamento_redespacho_noshow import aplicar as aplicar_v015
 from .v016_horarios_ponto_coleta import aplicar as aplicar_v016
 from .v017_auditoria_peso import aplicar as aplicar_v017
 from .v018_antifraude_entrega import aplicar as aplicar_v018
+from .v019_sessao_revogacao_reset import aplicar as aplicar_v019
 
 
 MIGRATIONS = (
@@ -41,6 +42,7 @@ MIGRATIONS = (
     (16, "horarios_ponto_coleta", aplicar_v016),
     (17, "auditoria_peso", aplicar_v017),
     (18, "antifraude_entrega", aplicar_v018),
+    (19, "sessao_revogacao_reset", aplicar_v019),
 )
 
 

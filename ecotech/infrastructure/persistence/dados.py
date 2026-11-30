@@ -12,9 +12,10 @@ from .excecoes_repo import ExcecoesOperacionaisRepoMixin
 from .horarios_repo import HorariosPontoRepoMixin
 from .pesagem_repo import AuditoriaPesoRepoMixin
 from .entrega_antifraude_repo import AntifraudeEntregaRepoMixin
+from .sessao_repo import SessaoSegurancaRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, RepositorioBase):
+class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
@@ -1299,7 +1300,7 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPeso
         """Marca o usuário como inativo sem remover o registro."""
         with self.conn:
             cursor = self.conn.execute(
-                "UPDATE usuario SET ativo = 0 WHERE id = ? AND ativo = 1",
+                "UPDATE usuario SET ativo = 0, token_version = COALESCE(token_version, 1) + 1 WHERE id = ? AND ativo = 1",
                 (id_usuario,)
             )
         return cursor.rowcount == 1
@@ -1335,7 +1336,7 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPeso
         with self.conn:
             if password_hash:
                 self.conn.execute(
-                    "UPDATE usuario SET nome = ?, email = ?, password_hash = ? WHERE id = ?",
+                    "UPDATE usuario SET nome = ?, email = ?, password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?",
                     (nome, email, password_hash, id_usuario)
                 )
             else:

@@ -21,14 +21,19 @@ def _validar_cpf(cpf: str) -> bool:
 
 
 def _validar_cnpj(cnpj: str) -> bool:
-    """Valida CNPJ pelo algoritmo dos dígitos verificadores. Recebe apenas dígitos."""
-    cnpj = cnpj.strip()
-    if len(cnpj) != 14 or not cnpj.isdigit() or cnpj == cnpj[0] * 14:
+    """Valida CNPJ numérico ou alfanumérico (padrão RFB 2026)."""
+    cnpj = cnpj.strip().upper()
+    if len(cnpj) != 14 or cnpj == cnpj[0] * 14:
+        return False
+    base, dv = cnpj[:12], cnpj[12:]
+    if not all(('0' <= ch <= '9') or ('A' <= ch <= 'Z') for ch in base):
+        return False
+    if not dv.isdigit():
         return False
     pesos1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
     pesos2 = [6] + pesos1
     for pesos, pos in ((pesos1, 12), (pesos2, 13)):
-        soma = sum(int(cnpj[i]) * pesos[i] for i in range(len(pesos)))
+        soma = sum((ord(cnpj[i]) - 48) * pesos[i] for i in range(len(pesos)))
         resto = soma % 11
         digito = 0 if resto < 2 else 11 - resto
         if digito != int(cnpj[pos]):
@@ -980,7 +985,7 @@ class ServicoUsuario:
             if not _validar_cpf(cpf):
                 raise ValueError('CPF inválido.')
         elif tipo == 'empresa':
-            cnpj = dados.get('cnpj', '').replace('.', '').replace('-', '').replace('/', '').strip()
+            cnpj = dados.get('cnpj', '').replace('.', '').replace('-', '').replace('/', '').strip().upper()
             dados['cnpj'] = cnpj
             if not _validar_cnpj(cnpj):
                 raise ValueError('CNPJ inválido.')

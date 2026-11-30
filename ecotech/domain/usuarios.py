@@ -295,7 +295,7 @@ class Empresa(Usuario):
 
         self._validar_cnpj(cnpj)
 
-        self._cnpj: str = cnpj
+        self._cnpj: str = cnpj.strip().upper()
         self._razao_social: str = razao_social
 
         self._limite_mensal: float = 1000.0
@@ -322,27 +322,28 @@ class Empresa(Usuario):
     @staticmethod
     def _validar_cnpj(cnpj: str) -> None:
         """
-        Valida o CNPJ, incluindo os dígitos verificadores.
+        Valida o CNPJ numérico ou alfanumérico (padrão RFB 2026), incluindo dígitos verificadores.
 
         Raises:
-            ValueError: Se o CNPJ não tiver 14 dígitos, for uma sequência
+            ValueError: Se o CNPJ não tiver 14 caracteres válidos, for sequência
                 repetida ou tiver dígito verificador inválido.
         """
-        padrao = r"^\d{14}$"
+        cnpj = (cnpj or "").strip().upper()
+        padrao = r"^[0-9A-Z]{12}\d{2}$"
         if not re.match(padrao, cnpj):
-            raise ValueError("CNPJ deve conter 14 números.")
+            raise ValueError("CNPJ deve conter 14 caracteres válidos (12 alfanuméricos e 2 dígitos).")
         if len(set(cnpj)) == 1:
             raise ValueError("CNPJ inválido.")
 
         pesos_1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
-        soma = sum(int(cnpj[i]) * pesos_1[i] for i in range(12))
+        soma = sum((ord(cnpj[i]) - 48) * pesos_1[i] for i in range(12))
         resto = soma % 11
         digito1 = 0 if resto < 2 else 11 - resto
         if int(cnpj[12]) != digito1:
             raise ValueError("CNPJ inválido.")
 
         pesos_2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
-        soma = sum(int(cnpj[i]) * pesos_2[i] for i in range(13))
+        soma = sum((ord(cnpj[i]) - 48) * pesos_2[i] for i in range(13))
         resto = soma % 11
         digito2 = 0 if resto < 2 else 11 - resto
         if int(cnpj[13]) != digito2:
