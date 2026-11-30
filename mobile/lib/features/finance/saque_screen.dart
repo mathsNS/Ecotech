@@ -52,6 +52,7 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
             valor: request.cents / 100,
             metodo: request.method.id,
             titular: request.holder,
+            chavePix: request.chavePix,
             idCliente: _requestId,
           );
       if (!mounted) return;
@@ -171,6 +172,10 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
                                       const SizedBox(height: 16),
                                       Text('Método: ${_request!.method.nome}'),
                                       Text('Titular: ${_request!.holder}'),
+                                      if (_request!.chavePix.isNotEmpty)
+                                        Text(
+                                          'Chave Pix: ${_request!.chavePix}',
+                                        ),
                                       const Divider(height: 32),
                                       const Text(
                                         'O pedido será registrado no histórico da carteira. '

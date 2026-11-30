@@ -20,6 +20,7 @@ class FinanceRepository {
     required String metodo,
     required String titular,
     required String idCliente,
+    String chavePix = '',
   }) async {
     final json = await _json(
       'POST',
@@ -29,6 +30,7 @@ class FinanceRepository {
         'metodo': metodo,
         'titular': titular,
         'id_cliente': idCliente,
+        if (chavePix.isNotEmpty) 'chave_pix': chavePix,
       },
     );
     return (

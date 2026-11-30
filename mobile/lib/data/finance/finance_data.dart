@@ -6,15 +6,22 @@ class CarteiraData {
     required this.metodos,
     required this.titular,
     required this.saques,
+    this.saldoPendente = 0,
+    this.saldoReservado = 0,
+    this.ecopoints,
   });
 
   factory CarteiraData.fromJson(Map<String, dynamic> json) {
     final conversao = Map<String, dynamic>.from(
       json['conversao'] as Map? ?? const {},
     );
+    final pontos = (json['pontos'] as num?)?.toInt() ?? 0;
     return CarteiraData(
       saldo: (json['saldo'] as num?)?.toDouble() ?? 0,
-      pontos: (json['pontos'] as num?)?.toInt() ?? 0,
+      saldoPendente: (json['saldo_pendente'] as num?)?.toDouble() ?? 0,
+      saldoReservado: (json['saldo_reservado'] as num?)?.toDouble() ?? 0,
+      pontos: pontos,
+      ecopoints: (json['ecopoints'] as num?)?.toInt() ?? pontos,
       pontosPorReal: (conversao['pontos_por_real'] as num?)?.toInt() ?? 100,
       metodos: (json['metodos'] as List? ?? const [])
           .map(
@@ -36,11 +43,16 @@ class CarteiraData {
   }
 
   final double saldo;
+  final double saldoPendente;
+  final double saldoReservado;
   final int pontos;
+  final int? ecopoints;
   final int pontosPorReal;
   final List<MetodoSaqueData> metodos;
   final TitularData titular;
   final List<SaqueData> saques;
+
+  int get ecopointsTotal => ecopoints ?? pontos;
 }
 
 class MetodoSaqueData {
@@ -82,6 +94,9 @@ class SaqueData {
     required this.dataHora,
     required this.status,
     this.titular,
+    this.chavePix,
+    this.comprovanteProtocolo,
+    this.motivoRejeicao,
   });
 
   factory SaqueData.fromJson(Map<String, dynamic> json) => SaqueData(
@@ -93,6 +108,9 @@ class SaqueData {
         '${json['data'] ?? ''} ${json['hora'] ?? ''}'.trim(),
     status: json['status'] as String? ?? '',
     titular: json['titular'] as String?,
+    chavePix: json['chave_pix'] as String?,
+    comprovanteProtocolo: json['comprovante_protocolo'] as String?,
+    motivoRejeicao: json['motivo_rejeicao'] as String?,
   );
 
   final String id;
@@ -101,6 +119,9 @@ class SaqueData {
   final String dataHora;
   final String status;
   final String? titular;
+  final String? chavePix;
+  final String? comprovanteProtocolo;
+  final String? motivoRejeicao;
 }
 
 class RelatorioData {

@@ -48,8 +48,19 @@ class WithdrawalReceipt extends StatelessWidget {
         ),
         const Divider(height: 28),
         _LinhaRecibo('Método', withdrawal.metodo),
-        if (withdrawal.titular != null)
+        if (withdrawal.titular != null && withdrawal.titular!.isNotEmpty)
           _LinhaRecibo('Titular', withdrawal.titular!),
+        if (withdrawal.chavePix != null && withdrawal.chavePix!.isNotEmpty)
+          _LinhaRecibo('Chave Pix', withdrawal.chavePix!),
+        if (withdrawal.comprovanteProtocolo != null &&
+            withdrawal.comprovanteProtocolo!.isNotEmpty)
+          _LinhaRecibo(
+            'Comprovante Pix',
+            withdrawal.comprovanteProtocolo!,
+          ),
+        if (withdrawal.motivoRejeicao != null &&
+            withdrawal.motivoRejeicao!.isNotEmpty)
+          _LinhaRecibo('Motivo do estorno', withdrawal.motivoRejeicao!),
         _LinhaRecibo(
           'Status',
           withdrawal.status.isEmpty ? 'Pendente' : withdrawal.status,

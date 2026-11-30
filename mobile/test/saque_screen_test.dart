@@ -29,12 +29,14 @@ class PendingFinanceRepository extends FinanceRepository {
     required String metodo,
     required String titular,
     required String idCliente,
+    String chavePix = '',
   }) {
     requests.add({
       'valor': valor,
       'metodo': metodo,
       'titular': titular,
       'id_cliente': idCliente,
+      if (chavePix.isNotEmpty) 'chave_pix': chavePix,
     });
     final request = Completer<WithdrawalResult>();
     pending.add(request);

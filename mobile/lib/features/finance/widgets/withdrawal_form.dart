@@ -10,10 +10,12 @@ class WithdrawalRequest {
     required this.cents,
     required this.method,
     required this.holder,
+    this.chavePix = '',
   });
   final int cents;
   final MetodoSaqueData method;
   final String holder;
+  final String chavePix;
 }
 
 class WithdrawalForm extends StatefulWidget {
@@ -36,6 +38,7 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
   final _scroll = ScrollController();
   late final TextEditingController _amount;
   late final TextEditingController _holder;
+  late final TextEditingController _chavePix;
   String? _method;
   int get _balance => (widget.wallet.saldo * 100).round();
 
@@ -48,6 +51,7 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
     _holder = TextEditingController(
       text: widget.initial?.holder ?? widget.wallet.titular.nome,
     );
+    _chavePix = TextEditingController(text: widget.initial?.chavePix ?? '');
     _method =
         widget.initial?.method.id ?? widget.wallet.metodos.firstOrNull?.id;
   }
@@ -70,6 +74,7 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
     _scroll.dispose();
     _amount.dispose();
     _holder.dispose();
+    _chavePix.dispose();
     super.dispose();
   }
 
@@ -209,8 +214,16 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                             : null,
                       ),
                       const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _chavePix,
+                        decoration: const InputDecoration(
+                          labelText: 'Chave Pix (opcional no piloto)',
+                          hintText: 'CPF, e-mail, celular ou chave aleatória',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
                       const Text(
-                        'Neste demonstrativo, não é necessário informar chave Pix ou dados bancários.',
+                        'Repasse Pix controlado pela equipe EcoTech após confirmação da empresa.',
                       ),
                     ]),
                     const SizedBox(height: 16),
@@ -241,6 +254,7 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                             (m) => m.id == _method,
                           ),
                           holder: _holder.text.trim(),
+                          chavePix: _chavePix.text.trim(),
                         ),
                       );
                     },

@@ -38,13 +38,19 @@ class CarteiraScreen extends ConsumerWidget {
           ),
           data: (carteira) {
             final concluidos = carteira.saques
-                .where((s) => s.status.toLowerCase() == 'finalizado')
+                .where(
+                  (s) =>
+                      s.status.toLowerCase() == 'finalizado' ||
+                      s.status.toLowerCase() == 'pago',
+                )
                 .toList();
             final pendentes = carteira.saques
                 .where(
                   (s) =>
                       s.status.toLowerCase() != 'finalizado' &&
-                      s.status.toLowerCase() != 'cancelado',
+                      s.status.toLowerCase() != 'pago' &&
+                      s.status.toLowerCase() != 'cancelado' &&
+                      s.status.toLowerCase() != 'estornado',
                 )
                 .toList();
             final totalConcluido = concluidos.fold<double>(
@@ -122,6 +128,39 @@ class CarteiraScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 14),
+                  if (carteira.saldoPendente > 0) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.warningSoft,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.hourglass_bottom_rounded,
+                            size: 18,
+                            color: AppColors.warningText,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Saldo pendente de repasse: ${AppFormatters.moeda(carteira.saldoPendente)} (liberado após liquidação da empresa).',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.warningText,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
