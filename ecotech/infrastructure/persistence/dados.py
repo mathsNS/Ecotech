@@ -11,9 +11,10 @@ from ...domain.logistica import BaseOperacional
 from .excecoes_repo import ExcecoesOperacionaisRepoMixin
 from .horarios_repo import HorariosPontoRepoMixin
 from .pesagem_repo import AuditoriaPesoRepoMixin
+from .entrega_antifraude_repo import AntifraudeEntregaRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, RepositorioBase):
+class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
