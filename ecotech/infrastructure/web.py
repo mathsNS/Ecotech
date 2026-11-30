@@ -32,6 +32,7 @@ from ..application.despacho import ConfiguracaoDespacho, ServicoDespacho
 from ..application.elegibilidade import DemandaColeta
 from ..application.agendamento import ServicoAgendamento
 from ..application.chat import ServicoChat
+from ..application.excecoes_operacionais import ServicoExcecoesOperacionais
 from ..application.factories import (
     DispositivoFactory,
     MetodoTratamentoFactory
@@ -884,6 +885,82 @@ def criar_app() -> Flask:
             return redirect(url_for('empresa_bases'))
         except PermissionError as exc:
             return jsonify({'erro': str(exc)}), 403
+
+    @app.route('/solicitacao/<id_sol>/cancelar', methods=['POST'])
+    def cancelar_solicitacao_web(id_sol):
+        if not usuario_logado():
+            return jsonify({'erro': 'Não autenticado'}), 401
+        usuario = dados_usuario()
+        payload = request.get_json(silent=True) or {}
+        motivo = str(request.form.get('motivo') or payload.get('motivo') or '').strip()
+        servico_excecoes = ServicoExcecoesOperacionais(
+            dados, servico_descarte=servico_descarte, servico_despacho=servico_despacho
+        )
+        try:
+            res = servico_excecoes.cancelar(
+                solicitacao_id=id_sol,
+                autor_id=usuario['id'],
+                autor_tipo=usuario['tipo'],
+                motivo=motivo,
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @app.route('/solicitacao/<id_sol>/desistir', methods=['POST'])
+    def desistir_solicitacao_web(id_sol):
+        if not usuario_logado():
+            return jsonify({'erro': 'Não autenticado'}), 401
+        usuario = dados_usuario()
+        if usuario['tipo'] != 'empresa':
+            return jsonify({'erro': 'Apenas a empresa pode desistir da coleta'}), 403
+        payload = request.get_json(silent=True) or {}
+        motivo = str(request.form.get('motivo') or payload.get('motivo') or '').strip()
+        servico_excecoes = ServicoExcecoesOperacionais(
+            dados, servico_descarte=servico_descarte, servico_despacho=servico_despacho
+        )
+        try:
+            res = servico_excecoes.desistir_empresa(
+                solicitacao_id=id_sol,
+                empresa_id=usuario['id'],
+                motivo=motivo,
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @app.route('/solicitacao/<id_sol>/noshow', methods=['POST'])
+    def noshow_solicitacao_web(id_sol):
+        if not usuario_logado():
+            return jsonify({'erro': 'Não autenticado'}), 401
+        usuario = dados_usuario()
+        payload = request.get_json(silent=True) or {}
+        motivo = str(request.form.get('motivo') or payload.get('motivo') or '').strip()
+        servico_excecoes = ServicoExcecoesOperacionais(
+            dados, servico_descarte=servico_descarte, servico_despacho=servico_despacho
+        )
+        try:
+            res = servico_excecoes.registrar_noshow(
+                solicitacao_id=id_sol,
+                autor_id=usuario['id'],
+                autor_tipo=usuario['tipo'],
+                motivo=motivo,
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
 
     @app.route('/solicitacao/<id_sol>/confirmar', methods=['POST'])
     def confirmar_solicitacao(id_sol):

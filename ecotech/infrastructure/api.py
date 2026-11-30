@@ -23,6 +23,7 @@ from ..application.authorization import (
     usuario_pode_visualizar_solicitacao,
 )
 from ..application.elegibilidade import DemandaColeta
+from ..application.excecoes_operacionais import ServicoExcecoesOperacionais
 from ..application.factories import DispositivoFactory, MetodoTratamentoFactory
 from ..application.planos import buscar_plano, listar_planos, recursos_do_plano
 from ..domain.dispositivos import EstadoProduto
@@ -115,6 +116,11 @@ def criar_blueprint_api_v1(
     """Monta o blueprint /api/v1 reaproveitando os services ja existentes."""
     bp = Blueprint('api_v1', __name__, url_prefix='/api/v1')
     estados_finais = {'Reciclado', 'Reutilizado', 'Descartado'}
+    servico_excecoes = ServicoExcecoesOperacionais(
+        dados,
+        servico_descarte=servico_descarte,
+        servico_despacho=servico_despacho,
+    )
 
     @bp.before_request
     def _verificar_usuario_ativo_api():
@@ -470,6 +476,30 @@ def criar_blueprint_api_v1(
         diferenca = None
         if confirmado is not None and estimado > 0:
             diferenca = round((float(confirmado) - estimado) / estimado * 100, 1)
+        ocorrencias = servico_excecoes.listar_ocorrencias(solicitacao.id)
+        estado_nome = solicitacao.estado.obter_nome()
+        usuario_atual = getattr(request, 'usuario_token', None) or {}
+        tipo_atual = usuario_atual.get('tipo')
+        uid_atual = usuario_atual.get('sub')
+        pode_cancelar = (
+            (tipo_atual == 'cidadao' and solicitacao.usuario.id == uid_atual
+             and estado_nome in ('Solicitado', 'Buscando Empresa'))
+            or (tipo_atual == 'administrador'
+                and estado_nome not in estados_finais | {'Cancelado'})
+        )
+        pode_desistir = (
+            tipo_atual == 'empresa'
+            and estado_nome == 'Solicitado'
+            and usuario_pode_operar_solicitacao(_usuario_token_dict(), solicitacao, dados)
+        )
+        pode_noshow = (
+            estado_nome == 'Solicitado'
+            and (
+                (tipo_atual == 'cidadao' and solicitacao.usuario.id == uid_atual)
+                or (tipo_atual in ('empresa', 'administrador')
+                    and usuario_pode_operar_solicitacao(_usuario_token_dict(), solicitacao, dados))
+            )
+        )
         return {
             **_resumo_operacao(solicitacao),
             'endereco_coleta': raw['endereco_coleta'],
@@ -485,25 +515,34 @@ def criar_blueprint_api_v1(
             'diferenca_peso_relevante': (
                 diferenca is not None and abs(diferenca) >= 20
             ),
+            'motivo_cancelamento': raw['motivo_cancelamento'],
+            'redespachos_count': int(raw['redespachos_count'] or 0),
+            'noshow_count': int(raw['noshow_count'] or 0),
+            'ultimo_noshow_em': raw['ultimo_noshow_em'],
+            'ultimo_noshow_motivo': raw['ultimo_noshow_motivo'],
             'base': _base_json(servico_base.buscar(raw['base_operacional_id']))
             if base else None,
             'atribuida_em': raw['atribuida_em'],
             'itens': itens,
             'fotos': fotos,
             'historico': historico,
+            'ocorrencias': ocorrencias,
             'agendamento': dict(agendamento) if agendamento else None,
             'avaliacao': dict(avaliacao) if avaliacao else None,
             'acoes': {
                 'pode_avancar': solicitacao.estado.pode_avancar(),
                 'exige_peso': (
-                    solicitacao.estado.obter_nome() == 'Solicitado'
+                    estado_nome == 'Solicitado'
                     and confirmado is None
                 ),
                 'exige_avaliacao': (
-                    solicitacao.estado.obter_nome() == 'Em Processamento'
+                    estado_nome == 'Em Processamento'
                 ),
-                'agenda': True,
-                'chat': True,
+                'pode_cancelar': pode_cancelar,
+                'pode_desistir': pode_desistir,
+                'pode_registrar_noshow': pode_noshow,
+                'agenda': estado_nome not in estados_finais | {'Cancelado'},
+                'chat': estado_nome not in {'Buscando Empresa', 'Cancelado'},
             },
         }
 
@@ -1435,6 +1474,78 @@ def criar_blueprint_api_v1(
         ):
             return jsonify({'erro': 'Acesso nao autorizado'}), 403
         return jsonify(_detalhes_operacao(solicitacao))
+
+    @bp.route('/solicitacoes/<solicitacao_id>/cancelar', methods=['POST'])
+    @requer_autenticacao_api
+    def cancelar_solicitacao_api(solicitacao_id):
+        payload = request.get_json(silent=True) or {}
+        motivo = str(payload.get('motivo') or '').strip()
+        try:
+            resultado = servico_excecoes.cancelar(
+                solicitacao_id=solicitacao_id,
+                autor_id=request.usuario_token['sub'],
+                autor_tipo=request.usuario_token['tipo'],
+                motivo=motivo,
+            )
+            return jsonify(resultado)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/solicitacoes/<solicitacao_id>/desistir', methods=['POST'])
+    @requer_autenticacao_api
+    def desistir_solicitacao_api(solicitacao_id):
+        bloqueio = _exigir_empresa()
+        if bloqueio:
+            return bloqueio
+        payload = request.get_json(silent=True) or {}
+        motivo = str(payload.get('motivo') or '').strip()
+        try:
+            resultado = servico_excecoes.desistir_empresa(
+                solicitacao_id=solicitacao_id,
+                empresa_id=request.usuario_token['sub'],
+                motivo=motivo,
+            )
+            return jsonify(resultado)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/solicitacoes/<solicitacao_id>/noshow', methods=['POST'])
+    @requer_autenticacao_api
+    def noshow_solicitacao_api(solicitacao_id):
+        payload = request.get_json(silent=True) or {}
+        motivo = str(payload.get('motivo') or '').strip()
+        try:
+            resultado = servico_excecoes.registrar_noshow(
+                solicitacao_id=solicitacao_id,
+                autor_id=request.usuario_token['sub'],
+                autor_tipo=request.usuario_token['tipo'],
+                motivo=motivo,
+            )
+            return jsonify(resultado)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/solicitacoes/<solicitacao_id>/ocorrencias', methods=['GET'])
+    @requer_autenticacao_api
+    def ocorrencias_solicitacao_api(solicitacao_id):
+        solicitacao, erro = _buscar_solicitacao_visivel(solicitacao_id)
+        if erro:
+            return erro
+        return jsonify({
+            'itens': servico_excecoes.listar_ocorrencias(solicitacao.id),
+        })
 
     @bp.route('/solicitacoes/<solicitacao_id>/fotos/<foto_id>', methods=['GET'])
     @requer_autenticacao_api
