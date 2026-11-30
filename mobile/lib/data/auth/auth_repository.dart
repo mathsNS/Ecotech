@@ -8,8 +8,8 @@ import '../models/usuario.dart';
 /// Fala com /api/v1/auth/*. Nenhuma regra de negocio aqui, so tradução HTTP.
 class AuthRepository {
   AuthRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
-      : _apiClient = apiClient ?? ApiClient(),
-        _tokenStorage = tokenStorage ?? TokenStorage();
+    : _apiClient = apiClient ?? ApiClient(),
+      _tokenStorage = tokenStorage ?? TokenStorage();
 
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
@@ -18,11 +18,13 @@ class AuthRepository {
     required String tipo,
     required String credencial,
     required String senha,
+    bool lembrarMe = false,
   }) async {
     final corpo = await _post('/api/v1/auth/login', {
       'tipo': tipo,
       'credencial': credencial,
       'senha': senha,
+      'lembrar_me': lembrarMe,
     });
     return _salvarTokenERetornarUsuario(corpo);
   }
@@ -52,36 +54,88 @@ class AuthRepository {
 
   Future<Usuario?> usuarioAtual() async {
     final token = await _tokenStorage.ler();
-    if (token == null) return null;
+    final refresh = await _tokenStorage.lerRefresh();
+    if (token == null && refresh == null) return null;
 
-    try {
-      final resposta = await _apiClient.dio.get('/api/v1/auth/me');
-      return Usuario.fromJson(resposta.data as Map<String, dynamic>);
-    } on DioException catch (erro) {
-      if (erro.response?.statusCode == 401) {
-        await _tokenStorage.limpar();
-        return null;
+    if (token != null) {
+      try {
+        final resposta = await _apiClient.dio.get('/api/v1/auth/me');
+        return Usuario.fromJson(resposta.data as Map<String, dynamic>);
+      } on DioException catch (erro) {
+        if (erro.response?.statusCode != 401) rethrow;
       }
-      rethrow;
+    }
+
+    if (refresh != null && refresh.isNotEmpty) {
+      try {
+        final corpo = await _post('/api/v1/auth/refresh', {
+          'refresh_token': refresh,
+        });
+        return await _salvarTokenERetornarUsuario(corpo);
+      } catch (_) {
+        // Refresh invalido ou expirado -> limpa sessao local.
+      }
+    }
+
+    await _tokenStorage.limpar();
+    return null;
+  }
+
+  Future<void> logout() async {
+    try {
+      final refresh = await _tokenStorage.lerRefresh();
+      await _apiClient.dio.post(
+        '/api/v1/auth/logout',
+        data: {
+          if (refresh != null && refresh.isNotEmpty) 'refresh_token': refresh,
+        },
+      );
+    } catch (_) {
+      // Mesmo offline ou com token expirado, limpa armazenamento local.
+    } finally {
+      await _tokenStorage.limpar();
     }
   }
 
-  Future<void> logout() => _tokenStorage.limpar();
+  Future<Map<String, dynamic>> esqueciSenha(String email) =>
+      _post('/api/v1/auth/esqueci-senha', {'email': email.trim()});
 
-  Future<Map<String, dynamic>> _post(String caminho, Map<String, dynamic> corpo) async {
+  Future<Map<String, dynamic>> redefinirSenha({
+    required String token,
+    required String novaSenha,
+    required String confirmacao,
+  }) => _post('/api/v1/auth/redefinir-senha', {
+    'token': token.trim(),
+    'nova_senha': novaSenha,
+    'nova_senha_confirmacao': confirmacao,
+  });
+
+  Future<Map<String, dynamic>> _post(
+    String caminho,
+    Map<String, dynamic> corpo,
+  ) async {
     try {
       final resposta = await _apiClient.dio.post(caminho, data: corpo);
       return resposta.data as Map<String, dynamic>;
     } on DioException catch (erro) {
       final mensagem = erro.response?.data is Map
-          ? (erro.response?.data['erro'] as String? ?? 'Erro inesperado, tente novamente.')
+          ? (erro.response?.data['erro'] as String? ??
+                'Erro inesperado, tente novamente.')
           : 'Nao foi possivel conectar ao servidor.';
       throw ApiException(mensagem);
     }
   }
 
-  Future<Usuario> _salvarTokenERetornarUsuario(Map<String, dynamic> corpo) async {
+  Future<Usuario> _salvarTokenERetornarUsuario(
+    Map<String, dynamic> corpo,
+  ) async {
     await _tokenStorage.salvar(corpo['access_token'] as String);
+    final refresh = corpo['refresh_token'] as String?;
+    if (refresh != null && refresh.isNotEmpty) {
+      await _tokenStorage.salvarRefresh(refresh);
+    } else {
+      await _tokenStorage.limparRefresh();
+    }
     return Usuario.fromJson(corpo['usuario'] as Map<String, dynamic>);
   }
 }

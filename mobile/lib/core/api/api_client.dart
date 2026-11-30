@@ -30,6 +30,21 @@ class ApiClient {
         onError: (error, handler) async {
           if (error.response?.statusCode == 401 &&
               deveExpirarSessao(error.requestOptions.path)) {
+            if (error.requestOptions.extra['_retried_refresh'] != true) {
+              final novoToken = await _tentarRenovarToken();
+              if (novoToken != null) {
+                final req = error.requestOptions;
+                req.extra['_retried_refresh'] = true;
+                req.headers['Authorization'] = 'Bearer $novoToken';
+                try {
+                  final response = await dio.fetch<dynamic>(req);
+                  handler.resolve(response);
+                  return;
+                } on DioException catch (retryError) {
+                  error = retryError;
+                }
+              }
+            }
             await _notificarNaoAutorizado();
             handler.next(error);
             return;
@@ -69,7 +84,40 @@ class ApiClient {
     final normalizado = path.trim().toLowerCase();
     return !normalizado.endsWith('/auth/login') &&
         !normalizado.endsWith('/auth/registrar') &&
+        !normalizado.endsWith('/auth/refresh') &&
+        !normalizado.endsWith('/auth/logout') &&
+        !normalizado.endsWith('/auth/esqueci-senha') &&
+        !normalizado.endsWith('/auth/redefinir-senha') &&
         !normalizado.endsWith('/auth/me');
+  }
+
+  Future<String?> _tentarRenovarToken() async {
+    try {
+      final refresh = await _tokenStorage.lerRefresh();
+      if (refresh == null || refresh.isEmpty) return null;
+      final clientRefresh = Dio(
+        BaseOptions(
+          baseUrl: dio.options.baseUrl,
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 15),
+        ),
+      );
+      final resp = await clientRefresh.post<Map<String, dynamic>>(
+        '/api/v1/auth/refresh',
+        data: {'refresh_token': refresh},
+      );
+      final body = resp.data;
+      final novoAccess = body?['access_token'] as String?;
+      final novoRefresh = body?['refresh_token'] as String?;
+      if (novoAccess == null || novoAccess.isEmpty) return null;
+      await _tokenStorage.salvar(novoAccess);
+      if (novoRefresh != null && novoRefresh.isNotEmpty) {
+        await _tokenStorage.salvarRefresh(novoRefresh);
+      }
+      return novoAccess;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _notificarNaoAutorizado() async {

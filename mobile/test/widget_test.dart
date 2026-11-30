@@ -20,7 +20,18 @@ class _AuthRepositorySemSessao implements AuthRepository {
     required String tipo,
     required String credencial,
     required String senha,
+    bool lembrarMe = false,
   }) => throw UnimplementedError();
+
+  @override
+  Future<Map<String, dynamic>> esqueciSenha(String email) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> redefinirSenha({
+    required String token,
+    required String novaSenha,
+    required String confirmacao,
+  }) async => {'ok': true};
 
   @override
   Future<Usuario> registrar({

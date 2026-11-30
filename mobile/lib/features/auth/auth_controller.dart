@@ -38,12 +38,18 @@ class AuthController extends AsyncNotifier<Usuario?> {
     required String tipo,
     required String credencial,
     required String senha,
+    bool lembrarMe = false,
   }) async {
     state = const AsyncLoading();
     final resultado = await AsyncValue.guard(
       () => ref
           .read(authRepositoryProvider)
-          .login(tipo: tipo, credencial: credencial, senha: senha),
+          .login(
+            tipo: tipo,
+            credencial: credencial,
+            senha: senha,
+            lembrarMe: lembrarMe,
+          ),
     );
     if (resultado.hasValue && resultado.value != null) {
       invalidarProvidersSessao(ref);

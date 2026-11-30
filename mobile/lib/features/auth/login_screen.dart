@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import 'auth_controller.dart';
 import 'widgets/auth_field.dart';
@@ -22,6 +23,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   AuthRole _tipo = AuthRole.cidadao;
   bool _carregando = false;
   bool _mostrarSenha = false;
+  bool _lembrarMe = false;
 
   static const _configPorTipo = {
     AuthRole.cidadao: (label: 'CPF', hint: '000.000.000-00'),
@@ -46,6 +48,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           tipo: _tipo.name,
           credencial: _credencialController.text.trim(),
           senha: _senhaController.text,
+          lembrarMe: _lembrarMe,
         );
     if (!mounted) return;
     setState(() => _carregando = false);
@@ -162,7 +165,55 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       : null,
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: _carregando
+                        ? null
+                        : () => setState(() => _lembrarMe = !_lembrarMe),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Checkbox(
+                          value: _lembrarMe,
+                          visualDensity: VisualDensity.compact,
+                          onChanged: _carregando
+                              ? null
+                              : (v) => setState(() => _lembrarMe = v == true),
+                        ),
+                        const Flexible(
+                          child: Text(
+                            'Lembrar de mim',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _carregando ? null : _abrirRecuperacaoSenha,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: const Text(
+                      'Esqueci minha senha',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               ElevatedButton.icon(
                 onPressed: _carregando ? null : _entrar,
                 icon: _carregando
@@ -179,5 +230,230 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _abrirRecuperacaoSenha() => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => const _RecuperarSenhaSheet(),
+  );
+}
+
+class _RecuperarSenhaSheet extends ConsumerStatefulWidget {
+  const _RecuperarSenhaSheet();
+
+  @override
+  ConsumerState<_RecuperarSenhaSheet> createState() =>
+      _RecuperarSenhaSheetState();
+}
+
+class _RecuperarSenhaSheetState extends ConsumerState<_RecuperarSenhaSheet> {
+  final _email = TextEditingController();
+  final _token = TextEditingController();
+  final _novaSenha = TextEditingController();
+  final _confirma = TextEditingController();
+  bool _etapaCodigo = false;
+  bool _enviando = false;
+  String? _erro;
+  String? _aviso;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _token.dispose();
+    _novaSenha.dispose();
+    _confirma.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        8,
+        20,
+        MediaQuery.viewInsetsOf(context).bottom + 24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _etapaCodigo ? 'Redefinir senha' : 'Recuperar senha',
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _etapaCodigo
+                ? 'Informe o código recebido por e-mail e escolha uma nova senha.'
+                : 'Informe o e-mail da sua conta para receber o código de recuperação.',
+            style: const TextStyle(fontSize: 13, color: AppColors.textLight),
+          ),
+          const SizedBox(height: 16),
+          if (!_etapaCodigo)
+            TextField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(
+                labelText: 'E-mail cadastrado',
+                hintText: 'voce@exemplo.com',
+              ),
+            )
+          else ...[
+            TextField(
+              controller: _token,
+              decoration: const InputDecoration(
+                labelText: 'Código de recuperação',
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _novaSenha,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Nova senha'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _confirma,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Confirmar nova senha',
+              ),
+            ),
+          ],
+          if (_aviso != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _aviso!,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.primaryDark,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (_erro != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _erro!,
+              style: const TextStyle(
+                fontSize: 12.5,
+                color: AppColors.errorText,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _enviando ? null : () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _enviando
+                      ? null
+                      : _etapaCodigo
+                      ? _redefinir
+                      : _solicitar,
+                  child: Text(
+                    _enviando
+                        ? 'Enviando...'
+                        : _etapaCodigo
+                        ? 'Salvar senha'
+                        : 'Enviar código',
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _solicitar() async {
+    final email = _email.text.trim();
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() => _erro = 'Informe um e-mail válido.');
+      return;
+    }
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    try {
+      final resp = await ref.read(authRepositoryProvider).esqueciSenha(email);
+      if (!mounted) return;
+      setState(() {
+        _etapaCodigo = true;
+        _aviso =
+            resp['mensagem'] as String? ??
+            'Instruções enviadas se o e-mail estiver cadastrado.';
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _erro = error is ApiException
+              ? error.mensagem
+              : 'Não foi possível enviar o código.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  Future<void> _redefinir() async {
+    if (_token.text.trim().isEmpty || _novaSenha.text.length < 6) {
+      setState(
+        () => _erro = 'Informe o código e uma nova senha com ao menos 6 caracteres.',
+      );
+      return;
+    }
+    if (_novaSenha.text != _confirma.text) {
+      setState(() => _erro = 'As senhas não coincidem.');
+      return;
+    }
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    try {
+      await ref
+          .read(authRepositoryProvider)
+          .redefinirSenha(
+            token: _token.text,
+            novaSenha: _novaSenha.text,
+            confirmacao: _confirma.text,
+          );
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Senha redefinida com sucesso! Faça login novamente.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _erro = error is ApiException
+              ? error.mensagem
+              : 'Não foi possível redefinir a senha.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
   }
 }

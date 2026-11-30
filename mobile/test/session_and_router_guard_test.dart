@@ -79,6 +79,7 @@ class _FakeAuthRepository implements AuthRepository {
     required String tipo,
     required String credencial,
     required String senha,
+    bool lembrarMe = false,
   }) async {
     atual = Usuario(
       id: 'user-$credencial',
@@ -88,6 +89,16 @@ class _FakeAuthRepository implements AuthRepository {
     );
     return atual!;
   }
+
+  @override
+  Future<Map<String, dynamic>> esqueciSenha(String email) async => {'ok': true};
+
+  @override
+  Future<Map<String, dynamic>> redefinirSenha({
+    required String token,
+    required String novaSenha,
+    required String confirmacao,
+  }) async => {'ok': true};
 
   @override
   Future<Usuario> registrar({

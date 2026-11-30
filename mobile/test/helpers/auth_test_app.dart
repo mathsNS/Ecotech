@@ -23,6 +23,7 @@ class PendingAuthRepository extends AuthRepository {
     required String tipo,
     required String credencial,
     required String senha,
+    bool lembrarMe = false,
   }) {
     requests.add({'tipo': tipo, 'credencial': credencial, 'senha': senha});
     return response.future;
