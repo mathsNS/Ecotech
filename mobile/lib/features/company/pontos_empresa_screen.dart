@@ -7,10 +7,12 @@ import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/company/company_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_states.dart';
 import 'company_controller.dart';
 import 'widgets/company_navigation.dart';
 import 'widgets/company_states.dart';
 import 'widgets/operational_form.dart';
+import 'widgets/weight_confirmation_sheet.dart';
 
 class PontosEmpresaScreen extends ConsumerWidget {
   const PontosEmpresaScreen({super.key});
@@ -20,9 +22,14 @@ class PontosEmpresaScreen extends ConsumerWidget {
     final state = ref.watch(pontosEmpresaProvider);
     return AppBackScope(
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: const AppBackButton(),
-          title: const Text('Pontos de coleta'),
+          title: const Text(
+            'Pontos de coleta',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
         ),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -56,6 +63,8 @@ class PontosEmpresaScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _abrirFormulario(context, ref),
+        backgroundColor: AppColors.primaryDark,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Novo ponto'),
       ),
@@ -93,82 +102,140 @@ class _PontoCard extends ConsumerWidget {
   final PontoEmpresaData ponto;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Card(
+  Widget build(BuildContext context, WidgetRef ref) => AppSectionCard(
     margin: const EdgeInsets.only(bottom: 14),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  ponto.nome,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(12),
               ),
-              Switch(
-                value: ponto.ativa,
-                onChanged: (value) => _atividade(context, ref, value),
+              child: const Icon(
+                Icons.location_on_outlined,
+                color: AppColors.primaryDark,
+                size: 20,
               ),
-            ],
-          ),
-          Text(ponto.endereco),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ponto.nome,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    ponto.endereco,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              value: ponto.ativa,
+              onChanged: (value) => _atividade(context, ref, value),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: ponto.ocupacaoPercentual,
                   minHeight: 8,
-                  borderRadius: BorderRadius.circular(8),
+                  backgroundColor: AppColors.secondary,
+                  valueColor: const AlwaysStoppedAnimation(AppColors.primary),
                 ),
               ),
-              const SizedBox(width: 10),
-              Text(
-                '${AppFormatters.numero(ponto.ocupacaoKg)} / '
-                '${AppFormatters.numero(ponto.capacidadeKg)} kg',
+            ),
+            const SizedBox(width: 10),
+            Text(
+              '${AppFormatters.numero(ponto.ocupacaoKg)} / '
+              '${AppFormatters.numero(ponto.capacidadeKg)} kg',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: () =>
-                    PontosEmpresaScreen._abrirFormulario(context, ref, ponto),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Editar'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            OutlinedButton.icon(
+              onPressed: () =>
+                  PontosEmpresaScreen._abrirFormulario(context, ref, ponto),
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: const Text('Editar'),
+            ),
+            const Spacer(),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(14),
               ),
-              const Spacer(),
-              Text(
+              child: Text(
                 '${ponto.solicitacoes.length} entrega${ponto.solicitacoes.length == 1 ? '' : 's'}',
-                style: const TextStyle(fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primaryDark,
+                ),
               ),
-            ],
+            ),
+          ],
+        ),
+        const Divider(height: 24),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          childrenPadding: EdgeInsets.zero,
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: const Text(
+            'Entregas associadas',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
           ),
-          const Divider(height: 26),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            childrenPadding: EdgeInsets.zero,
-            title: const Text('Entregas associadas'),
-            children: ponto.solicitacoes.isEmpty
-                ? const [
-                    Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Text('Nenhuma entrega associada a este ponto.'),
+          children: ponto.solicitacoes.isEmpty
+              ? const [
+                  Padding(
+                    padding: EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Nenhuma entrega associada a este ponto.',
+                      style: TextStyle(color: AppColors.textLight),
                     ),
-                  ]
-                : ponto.solicitacoes
-                      .map(
-                        (entrega) =>
-                            _EntregaTile(pontoId: ponto.id, entrega: entrega),
-                      )
-                      .toList(),
-          ),
-        ],
-      ),
+                  ),
+                ]
+              : ponto.solicitacoes
+                    .map(
+                      (entrega) =>
+                          _EntregaTile(pontoId: ponto.id, entrega: entrega),
+                    )
+                    .toList(),
+        ),
+      ],
     ),
   );
 
@@ -228,51 +295,14 @@ class _EntregaTile extends ConsumerWidget {
   );
 
   Future<void> _confirmar(BuildContext context, WidgetRef ref) async {
-    final controller = TextEditingController(
-      text: entrega.pesoKg.toStringAsFixed(2),
+    final peso = await showWeightConfirmationSheet(
+      context,
+      title: 'Confirmar recebimento',
+      description: entrega.pesoInformadoCidadao
+          ? 'Confira o peso informado pelo cidadão na balança da empresa.'
+          : 'O cidadão não informou o peso. Faça a pesagem antes de confirmar.',
+      initialWeight: entrega.pesoKg,
     );
-    final peso = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Confirmar recebimento'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              entrega.pesoInformadoCidadao
-                  ? 'Confira o peso informado pelo cidadão na balança da empresa.'
-                  : 'O cidadão não informou o peso. Faça a pesagem antes de confirmar.',
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Peso aferido (kg)'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              final valor = double.tryParse(
-                controller.text.replaceAll(',', '.'),
-              );
-              if (valor != null && valor > 0) Navigator.pop(context, valor);
-            },
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
     if (peso == null || !context.mounted) return;
     try {
       await ref

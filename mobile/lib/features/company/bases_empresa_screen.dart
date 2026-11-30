@@ -6,6 +6,7 @@ import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/company/company_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_states.dart';
 import 'company_controller.dart';
 import 'widgets/company_navigation.dart';
 import 'widgets/company_states.dart';
@@ -19,9 +20,14 @@ class BasesEmpresaScreen extends ConsumerWidget {
     final state = ref.watch(basesEmpresaProvider);
     return AppBackScope(
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: const AppBackButton(),
-          title: const Text('Bases operacionais'),
+          title: const Text(
+            'Bases operacionais',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
         ),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -55,6 +61,8 @@ class BasesEmpresaScreen extends ConsumerWidget {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _abrirFormulario(context, ref),
+        backgroundColor: AppColors.primaryDark,
+        foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
         label: const Text('Nova base'),
       ),
@@ -97,90 +105,123 @@ class _BaseCard extends ConsumerWidget {
   final BaseEmpresaData base;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Card(
+  Widget build(BuildContext context, WidgetRef ref) => AppSectionCard(
     margin: const EdgeInsets.only(bottom: 14),
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  base.nome,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(12),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: base.ativa
-                      ? AppColors.secondary
-                      : AppColors.backgroundAlt,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  base.ativa ? 'Ativa' : 'Inativa',
-                  style: TextStyle(
-                    color: base.ativa ? AppColors.primary : AppColors.textLight,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 12,
+              child: const Icon(
+                Icons.warehouse_outlined,
+                color: AppColors.primaryDark,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    base.nome,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textDark,
+                    ),
                   ),
+                  const SizedBox(height: 2),
+                  Text(
+                    base.endereco,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: base.ativa ? AppColors.successSoft : AppColors.canvas,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: base.ativa ? AppColors.primary : AppColors.border,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(base.endereco),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: _Metrica(
-                  label: 'Raio',
-                  value: '${AppFormatters.numero(base.raioAtendimentoKm)} km',
+              child: Text(
+                base.ativa ? 'Ativa' : 'Inativa',
+                style: TextStyle(
+                  color: base.ativa
+                      ? AppColors.successText
+                      : AppColors.textLight,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11.5,
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _Metrica(
-                  label: 'Disponível',
-                  value:
-                      '${AppFormatters.numero(base.capacidadeDisponivelKg)} kg',
-                ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: _Metrica(
+                label: 'Raio',
+                value: '${AppFormatters.numero(base.raioAtendimentoKm)} km',
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _Metrica(
-                  label: 'Coleta em casa',
-                  value: base.realizaColetaDomiciliar ? 'Sim' : 'Não',
-                ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _Metrica(
+                label: 'Disponível',
+                value:
+                    '${AppFormatters.numero(base.capacidadeDisponivelKg)} kg',
               ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      BasesEmpresaScreen._abrirFormulario(context, ref, base),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Editar'),
-                ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: _Metrica(
+                label: 'Coleta em casa',
+                value: base.realizaColetaDomiciliar ? 'Sim' : 'Não',
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: () => _atividade(context, ref),
-                  child: Text(base.ativa ? 'Desativar' : 'Ativar'),
-                ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    BasesEmpresaScreen._abrirFormulario(context, ref, base),
+                icon: const Icon(Icons.edit_outlined, size: 17),
+                label: const Text('Editar'),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: ElevatedButton(
+                onPressed: () => _atividade(context, ref),
+                child: Text(base.ativa ? 'Desativar' : 'Ativar'),
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
   );
 
