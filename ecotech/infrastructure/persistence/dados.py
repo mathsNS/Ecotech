@@ -9,9 +9,10 @@ from ...domain.descarte import PontoColeta, ItemDescarte, SolicitacaoDescarte, R
 from ...domain.repositorio import RepositorioBase
 from ...domain.logistica import BaseOperacional
 from .excecoes_repo import ExcecoesOperacionaisRepoMixin
+from .horarios_repo import HorariosPontoRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(ExcecoesOperacionaisRepoMixin, RepositorioBase):
+class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
