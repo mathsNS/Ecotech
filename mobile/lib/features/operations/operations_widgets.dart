@@ -82,6 +82,7 @@ class OperationsFilters extends StatelessWidget {
 
   static const filters = <(String, String)>[
     ('Todos os estados', ''),
+    ('Buscando empresa', 'Buscando Empresa'),
     ('Solicitado', 'Solicitado'),
     ('Coletado', 'Coletado'),
     ('Em processamento', 'Em Processamento'),

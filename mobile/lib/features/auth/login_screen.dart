@@ -66,6 +66,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
+  String? _validarCredencial(String? valor) {
+    final texto = valor?.trim() ?? '';
+    if (texto.isEmpty) return 'Campo obrigatório';
+    if (_tipo == AuthRole.cidadao) {
+      final digitos = texto.replaceAll(RegExp(r'\D'), '');
+      if (digitos.length != 11) return 'Informe um CPF com 11 dígitos';
+    } else if (_tipo == AuthRole.empresa) {
+      final limpo = texto.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
+      if (limpo.length != 14) return 'Informe um CNPJ com 14 caracteres';
+    } else if (!texto.contains('@') || !texto.contains('.')) {
+      return 'Informe um e-mail válido';
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final config = _configPorTipo[_tipo]!;
@@ -103,13 +118,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   decoration: InputDecoration(hintText: config.hint),
                   keyboardType: _tipo == AuthRole.administrador
                       ? TextInputType.emailAddress
+                      : _tipo == AuthRole.empresa
+                      ? TextInputType.text
                       : TextInputType.number,
                   textInputAction: TextInputAction.next,
                   autofillHints: const [AutofillHints.username],
                   autocorrect: false,
-                  validator: (valor) => (valor == null || valor.trim().isEmpty)
-                      ? 'Campo obrigatório'
-                      : null,
+                  validator: _validarCredencial,
                 ),
               ),
               const SizedBox(height: 16),

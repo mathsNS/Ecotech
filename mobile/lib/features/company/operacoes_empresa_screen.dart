@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,11 +23,32 @@ class OperacoesEmpresaScreen extends ConsumerStatefulWidget {
 
 class _OperacoesEmpresaScreenState
     extends ConsumerState<OperacoesEmpresaScreen> {
+  final _buscaController = TextEditingController();
+  Timer? _debounce;
   String _estado = '';
+  String _busca = '';
   int _pagina = 1;
 
   OperacoesConsulta get _consulta =>
-      (estado: _estado, busca: '', pagina: _pagina);
+      (estado: _estado, busca: _busca, pagina: _pagina);
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _buscaController.dispose();
+    super.dispose();
+  }
+
+  void _aoBuscar(String valor) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      setState(() {
+        _busca = valor.trim();
+        _pagina = 1;
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +93,29 @@ class _OperacoesEmpresaScreenState
               ),
               const SizedBox(height: 21),
               _Metrics(data.estatisticas),
-              const SizedBox(height: 25),
+              const SizedBox(height: 18),
+              TextField(
+                controller: _buscaController,
+                onChanged: _aoBuscar,
+                decoration: InputDecoration(
+                  hintText: 'Buscar por cidadão, ID ou ponto',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _buscaController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Limpar busca',
+                          onPressed: () {
+                            _buscaController.clear();
+                            setState(() {
+                              _busca = '';
+                              _pagina = 1;
+                            });
+                          },
+                          icon: const Icon(Icons.close, size: 18),
+                        ),
+                ),
+              ),
+              const SizedBox(height: 18),
               OperationsFilters(
                 selected: _estado,
                 onSelected: (value) => setState(() {

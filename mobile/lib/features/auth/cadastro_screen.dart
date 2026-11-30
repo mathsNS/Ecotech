@@ -26,6 +26,8 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
   final _senhaConfirmacaoController = TextEditingController();
   bool _isCidadao = true;
   bool _carregando = false;
+  bool _mostrarSenha = false;
+  bool _mostrarConfirmacao = false;
 
   @override
   void dispose() {
@@ -128,6 +130,14 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
                   _cpfController,
                   hint: '000.000.000-00',
                   keyboard: TextInputType.number,
+                  validator: (valor) {
+                    final obrigatorio = _obrigatorio(valor);
+                    if (obrigatorio != null) return obrigatorio;
+                    final digitos = valor!.replaceAll(RegExp(r'\D'), '');
+                    return digitos.length == 11
+                        ? null
+                        : 'Informe um CPF com 11 dígitos';
+                  },
                 ),
               ] else ...[
                 _campo(
@@ -139,7 +149,15 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
                   'CNPJ',
                   _cnpjController,
                   hint: '00.000.000/0000-00',
-                  keyboard: TextInputType.number,
+                  keyboard: TextInputType.text,
+                  validator: (valor) {
+                    final obrigatorio = _obrigatorio(valor);
+                    if (obrigatorio != null) return obrigatorio;
+                    final limpo = valor!.replaceAll(RegExp(r'[^0-9A-Za-z]'), '');
+                    return limpo.length == 14
+                        ? null
+                        : 'Informe um CNPJ com 14 caracteres';
+                  },
                 ),
                 _campo(
                   'Nome da empresa',
@@ -154,12 +172,23 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
                 hint: _isCidadao ? 'voce@exemplo.com' : 'contato@empresa.com',
                 keyboard: TextInputType.emailAddress,
                 autofill: AutofillHints.email,
+                validator: (valor) {
+                  final obrigatorio = _obrigatorio(valor);
+                  if (obrigatorio != null) return obrigatorio;
+                  final texto = valor!.trim();
+                  return texto.contains('@') && texto.contains('.')
+                      ? null
+                      : 'Informe um e-mail válido';
+                },
               ),
               _campo(
                 'Senha',
                 _senhaController,
                 hint: 'Mínimo de 6 caracteres',
                 password: true,
+                visible: _mostrarSenha,
+                onToggleVisible: () =>
+                    setState(() => _mostrarSenha = !_mostrarSenha),
                 autofill: AutofillHints.newPassword,
                 validator: (valor) =>
                     _obrigatorio(valor) ??
@@ -170,6 +199,9 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
                 _senhaConfirmacaoController,
                 hint: 'Repita a senha',
                 password: true,
+                visible: _mostrarConfirmacao,
+                onToggleVisible: () =>
+                    setState(() => _mostrarConfirmacao = !_mostrarConfirmacao),
                 last: true,
                 autofill: AutofillHints.newPassword,
                 validator: (valor) =>
@@ -204,6 +236,8 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
     String? autofill,
     TextInputType? keyboard,
     bool password = false,
+    bool visible = false,
+    VoidCallback? onToggleVisible,
     bool last = false,
     FormFieldValidator<String>? validator,
   }) {
@@ -215,9 +249,23 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
           key: ValueKey(label),
           controller: controller,
           enabled: !_carregando,
-          decoration: InputDecoration(hintText: hint),
+          decoration: InputDecoration(
+            hintText: hint,
+            suffixIcon: password && onToggleVisible != null
+                ? IconButton(
+                    tooltip: visible ? 'Ocultar senha' : 'Mostrar senha',
+                    onPressed: _carregando ? null : onToggleVisible,
+                    icon: Icon(
+                      visible
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 20,
+                    ),
+                  )
+                : null,
+          ),
           keyboardType: keyboard,
-          obscureText: password,
+          obscureText: password && !visible,
           autocorrect: !password,
           enableSuggestions: !password,
           autofillHints: autofill == null ? null : [autofill],

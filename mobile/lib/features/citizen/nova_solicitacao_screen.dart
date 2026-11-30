@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -431,29 +433,24 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
           'Opcional. Até 5 fotos JPG, PNG ou WebP, com 5 MB cada.',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        for (final foto in _fotos)
-          Row(
-            children: [
-              const Icon(
-                Icons.image_outlined,
-                size: 20,
-                color: AppColors.primary,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  foto.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Remover ${foto.name}',
-                onPressed: () => setState(() => _fotos.remove(foto)),
-                icon: const Icon(Icons.close, size: 20),
-              ),
-            ],
+        if (_fotos.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 88,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _fotos.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final foto = _fotos[index];
+                return _MiniaturaFoto(
+                  foto: foto,
+                  onRemover: () => setState(() => _fotos.remove(foto)),
+                );
+              },
+            ),
           ),
+        ],
         if (_entregaPresencial) ...[
           const SizedBox(height: 16),
           _campoContato(),
@@ -1059,5 +1056,65 @@ class _ResumoLinha extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+class _MiniaturaFoto extends StatelessWidget {
+  const _MiniaturaFoto({required this.foto, required this.onRemover});
+
+  final XFile foto;
+  final VoidCallback onRemover;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Container(
+        width: 86,
+        height: 86,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: AppColors.canvas,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: FutureBuilder<Uint8List>(
+          future: foto.readAsBytes(),
+          builder: (context, snapshot) => snapshot.hasData
+              ? Image.memory(
+                  snapshot.data!,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Center(
+                    child: Icon(
+                      Icons.image_outlined,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                )
+              : const Center(
+                  child: Icon(Icons.image_outlined, color: AppColors.primary),
+                ),
+        ),
+      ),
+      Positioned(
+        top: 4,
+        right: 4,
+        child: Material(
+          color: Colors.black54,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onRemover,
+            child: Tooltip(
+              message: 'Remover ${foto.name}',
+              child: const Padding(
+                padding: EdgeInsets.all(4),
+                child: Icon(Icons.close, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 }
