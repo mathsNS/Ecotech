@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/api/api_exception.dart';
-import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/app_states.dart';
 
 class CitizenError extends StatelessWidget {
   const CitizenError({required this.error, required this.onRetry, super.key});
@@ -9,33 +8,8 @@ class CitizenError extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_outlined,
-            size: 46,
-            color: AppColors.textLight,
-          ),
-          const SizedBox(height: 12),
-          Text(
-            error is ApiException
-                ? (error as ApiException).mensagem
-                : 'Não foi possível carregar os dados.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 14),
-          ElevatedButton(
-            onPressed: onRetry,
-            child: const Text('Tentar novamente'),
-          ),
-        ],
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      AppErrorState(error: error, onRetry: onRetry);
 }
 
 class CitizenEmpty extends StatelessWidget {
@@ -44,18 +18,9 @@ class CitizenEmpty extends StatelessWidget {
   final Widget? action;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(30),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Image.asset('assets/images/icon-pendente.png', width: 64, height: 64),
-          const SizedBox(height: 16),
-          Text(message, textAlign: TextAlign.center),
-          if (action != null) ...[const SizedBox(height: 16), action!],
-        ],
-      ),
-    ),
+  Widget build(BuildContext context) => AppEmptyState(
+    message: message,
+    icon: Icons.inventory_2_outlined,
+    action: action,
   );
 }

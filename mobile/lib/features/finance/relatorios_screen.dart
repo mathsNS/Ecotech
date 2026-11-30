@@ -192,7 +192,7 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
         ),
       ),
       bottomNavigationBar: usuario?.tipo == 'empresa'
-          ? const CompanyNavigation(selectedIndex: 2)
+          ? const CompanyNavigation(selectedIndex: 3)
           : null,
       ),
     );

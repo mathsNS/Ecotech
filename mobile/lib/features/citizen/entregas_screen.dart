@@ -7,7 +7,6 @@ import '../../core/theme/app_colors.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import 'citizen_controller.dart';
-import 'widgets/citizen_navigation.dart';
 import 'widgets/citizen_states.dart';
 
 class EntregasScreen extends ConsumerWidget {
@@ -47,7 +46,6 @@ class EntregasScreen extends ConsumerWidget {
                 ),
         ),
       ),
-      bottomNavigationBar: const CitizenNavigation(selectedIndex: -1),
       ),
     );
   }

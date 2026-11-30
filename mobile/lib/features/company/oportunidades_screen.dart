@@ -28,7 +28,6 @@ class OportunidadesEmpresaScreen extends ConsumerWidget {
         backgroundColor: operationsBackground,
         appBar: EcoTechDashboardHeader(
           name: usuario?.nome ?? 'EcoTech',
-          showBackButton: true,
         ),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -66,7 +65,7 @@ class OportunidadesEmpresaScreen extends ConsumerWidget {
                 ),
         ),
       ),
-      bottomNavigationBar: const CompanyNavigation(selectedIndex: 4),
+      bottomNavigationBar: const CompanyNavigation(selectedIndex: 2),
       ),
     );
   }

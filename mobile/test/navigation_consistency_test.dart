@@ -97,9 +97,10 @@ void main() {
     expect(find.byTooltip('Notificações'), findsOneWidget);
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Operações'), findsOneWidget);
+    expect(find.text('Oportunidades'), findsOneWidget);
     expect(find.text('Relatórios'), findsOneWidget);
     expect(find.text('Conversas'), findsAtLeastNWidgets(1));
-    expect(find.text('Mais'), findsOneWidget);
+    expect(find.text('Mais'), findsNothing);
 
     await tester.pumpWidget(const SizedBox());
   });
@@ -279,7 +280,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Gerenciamento de\nOperações'), findsOneWidget);
     expect(find.byTooltip('Voltar'), findsOneWidget);
-    expect(find.text('Mais'), findsNothing);
+    expect(find.text('Oportunidades'), findsNothing);
 
     await tester.tap(find.byTooltip('Voltar'));
     await tester.pumpAndSettle();

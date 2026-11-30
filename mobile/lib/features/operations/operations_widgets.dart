@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 
 const operationsBackground = AppColors.backgroundAlt;
 const operationsBorder = AppColors.border;
@@ -196,15 +197,15 @@ class OperationsStatus extends StatelessWidget {
     final collected = normalized == 'coletado';
     final cancelled = normalized == 'cancelado';
     final color = cancelled
-        ? const Color(0xFF9F3030)
+        ? AppColors.errorText
         : collected || processing
-        ? const Color(0xFF7A5200)
-        : const Color(0xFF23774E);
+        ? AppColors.warningText
+        : AppColors.successText;
     final background = cancelled
-        ? const Color(0xFFFBE4E4)
+        ? AppColors.errorSoft
         : collected || processing
-        ? const Color(0xFFFFF0C9)
-        : const Color(0xFFE3F1EA);
+        ? AppColors.warningSoft
+        : AppColors.successSoft;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
       decoration: BoxDecoration(
@@ -319,14 +320,10 @@ class OperationsCard extends StatelessWidget {
             const Spacer(),
             Flexible(
               child: Text(
-                '$shortId...',
+                '#$shortId',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 9.5,
-                  letterSpacing: .4,
-                  color: Color(0xFF90979D),
-                ),
+                style: AppTextStyles.monoId,
               ),
             ),
           ],

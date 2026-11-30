@@ -8,6 +8,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../communication/communication_controller.dart';
 import '../company_controller.dart';
 
+/// Barra inferior fixa da Empresa com 5 destinos diretos (Oportunidades em destaque).
 class CompanyNavigation extends ConsumerStatefulWidget {
   const CompanyNavigation({required this.selectedIndex, super.key});
 
@@ -23,13 +24,10 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) {
-        ref.invalidate(oportunidadesEmpresaProvider);
-        ref.invalidate(badgesProvider);
-      },
-    );
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      ref.invalidate(oportunidadesEmpresaProvider);
+      ref.invalidate(badgesProvider);
+    });
   }
 
   @override
@@ -45,8 +43,8 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
     final unreadMessages = ref.watch(badgesProvider).valueOrNull?.mensagens ?? 0;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFDDE1E4))),
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.navBorder)),
       ),
       child: SafeArea(
         top: false,
@@ -67,24 +65,24 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
                 onTap: () => context.go('/empresa/operacoes'),
               ),
               _NavigationItem(
+                icon: Icons.campaign_outlined,
+                label: 'Oportunidades',
+                selected: widget.selectedIndex == 2,
+                badge: opportunities,
+                onTap: () => context.go('/empresa/oportunidades'),
+              ),
+              _NavigationItem(
                 icon: Icons.insert_chart_outlined_rounded,
                 label: 'Relatórios',
-                selected: widget.selectedIndex == 2,
+                selected: widget.selectedIndex == 3,
                 onTap: () => context.go('/relatorios'),
               ),
               _NavigationItem(
                 icon: Icons.chat_bubble_outline_rounded,
                 label: 'Conversas',
-                selected: widget.selectedIndex == 3,
+                selected: widget.selectedIndex == 4,
                 badge: unreadMessages,
                 onTap: () => context.go('/conversas'),
-              ),
-              _NavigationItem(
-                icon: Icons.menu_rounded,
-                label: 'Mais',
-                selected: widget.selectedIndex == 4,
-                badge: opportunities,
-                onTap: () => _showMore(context),
               ),
             ],
           ),
@@ -92,50 +90,6 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
       ),
     );
   }
-
-  Future<void> _showMore(BuildContext context) => showModalBottomSheet(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            _MoreItem(
-              icon: Icons.campaign_outlined,
-              label: 'Oportunidades',
-              route: '/empresa/oportunidades',
-              badge:
-                  ref.read(oportunidadesEmpresaProvider).valueOrNull?.length ??
-                  0,
-            ),
-            const _MoreItem(
-              icon: Icons.location_on_outlined,
-              label: 'Pontos de coleta',
-              route: '/empresa/pontos',
-            ),
-            const _MoreItem(
-              icon: Icons.warehouse_outlined,
-              label: 'Bases operacionais',
-              route: '/empresa/bases',
-            ),
-            const _MoreItem(
-              icon: Icons.workspace_premium_outlined,
-              label: 'Planos',
-              route: '/planos',
-            ),
-            const _MoreItem(
-              icon: Icons.person_outline,
-              label: 'Perfil',
-              route: '/perfil',
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 class _NavigationItem extends StatelessWidget {
@@ -158,27 +112,30 @@ class _NavigationItem extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 34,
+              width: 36,
               height: 30,
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFEAF3EE) : Colors.transparent,
+                color: selected
+                    ? AppColors.navSelectedPill
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Center(
                 child: Badge.count(
                   count: badge,
                   isLabelVisible: badge > 0,
+                  backgroundColor: AppColors.badgeRed,
                   child: Icon(
                     icon,
                     size: 22,
                     color: selected
                         ? AppColors.primary
-                        : const Color(0xFF56606A),
+                        : AppColors.navInactive,
                   ),
                 ),
               ),
@@ -187,9 +144,10 @@ class _NavigationItem extends StatelessWidget {
             Text(
               label,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
-                color: selected ? AppColors.primary : const Color(0xFF56606A),
+                fontSize: 10,
+                color: selected ? AppColors.primary : AppColors.navInactive,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
@@ -197,35 +155,5 @@ class _NavigationItem extends StatelessWidget {
         ),
       ),
     ),
-  );
-}
-
-class _MoreItem extends StatelessWidget {
-  const _MoreItem({
-    required this.icon,
-    required this.label,
-    required this.route,
-    this.badge = 0,
-  });
-
-  final IconData icon;
-  final String label;
-  final String route;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    leading: Badge.count(
-      count: badge,
-      isLabelVisible: badge > 0,
-      child: Icon(icon, color: AppColors.primary),
-    ),
-    title: Text(label),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: () {
-      final router = GoRouter.of(context);
-      Navigator.pop(context);
-      router.push(route);
-    },
   );
 }

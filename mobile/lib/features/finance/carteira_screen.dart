@@ -5,9 +5,10 @@ import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/finance/finance_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
-import '../communication/widgets/communication_actions.dart';
 import '../company/widgets/company_states.dart';
+import '../dashboard/dashboard_header.dart';
 import 'finance_controller.dart';
 import 'saque_screen.dart';
 import 'widgets/wallet_balance_card.dart';
@@ -19,18 +20,14 @@ class CarteiraScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(carteiraProvider);
+    final nome = ref.watch(authControllerProvider).valueOrNull?.nome ?? 'EcoTech';
     final horizontal = ((MediaQuery.sizeOf(context).width - 576) / 2).clamp(
       16.0,
       double.infinity,
     );
     return AppBackScope(
       child: Scaffold(
-        appBar: AppBar(
-          leading: const AppBackButton(),
-          title: const Text('Carteira'),
-        backgroundColor: AppColors.surfaceSubtle,
-        actions: const [CommunicationActions()],
-      ),
+        appBar: EcoTechDashboardHeader(name: nome),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => CompanyError(

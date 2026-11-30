@@ -239,7 +239,7 @@ class _ConversasScreenState extends ConsumerState<ConversasScreen> {
         },
       ),
       bottomNavigationBar: switch (userType) {
-        'empresa' => const CompanyNavigation(selectedIndex: 3),
+        'empresa' => const CompanyNavigation(selectedIndex: 4),
         'cidadao' => const CitizenNavigation(selectedIndex: 4),
         _ => null,
       },

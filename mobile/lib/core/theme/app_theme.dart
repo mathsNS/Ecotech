@@ -9,9 +9,30 @@ class AppRadius {
   static const sm = 8.0;
   static const md = 12.0;
   static const lg = 20.0;
+  static const xl = 24.0;
 }
 
-/// Tema Flutter que replica a identidade visual atual da EcoTech.
+/// Estilos tipográficos auxiliares padronizados.
+class AppTextStyles {
+  AppTextStyles._();
+
+  static const monoId = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 11,
+    letterSpacing: 0.4,
+    color: AppColors.textMuted,
+    fontWeight: FontWeight.w600,
+  );
+
+  static const sectionEyebrow = TextStyle(
+    fontSize: 11,
+    fontWeight: FontWeight.w800,
+    letterSpacing: 0.7,
+    color: AppColors.primary,
+  );
+}
+
+/// Tema Flutter que replica a identidade visual da EcoTech.
 class AppTheme {
   AppTheme._();
 
@@ -41,7 +62,7 @@ class AppTheme {
       fontFamily: 'Lato',
       fontFamilyFallback: const ['Roboto', 'Arial', 'sans-serif'],
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: AppColors.backgroundAlt,
+      scaffoldBackgroundColor: AppColors.canvas,
       textTheme: const TextTheme(
         titleLarge: TextStyle(
           color: AppColors.textDark,
@@ -65,7 +86,7 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: AppColors.background,
         surfaceTintColor: Colors.transparent,
-        elevation: 1,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
           side: const BorderSide(color: AppColors.border),
@@ -86,6 +107,19 @@ class AppTheme {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         ),
       ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: AppColors.primary,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(48, 46),
+          textStyle: const TextStyle(
+            fontFamily: 'Lato',
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+          shape: controlShape,
+        ),
+      ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
@@ -101,7 +135,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.backgroundAlt,
+        fillColor: AppColors.background,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 14,
@@ -120,6 +154,67 @@ class AppTheme {
           borderSide: const BorderSide(color: AppColors.error, width: 2),
         ),
         errorMaxLines: 3,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+        titleTextStyle: const TextStyle(
+          fontFamily: 'Lato',
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textDark,
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.darkFooter,
+        contentTextStyle: const TextStyle(
+          fontFamily: 'Lato',
+          color: Colors.white,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: AppColors.background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.background,
+        selectedColor: AppColors.secondary,
+        side: const BorderSide(color: AppColors.border),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+        ),
+        labelStyle: const TextStyle(
+          fontFamily: 'Lato',
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.textDark,
+        ),
       ),
       dividerTheme: const DividerThemeData(color: AppColors.border),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(

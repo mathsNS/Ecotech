@@ -58,7 +58,7 @@ class BasesEmpresaScreen extends ConsumerWidget {
         icon: const Icon(Icons.add),
         label: const Text('Nova base'),
       ),
-      bottomNavigationBar: const CompanyNavigation(selectedIndex: 4),
+      bottomNavigationBar: const CompanyNavigation(selectedIndex: -1),
       ),
     );
   }

@@ -7,7 +7,6 @@ import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import 'citizen_controller.dart';
 import 'widgets/collection_point_card.dart';
-import 'widgets/citizen_navigation.dart';
 import 'widgets/citizen_states.dart';
 
 class PontosScreen extends ConsumerStatefulWidget {
@@ -142,9 +141,6 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
             },
           ),
     ),
-    bottomNavigationBar: widget.selectionMode
-        ? null
-        : const CitizenNavigation(selectedIndex: -1),
     );
     return widget.selectionMode ? scaffold : AppBackScope(child: scaffold);
   }

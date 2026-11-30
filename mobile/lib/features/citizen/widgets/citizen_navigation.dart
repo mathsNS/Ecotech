@@ -39,8 +39,8 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
     final badges = ref.watch(badgesProvider).valueOrNull;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: Color(0xFFDDE1E4))),
+        color: AppColors.background,
+        border: Border(top: BorderSide(color: AppColors.navBorder)),
       ),
       child: SafeArea(
         top: false,
@@ -116,20 +116,22 @@ class _CitizenNavItem extends StatelessWidget {
               width: 36,
               height: 30,
               decoration: BoxDecoration(
-                color: selected ? const Color(0xFFEAF3EE) : Colors.transparent,
+                color: selected
+                    ? AppColors.navSelectedPill
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Center(
                 child: Badge.count(
                   count: badge,
                   isLabelVisible: badge > 0,
-                  backgroundColor: const Color(0xFFE30620),
+                  backgroundColor: AppColors.badgeRed,
                   child: Icon(
                     icon,
                     size: 22,
                     color: selected
                         ? AppColors.primary
-                        : const Color(0xFF56606A),
+                        : AppColors.navInactive,
                   ),
                 ),
               ),
@@ -138,9 +140,10 @@ class _CitizenNavItem extends StatelessWidget {
             Text(
               label,
               maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 10.5,
-                color: selected ? AppColors.primary : const Color(0xFF56606A),
+                color: selected ? AppColors.primary : AppColors.navInactive,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),
             ),

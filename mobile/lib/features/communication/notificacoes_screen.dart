@@ -11,6 +11,7 @@ import '../../data/communication/communication_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
+import '../company/widgets/company_navigation.dart';
 import '../company/widgets/company_states.dart';
 import 'communication_controller.dart';
 
@@ -83,9 +84,11 @@ class _NotificacoesScreenState extends ConsumerState<NotificacoesScreen> {
                 ),
         ),
       ),
-      bottomNavigationBar: userType == 'cidadao'
-          ? const CitizenNavigation(selectedIndex: 3)
-          : null,
+      bottomNavigationBar: switch (userType) {
+        'cidadao' => const CitizenNavigation(selectedIndex: 3),
+        'empresa' => const CompanyNavigation(selectedIndex: -1),
+        _ => null,
+      },
       ),
     );
   }

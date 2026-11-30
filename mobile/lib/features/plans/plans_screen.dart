@@ -31,7 +31,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
           title: const Text('Planos EcoTech'),
           actions: const [CommunicationActions()],
         ),
-      bottomNavigationBar: const CompanyNavigation(selectedIndex: 4),
+      bottomNavigationBar: const CompanyNavigation(selectedIndex: -1),
       body: state.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => CompanyError(
