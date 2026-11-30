@@ -229,6 +229,10 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
     this.redespachosCount = 0,
     this.podeCancelar = false,
     this.podeRegistrarNoShow = false,
+    this.statusPeso = 'estimado',
+    this.podeResponderPeso = false,
+    this.emDisputaPeso = false,
+    this.pesoContestacaoMotivo,
   });
 
   factory SolicitacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -269,6 +273,10 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
       redespachosCount: _int(json['redespachos_count']),
       podeCancelar: acoes['pode_cancelar'] == true,
       podeRegistrarNoShow: acoes['pode_registrar_noshow'] == true,
+      statusPeso: json['status_peso'] as String? ?? 'estimado',
+      podeResponderPeso: acoes['pode_responder_peso'] == true,
+      emDisputaPeso: acoes['em_disputa_peso'] == true,
+      pesoContestacaoMotivo: json['peso_contestacao_motivo'] as String?,
     );
   }
 
@@ -288,6 +296,10 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
   final int redespachosCount;
   final bool podeCancelar;
   final bool podeRegistrarNoShow;
+  final String statusPeso;
+  final bool podeResponderPeso;
+  final bool emDisputaPeso;
+  final String? pesoContestacaoMotivo;
 }
 
 class EntregaData {

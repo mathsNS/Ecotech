@@ -180,6 +180,8 @@ class OperacaoDetalhesData extends OperacaoResumoData {
     this.podeRegistrarNoShow = false,
     this.noshowCount = 0,
     this.redespachosCount = 0,
+    this.statusPeso = 'estimado',
+    this.emDisputaPeso = false,
   });
 
   factory OperacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -245,6 +247,8 @@ class OperacaoDetalhesData extends OperacaoResumoData {
       podeRegistrarNoShow: acoes['pode_registrar_noshow'] == true,
       noshowCount: _int(json['noshow_count']),
       redespachosCount: _int(json['redespachos_count']),
+      statusPeso: json['status_peso'] as String? ?? 'estimado',
+      emDisputaPeso: acoes['em_disputa_peso'] == true,
     );
   }
 
@@ -271,4 +275,6 @@ class OperacaoDetalhesData extends OperacaoResumoData {
   final bool podeRegistrarNoShow;
   final int noshowCount;
   final int redespachosCount;
+  final String statusPeso;
+  final bool emDisputaPeso;
 }

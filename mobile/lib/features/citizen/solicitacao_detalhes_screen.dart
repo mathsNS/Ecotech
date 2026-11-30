@@ -65,6 +65,13 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
                               _CabecalhoStatus(dados),
                               const SizedBox(height: 14),
                               _Pesos(dados),
+                              if (dados.podeResponderPeso ||
+                                  dados.emDisputaPeso ||
+                                  dados.statusPeso == 'aprovado' ||
+                                  dados.statusPeso == 'resolvido_admin') ...[
+                                const SizedBox(height: 14),
+                                _AcordoPesoCard(dados: dados),
+                              ],
                               const SizedBox(height: 14),
                               _Secao(
                                 eyebrow: 'EQUIPAMENTOS',
@@ -245,6 +252,139 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
   String _tipoColeta(String? tipo) => tipo == 'entrega_ponto'
       ? 'Entrega em ponto de coleta'
       : 'Coleta domiciliar';
+}
+
+class _AcordoPesoCard extends ConsumerStatefulWidget {
+  const _AcordoPesoCard({required this.dados});
+  final SolicitacaoDetalhesData dados;
+
+  @override
+  ConsumerState<_AcordoPesoCard> createState() => _AcordoPesoCardState();
+}
+
+class _AcordoPesoCardState extends ConsumerState<_AcordoPesoCard> {
+  bool _processando = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final dados = widget.dados;
+    final emDisputa = dados.emDisputaPeso;
+    return _Secao(
+      eyebrow: 'CONFERÊNCIA DE PESO',
+      titulo: emDisputa
+          ? 'Peso em disputa administrativa'
+          : dados.podeResponderPeso
+          ? 'Confirme o peso aferido'
+          : 'Peso consolidado',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            emDisputa
+                ? 'Sua contestação foi encaminhada à equipe administrativa. A liquidação ficará pausada até a decisão.'
+                : dados.podeResponderPeso
+                ? 'A empresa aferiu ${AppFormatters.numero(dados.pesoConfirmadoKg, casas: 2)} kg (estimado: ${AppFormatters.numero(dados.pesoEstimadoKg, casas: 2)} kg). Aprove ou conteste.'
+                : 'O peso final foi confirmado em ${AppFormatters.numero(dados.pesoConfirmadoKg, casas: 2)} kg.',
+            style: const TextStyle(fontSize: 13, color: AppColors.textLight),
+          ),
+          if (dados.podeResponderPeso) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: _processando ? null : _aprovar,
+                    icon: const Icon(Icons.check_circle_outline, size: 18),
+                    label: const Text('Aprovar peso'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.errorText,
+                      side: const BorderSide(color: AppColors.error),
+                    ),
+                    onPressed: _processando ? null : _contestar,
+                    icon: const Icon(Icons.report_problem_outlined, size: 18),
+                    label: const Text('Contestar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _aprovar() async {
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(citizenRepositoryProvider)
+          .responderPesagem(widget.dados.id, decisao: 'aprovar');
+      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Peso aprovado com sucesso.')),
+        );
+      }
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _contestar() async {
+    final motivo = await showReasonActionSheet(
+      context,
+      title: 'Contestar peso aferido',
+      description:
+          'Descreva a divergência encontrada. A administração revisará o histórico e a foto da pesagem.',
+      confirmLabel: 'Abrir disputa',
+      hint: 'Ex.: O equipamento pesa aproximadamente 3 kg na balança...',
+      destructive: true,
+    );
+    if (motivo == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(citizenRepositoryProvider)
+          .responderPesagem(
+            widget.dados.id,
+            decisao: 'contestar',
+            motivo: motivo,
+          );
+      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Disputa de peso aberta e enviada à administração.'),
+          ),
+        );
+      }
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  void _erro(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error is ApiException
+              ? error.mensagem
+              : 'Não foi possível enviar sua resposta.',
+        ),
+        backgroundColor: AppColors.error,
+      ),
+    );
+  }
 }
 
 class _AcoesExcecaoCidadao extends ConsumerStatefulWidget {

@@ -80,6 +80,22 @@ class CitizenRepository {
     }
   }
 
+  Future<Map<String, dynamic>> responderPesagem(
+    String id, {
+    required String decisao,
+    String motivo = '',
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/api/v1/solicitacoes/$id/peso/responder',
+        data: {'decisao': decisao, 'motivo': motivo},
+      );
+      return Map<String, dynamic>.from(response.data as Map);
+    } on DioException catch (error) {
+      throw _apiException(error, 'Não foi possível responder à pesagem.');
+    }
+  }
+
   Future<List<EntregaData>> listarEntregas() async {
     final json = await _get('/api/v1/entregas');
     return (json['entregas'] as List? ?? const [])

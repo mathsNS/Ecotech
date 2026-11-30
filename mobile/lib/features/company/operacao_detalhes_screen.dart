@@ -498,6 +498,24 @@ class _AcoesState extends ConsumerState<_Acoes> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
+      if (widget.dados.emDisputaPeso) ...[
+        Container(
+          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: AppColors.warningSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Text(
+            'Operação pausada por disputa de peso. Aguarde a decisão administrativa antes de finalizar.',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.warningText,
+            ),
+          ),
+        ),
+      ],
       OutlinedButton.icon(
         onPressed: _processando ? null : _compartilharMtr,
         icon: const Icon(Icons.picture_as_pdf_outlined),
@@ -506,7 +524,10 @@ class _AcoesState extends ConsumerState<_Acoes> {
       if (widget.dados.podeAvancar) ...[
         const SizedBox(height: 10),
         ElevatedButton.icon(
-          onPressed: _processando ? null : _avancar,
+          onPressed: _processando ||
+                  (widget.dados.exigeAvaliacao && widget.dados.emDisputaPeso)
+              ? null
+              : _avancar,
           icon: const Icon(Icons.arrow_forward),
           label: Text(_rotuloAvanco(widget.dados)),
         ),
@@ -536,6 +557,7 @@ class _AcoesState extends ConsumerState<_Acoes> {
 
   Future<void> _avancar() async {
     _AvaliacaoPayload? payload;
+    AuditedWeightResult? pesoAuditado;
     if (widget.dados.exigeAvaliacao) {
       payload = await showModalBottomSheet<_AvaliacaoPayload>(
         context: context,
@@ -543,30 +565,40 @@ class _AcoesState extends ConsumerState<_Acoes> {
         builder: (_) => const _AvaliacaoSheet(),
       );
     } else if (widget.dados.exigePeso) {
-      final peso = await showWeightConfirmationSheet(
+      pesoAuditado = await showAuditedWeightSheet(
         context,
         title: 'Confirmar recebimento',
         description:
-            'Informe o peso aferido na balança para avançar esta operação.',
+            'Informe o peso aferido na balança. Divergências >= 20% exigem justificativa e foto.',
         initialWeight: widget.dados.pesoEstimadoKg,
+        estimatedWeight: widget.dados.pesoEstimadoKg,
       );
-      if (peso != null) payload = _AvaliacaoPayload(peso: peso);
+      if (pesoAuditado != null) {
+        payload = _AvaliacaoPayload(peso: pesoAuditado.pesoKg);
+      }
     } else {
       payload = const _AvaliacaoPayload();
     }
     if (payload == null || !mounted) return;
     setState(() => _processando = true);
     try {
-      await ref
-          .read(operationRepositoryProvider)
-          .avancar(
-            widget.dados.id,
-            pesoKg: payload.peso,
-            metodo: payload.metodo,
-            estadoProduto: payload.estadoProduto,
-            valorProposto: payload.valor,
-            justificativa: payload.justificativa,
-          );
+      final repo = ref.read(operationRepositoryProvider);
+      if (pesoAuditado != null) {
+        await repo.aferirPeso(
+          widget.dados.id,
+          pesoAuditado.pesoKg,
+          justificativa: pesoAuditado.justificativa,
+          foto: pesoAuditado.foto,
+        );
+      }
+      await repo.avancar(
+        widget.dados.id,
+        pesoKg: pesoAuditado == null ? payload.peso : null,
+        metodo: payload.metodo,
+        estadoProduto: payload.estadoProduto,
+        valorProposto: payload.valor,
+        justificativa: payload.justificativa,
+      );
       ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
       ref.invalidate(operacoesEmpresaProvider);
       if (mounted) {

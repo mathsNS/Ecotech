@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
@@ -34,8 +35,37 @@ class OperationRepository {
         await _json('GET', '/api/v1/operacoes/$id'),
       );
 
-  Future<void> aferirPeso(String id, double pesoKg) async =>
-      _json('POST', '/api/v1/operacoes/$id/peso', data: {'peso_kg': pesoKg});
+  Future<void> aferirPeso(
+    String id,
+    double pesoKg, {
+    String justificativa = '',
+    XFile? foto,
+  }) async {
+    if (foto != null) {
+      final form = FormData.fromMap({
+        'peso_kg': pesoKg.toString(),
+        if (justificativa.isNotEmpty) 'justificativa': justificativa,
+        'foto': MultipartFile.fromBytes(
+          await foto.readAsBytes(),
+          filename: foto.name,
+        ),
+      });
+      try {
+        await _apiClient.dio.post('/api/v1/operacoes/$id/peso', data: form);
+      } on DioException catch (error) {
+        throw _erro(error, 'Não foi possível registrar o peso aferido.');
+      }
+      return;
+    }
+    await _json(
+      'POST',
+      '/api/v1/operacoes/$id/peso',
+      data: {
+        'peso_kg': pesoKg,
+        if (justificativa.isNotEmpty) 'justificativa': justificativa,
+      },
+    );
+  }
 
   Future<Map<String, dynamic>> desistir(String id, String motivo) async =>
       _json('POST', '/api/v1/solicitacoes/$id/desistir', data: {'motivo': motivo});
