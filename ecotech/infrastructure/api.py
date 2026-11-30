@@ -63,13 +63,16 @@ def _chave_jwt() -> str:
     return os.environ.get('ECOTECH_JWT_SECRET') or current_app.secret_key
 
 
-def gerar_token(usuario_id: str, nome: str, tipo: str) -> str:
+def gerar_token(
+    usuario_id: str, nome: str, tipo: str, token_version: int = 1
+) -> str:
     """Gera o token de acesso do usuario autenticado."""
     agora = datetime.now(timezone.utc)
     payload = {
         'sub': usuario_id,
         'nome': nome,
         'tipo': tipo,
+        'tv': int(token_version or 1),
         'iat': agora,
         'exp': agora + timedelta(hours=_expiracao_token_horas()),
     }
@@ -136,6 +139,10 @@ def criar_blueprint_api_v1(
         row = dados.buscar_usuario(payload.get('sub'))
         if row is None or not row['ativo']:
             return jsonify({'erro': 'Usuario inativo ou nao autenticado'}), 401
+        if 'tv' in payload:
+            versao_atual_usuario = int(row['token_version'] or 1)
+            if int(payload.get('tv') or 0) != versao_atual_usuario:
+                return jsonify({'erro': 'Sessao revogada; faca login novamente'}), 401
         return None
 
     def _solicitacoes_do_usuario(usuario_id: str, tipo: str):
@@ -1157,21 +1164,46 @@ def criar_blueprint_api_v1(
             endereco += f'. Referencia: {referencia}'
         return endereco, cep
 
-    def _resposta_autenticada(usuario):
+    _tentativas_auth: dict[str, list[datetime]] = {}
+
+    def _verificar_rate_limit(chave: str, limite: int, janela_segundos: int) -> bool:
+        agora_rl = datetime.now(timezone.utc)
+        corte = agora_rl - timedelta(seconds=janela_segundos)
+        historico = [t for t in _tentativas_auth.get(chave, []) if t > corte]
+        _tentativas_auth[chave] = historico
+        return len(historico) >= limite
+
+    def _registrar_tentativa(chave: str) -> None:
+        _tentativas_auth.setdefault(chave, []).append(datetime.now(timezone.utc))
+
+    def _limpar_tentativas(chave: str) -> None:
+        _tentativas_auth.pop(chave, None)
+
+    def _resposta_autenticada(usuario, lembrar_me: bool = False):
         dados_sessao = servico_autenticacao.criar_dados_sessao(usuario)
+        versao = dados.obter_token_version(dados_sessao['user_id'])
         token = gerar_token(
-            dados_sessao['user_id'], dados_sessao['user_nome'], dados_sessao['user_tipo']
+            dados_sessao['user_id'],
+            dados_sessao['user_nome'],
+            dados_sessao['user_tipo'],
+            token_version=versao,
         )
-        return jsonify({
+        resposta = {
             'access_token': token,
             'token_type': 'Bearer',
             'expires_in': _expiracao_token_horas() * 3600,
+            'lembrar_me': bool(lembrar_me),
             'usuario': {
                 'id': dados_sessao['user_id'],
                 'nome': dados_sessao['user_nome'],
                 'tipo': dados_sessao['user_tipo'],
             },
-        })
+        }
+        if lembrar_me:
+            rt = dados.criar_refresh_token(dados_sessao['user_id'])
+            resposta['refresh_token'] = rt['refresh_token']
+            resposta['refresh_expires_in'] = dados.REFRESH_TOKEN_DIAS * 86400
+        return jsonify(resposta)
 
     @bp.route('/auth/login', methods=['POST'])
     def login_api():
@@ -1179,18 +1211,119 @@ def criar_blueprint_api_v1(
         tipo = (corpo.get('tipo') or '').strip()
         credencial = (corpo.get('credencial') or '').strip()
         senha = corpo.get('senha') or ''
+        lembrar_me = bool(corpo.get('lembrar_me', False))
 
         if tipo in ('cidadao', 'empresa'):
             credencial = (
                 credencial.replace('.', '').replace('-', '')
                 .replace('/', '').replace(' ', '')
             )
+            if tipo == 'empresa':
+                credencial = credencial.upper()
+
+        ip = request.remote_addr or 'local'
+        chave_rl = f'login:{ip}:{tipo}:{credencial.lower()}'
+        if _verificar_rate_limit(chave_rl, limite=10, janela_segundos=300):
+            return jsonify({
+                'erro': 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.'
+            }), 429
 
         usuario = servico_autenticacao.autenticar(tipo, credencial, senha)
         if usuario is None:
+            _registrar_tentativa(chave_rl)
             return jsonify({'erro': 'Credencial ou senha invalidos'}), 401
 
-        return _resposta_autenticada(usuario)
+        _limpar_tentativas(chave_rl)
+        return _resposta_autenticada(usuario, lembrar_me=lembrar_me)
+
+    @bp.route('/auth/refresh', methods=['POST'])
+    def refresh_token_api():
+        corpo = request.get_json(silent=True) or {}
+        refresh_raw = str(corpo.get('refresh_token') or '').strip()
+        try:
+            rot = dados.rotacionar_refresh_token(refresh_raw)
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 401
+        token = gerar_token(
+            rot['usuario_id'],
+            rot['nome'],
+            rot['tipo'],
+            token_version=rot['token_version'],
+        )
+        return jsonify({
+            'access_token': token,
+            'refresh_token': rot['refresh_token'],
+            'token_type': 'Bearer',
+            'expires_in': _expiracao_token_horas() * 3600,
+            'refresh_expires_in': dados.REFRESH_TOKEN_DIAS * 86400,
+            'lembrar_me': True,
+            'usuario': {
+                'id': rot['usuario_id'],
+                'nome': rot['nome'],
+                'tipo': rot['tipo'],
+            },
+        })
+
+    @bp.route('/auth/logout', methods=['POST'])
+    def logout_api():
+        corpo = request.get_json(silent=True) or {}
+        refresh_raw = str(corpo.get('refresh_token') or '').strip()
+        if refresh_raw:
+            dados.revogar_refresh_token(refresh_raw)
+        payload = usuario_autenticado_por_token()
+        if payload and payload.get('sub'):
+            dados.revogar_sessoes_usuario(payload['sub'])
+        return jsonify({'ok': True})
+
+    @bp.route('/auth/esqueci-senha', methods=['POST'])
+    def esqueci_senha_api():
+        corpo = request.get_json(silent=True) or {}
+        email = str(corpo.get('email') or '').strip().lower()
+        if not email or '@' not in email:
+            return jsonify({'erro': 'Informe um e-mail valido'}), 400
+        ip = request.remote_addr or 'local'
+        chave_rl = f'reset:{ip}:{email}'
+        if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=600):
+            return jsonify({
+                'erro': 'Muitas solicitacoes de recuperacao. Tente novamente em alguns minutos.'
+            }), 429
+        _registrar_tentativa(chave_rl)
+        emitido = dados.criar_token_reset_senha(email)
+        resposta = {
+            'ok': True,
+            'mensagem': (
+                'Se o e-mail estiver cadastrado, enviaremos as instrucoes '
+                'para redefinicao de senha.'
+            ),
+        }
+        if emitido and (current_app.testing or current_app.debug):
+            resposta['reset_token_dev'] = emitido['token']
+            resposta['expira_em'] = emitido['expira_em']
+        return jsonify(resposta)
+
+    @bp.route('/auth/redefinir-senha', methods=['POST'])
+    def redefinir_senha_api():
+        corpo = request.get_json(silent=True) or {}
+        token = str(corpo.get('token') or '').strip()
+        nova_senha = str(corpo.get('nova_senha') or '')
+        confirmacao = str(
+            corpo.get('nova_senha_confirmacao')
+            or corpo.get('confirma_senha')
+            or ''
+        )
+        if not token:
+            return jsonify({'erro': 'Informe o codigo de recuperacao'}), 400
+        if len(nova_senha) < 6:
+            return jsonify({'erro': 'A nova senha deve ter pelo menos 6 caracteres'}), 400
+        if nova_senha != confirmacao:
+            return jsonify({'erro': 'As senhas nao coincidem'}), 400
+        try:
+            dados.consumir_token_reset_senha(
+                token, generate_password_hash(nova_senha)
+            )
+            return jsonify({'ok': True, 'mensagem': 'Senha redefinida com sucesso.'})
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
 
     @bp.route('/auth/registrar', methods=['POST'])
     def registrar_api():
