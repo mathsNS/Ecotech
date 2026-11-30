@@ -4,9 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/plans/plans_data.dart';
 import '../../shared/widgets/app_back_button.dart';
-import '../communication/widgets/communication_actions.dart';
+import '../../shared/widgets/app_states.dart';
 import '../company/widgets/company_navigation.dart';
 import '../company/widgets/company_states.dart';
 import 'plans_controller.dart';
@@ -26,10 +27,14 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     final state = ref.watch(plansControllerProvider);
     return AppBackScope(
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
         appBar: AppBar(
           leading: const AppBackButton(),
-          title: const Text('Planos EcoTech'),
-          actions: const [CommunicationActions()],
+          title: const Text(
+            'Planos EcoTech',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+          shape: const Border(bottom: BorderSide(color: AppColors.border)),
         ),
       bottomNavigationBar: const CompanyNavigation(selectedIndex: -1),
       body: state.when(
@@ -83,24 +88,74 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     final current = data.plans
         .where((item) => item.id == data.currentPlan)
         .firstOrNull;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showModalBottomSheet<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Alterar para ${plan.name}?'),
-        content: Text(
-          'Seu plano mudará de ${current?.name ?? data.currentPlan} para '
-          '${plan.name}. A alteração é imediata neste ambiente de demonstração.',
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: const BoxDecoration(
+                      color: AppColors.secondary,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.workspace_premium_outlined,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Alterar para ${plan.name}?',
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Seu plano mudará de ${current?.name ?? data.currentPlan} para '
+                '${plan.name}. A alteração é imediata neste ambiente de demonstração.',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: AppColors.textLight,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(sheetContext, false),
+                      child: const Text('Cancelar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.pop(sheetContext, true),
+                      child: const Text('Confirmar alteração'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmar alteração'),
-          ),
-        ],
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -162,108 +217,162 @@ class _PlanCard extends StatelessWidget {
   final bool changing;
   final VoidCallback onSelect;
 
-  String get _asset => switch (plan.id) {
-    'professional' => 'assets/images/plano-pro.png',
-    'enterprise' => 'assets/images/plano-enterprise.png',
-    _ => 'assets/images/plano-free.png',
+  IconData get _icon => switch (plan.id) {
+    'professional' => Icons.workspace_premium_outlined,
+    'enterprise' => Icons.corporate_fare_outlined,
+    _ => Icons.eco_outlined,
   };
 
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
     label: '${plan.name}, ${AppFormatters.moeda(plan.monthlyPrice)} por mês',
-    child: Card(
-      color: current ? AppColors.secondary : null,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: current || plan.highlighted
-              ? AppColors.primary
-              : Theme.of(context).dividerColor,
-          width: current ? 2 : 1,
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Image.asset(_asset, width: 54, height: 54),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        plan.name,
-                        style: Theme.of(context).textTheme.titleLarge,
+    child: AppSectionCard(
+      color: current ? AppColors.surfaceSubtle : AppColors.background,
+      borderColor: current || plan.highlighted
+          ? AppColors.primary
+          : AppColors.border,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: plan.highlighted
+                      ? AppColors.goldSoft
+                      : AppColors.secondary,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(
+                  _icon,
+                  size: 24,
+                  color: plan.highlighted
+                      ? AppColors.goldText
+                      : AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      plan.name,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    Text(
+                      '${AppFormatters.moeda(plan.monthlyPrice)}/mês',
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
+                  ],
+                ),
+              ),
+              if (current)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.successSoft,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.check_circle,
+                        size: 14,
+                        color: AppColors.successText,
+                      ),
+                      SizedBox(width: 4),
                       Text(
-                        '${AppFormatters.moeda(plan.monthlyPrice)}/mês',
-                        style: const TextStyle(
-                          color: AppColors.primary,
-                          fontWeight: FontWeight.w800,
+                        'Atual',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.successText,
                         ),
                       ),
                     ],
                   ),
-                ),
-                if (current)
-                  const Chip(
-                    avatar: Icon(Icons.check_circle, size: 18),
-                    label: Text('Atual'),
-                  )
-                else if (plan.highlighted)
-                  const Chip(label: Text('Recomendado')),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              plan.monthlyRequestLimit == null
-                  ? 'Solicitações mensais ilimitadas'
-                  : 'Até ${plan.monthlyRequestLimit} solicitações por mês',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 10),
-            ...plan.features.map(
-              (feature) => Padding(
-                padding: const EdgeInsets.only(bottom: 7),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Icon(
-                      Icons.check_circle_outline,
-                      size: 19,
-                      color: AppColors.primary,
+                )
+              else if (plan.highlighted)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.goldSoft,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppColors.goldBorder),
+                  ),
+                  child: const Text(
+                    'Recomendado',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldText,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(feature)),
-                  ],
+                  ),
                 ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            plan.monthlyRequestLimit == null
+                ? 'Solicitações mensais ilimitadas'
+                : 'Até ${plan.monthlyRequestLimit} solicitações por mês',
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 10),
+          ...plan.features.map(
+            (feature) => Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.check_circle_outline,
+                    size: 18,
+                    color: AppColors.primary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(feature)),
+                ],
               ),
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              child: current
-                  ? const OutlinedButton(
-                      onPressed: null,
-                      child: Text('Plano atual'),
-                    )
-                  : ElevatedButton(
-                      onPressed: changing ? null : onSelect,
-                      child: changing
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Selecionar plano'),
-                    ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: current
+                ? const OutlinedButton(
+                    onPressed: null,
+                    child: Text('Plano atual'),
+                  )
+                : ElevatedButton(
+                    onPressed: changing ? null : onSelect,
+                    child: changing
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Selecionar plano'),
+                  ),
+          ),
+        ],
       ),
     ),
   );
@@ -274,37 +383,84 @@ class _EffectiveFeatures extends StatelessWidget {
 
   final Map<String, bool> flags;
 
+  static const _emBreve = {
+    'dashboard_esg',
+    'api_integracao',
+    'relatorios_automaticos',
+    'analytics_regional',
+    'suporte_dedicado',
+  };
+
   @override
   Widget build(BuildContext context) {
     final enabled = flags.entries.where((item) => item.value).toList();
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Recursos ativos',
-              style: Theme.of(context).textTheme.titleMedium,
+    return AppSectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('RECURSOS DO PLANO', style: AppTextStyles.sectionEyebrow),
+          const SizedBox(height: 4),
+          const Text(
+            'Recursos ativos',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textDark,
             ),
-            const SizedBox(height: 10),
-            if (enabled.isEmpty)
-              const Text('Recursos essenciais do plano Free.')
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: enabled
-                    .map(
-                      (item) => Chip(
-                        avatar: const Icon(Icons.check, size: 17),
-                        label: Text(_flagLabel(item.key)),
+          ),
+          const SizedBox(height: 10),
+          if (enabled.isEmpty)
+            const Text(
+              'Recursos essenciais do plano Free.',
+              style: TextStyle(color: AppColors.textLight),
+            )
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: enabled.map((item) {
+                final emBreve = _emBreve.contains(item.key);
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: emBreve ? AppColors.canvas : AppColors.secondary,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: emBreve ? AppColors.border : AppColors.primary,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        emBreve ? Icons.schedule_outlined : Icons.check,
+                        size: 15,
+                        color: emBreve
+                            ? AppColors.textLight
+                            : AppColors.primaryDark,
                       ),
-                    )
-                    .toList(),
-              ),
-          ],
-        ),
+                      const SizedBox(width: 5),
+                      Text(
+                        emBreve
+                            ? '${_flagLabel(item.key)} (Em breve)'
+                            : _flagLabel(item.key),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: emBreve
+                              ? AppColors.textLight
+                              : AppColors.primaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }).toList(),
+            ),
+        ],
       ),
     );
   }
