@@ -598,14 +598,32 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, RepositorioBa
             )
 
     def buscar_base_operacional(self, id_base: str):
-        return self.conn.execute(
-            "SELECT * FROM base_operacional WHERE id = ?", (id_base,)
-        ).fetchone()
+        return self.conn.execute("""
+            SELECT b.*,
+                   GROUP_CONCAT(DISTINCT bc.categoria) AS categorias,
+                   GROUP_CONCAT(DISTINCT
+                       bd.dia_semana || '@' || bd.hora_inicio || '@' || bd.hora_fim
+                   ) AS janelas
+            FROM base_operacional b
+            LEFT JOIN base_categoria bc ON bc.base_id = b.id
+            LEFT JOIN base_disponibilidade bd ON bd.base_id = b.id
+            WHERE b.id = ?
+            GROUP BY b.id
+        """, (id_base,)).fetchone()
 
     def buscar_bases_empresa(self, id_empresa: str):
         return self.conn.execute("""
-            SELECT * FROM base_operacional
-            WHERE empresa_id = ? ORDER BY ativa DESC, nome
+            SELECT b.*,
+                   GROUP_CONCAT(DISTINCT bc.categoria) AS categorias,
+                   GROUP_CONCAT(DISTINCT
+                       bd.dia_semana || '@' || bd.hora_inicio || '@' || bd.hora_fim
+                   ) AS janelas
+            FROM base_operacional b
+            LEFT JOIN base_categoria bc ON bc.base_id = b.id
+            LEFT JOIN base_disponibilidade bd ON bd.base_id = b.id
+            WHERE b.empresa_id = ?
+            GROUP BY b.id
+            ORDER BY b.ativa DESC, b.nome
         """, (id_empresa,)).fetchall()
 
     def atualizar_base_operacional(self, base: BaseOperacional) -> None:

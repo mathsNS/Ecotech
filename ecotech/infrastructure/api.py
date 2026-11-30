@@ -10,13 +10,19 @@ import io
 import json
 import os
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from functools import wraps
 
 import jwt
 from flask import Blueprint, Response, current_app, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from ..application.agendamento import (
+    categoria_aceita_no_ponto,
+    normalizar_categorias_aceitas,
+    normalizar_horario_funcionamento,
+    resumo_horario_funcionamento,
+)
 from ..application.authorization import (
     listar_solicitacoes_visiveis_empresa,
     usuario_pode_operar_solicitacao,
@@ -28,7 +34,7 @@ from ..application.factories import DispositivoFactory, MetodoTratamentoFactory
 from ..application.planos import buscar_plano, listar_planos, recursos_do_plano
 from ..domain.dispositivos import EstadoProduto
 from ..domain.estados import BuscandoEmpresa, Solicitado
-from ..domain.logistica import Coordenadas
+from ..domain.logistica import Coordenadas, JanelaAtendimento
 from ..application.services import (
     ServicoAutenticacao,
     ServicoDescarte,
@@ -403,7 +409,43 @@ def criar_blueprint_api_v1(
             'realiza_coleta_domiciliar': base.realiza_coleta_domiciliar,
             'ativa': base.ativa,
             'ponto_coleta_id': base.ponto_coleta_id,
+            'categorias_atendidas': sorted(base.categorias_atendidas),
+            'disponibilidade': [
+                {
+                    'dia_semana': j.dia_semana,
+                    'inicio': j.inicio.strftime('%H:%M'),
+                    'fim': j.fim.strftime('%H:%M'),
+                }
+                for j in base.disponibilidade
+            ],
+            'indisponivel_ate': (
+                base.indisponivel_ate.isoformat(timespec='seconds')
+                if base.indisponivel_ate else None
+            ),
         }
+
+    def _aplicar_config_base(empresa_id: str, id_base: str, payload: dict) -> None:
+        if 'categorias_atendidas' in payload:
+            cats = normalizar_categorias_aceitas(payload.get('categorias_atendidas'))
+            servico_base.configurar_categorias(empresa_id, id_base, cats)
+        if 'disponibilidade' in payload:
+            brutas = normalizar_horario_funcionamento(payload.get('disponibilidade'))
+            janelas = [
+                JanelaAtendimento(
+                    dia_semana=int(j['dia_semana']),
+                    inicio=time.fromisoformat(f"{j['inicio']}:00"),
+                    fim=time.fromisoformat(f"{j['fim']}:00"),
+                )
+                for j in brutas
+            ]
+            servico_base.configurar_disponibilidade(empresa_id, id_base, janelas)
+        if 'indisponivel_ate' in payload:
+            raw_ind = payload.get('indisponivel_ate')
+            ind_dt = (
+                datetime.fromisoformat(str(raw_ind))
+                if raw_ind and str(raw_ind).strip() else None
+            )
+            servico_base.definir_indisponibilidade(empresa_id, id_base, ind_dt)
 
     def _nome_empresa_solicitacao(solicitacao, raw=None):
         raw = raw or dados.buscar_solicitacao(solicitacao.id)
@@ -1258,6 +1300,7 @@ def criar_blueprint_api_v1(
                 dados.buscar_usuario(raw['id_empresa'])
                 if raw and raw['id_empresa'] else None
             )
+            cfg_ponto = dados.buscar_config_ponto(ponto.id)
             pontos.append({
                 'id': ponto.id,
                 'nome': ponto.nome,
@@ -1266,6 +1309,11 @@ def criar_blueprint_api_v1(
                 'capacidade_kg': ponto.capacidade_kg,
                 'ocupacao_kg': ponto.ocupacao_atual_kg,
                 'disponibilidade_percentual': ponto.calcular_disponibilidade_percentual(),
+                'horario_funcionamento': cfg_ponto['horario_funcionamento'],
+                'horario_resumo': resumo_horario_funcionamento(
+                    cfg_ponto['horario_funcionamento']
+                ),
+                'categorias_aceitas': cfg_ponto['categorias_aceitas'],
             })
         return jsonify({'pontos': pontos})
 
@@ -1352,6 +1400,7 @@ def criar_blueprint_api_v1(
             ponto = None
             endereco = ''
             coordenadas = None
+            cfg_ponto_selecionado = None
             if tipo_coleta == 'entrega_ponto':
                 ponto_id = form.get('ponto_id', '').strip()
                 ponto = servico_ponto.buscar_ponto(ponto_id)
@@ -1359,6 +1408,13 @@ def criar_blueprint_api_v1(
                     raise ValueError('Selecione um ponto de coleta valido')
                 if not ponto.pode_receber(peso_unitario * quantidade):
                     raise ValueError('O ponto selecionado nao possui capacidade disponivel')
+                cfg_ponto_selecionado = dados.buscar_config_ponto(ponto.id)
+                if not categoria_aceita_no_ponto(
+                    tipo, cfg_ponto_selecionado['categorias_aceitas']
+                ):
+                    raise ValueError(
+                        'O ponto selecionado nao aceita esta categoria de dispositivo'
+                    )
             else:
                 endereco, cep = _montar_endereco(form)
                 dados_cep = geolocalizador.consultar_cep(cep)
@@ -1380,7 +1436,15 @@ def criar_blueprint_api_v1(
             fim = datetime.strptime(
                 f'{data_coleta} {hora_fim}', '%Y-%m-%d %H:%M'
             )
-            servico_agendamento.validar(inicio, fim)
+            servico_agendamento.validar(
+                inicio,
+                fim,
+                tipo_coleta=tipo_coleta,
+                horario_funcionamento=(
+                    cfg_ponto_selecionado['horario_funcionamento']
+                    if cfg_ponto_selecionado else None
+                ),
+            )
 
             usuario = servico_usuario.buscar_usuario(payload['sub'])
             if usuario is None:
@@ -1609,6 +1673,7 @@ def criar_blueprint_api_v1(
                     and not confirmacoes['confirmado_empresa']
                 ),
             })
+        cfg_ponto = dados.buscar_config_ponto(row['id'])
         return {
             'id': row['id'],
             'nome': row['nome'],
@@ -1616,8 +1681,27 @@ def criar_blueprint_api_v1(
             'capacidade_kg': row['capacidade_kg'],
             'ocupacao_kg': row['ocupacao_atual_kg'],
             'ativa': bool(row['ativo']),
+            'horario_funcionamento': cfg_ponto['horario_funcionamento'],
+            'horario_resumo': resumo_horario_funcionamento(
+                cfg_ponto['horario_funcionamento']
+            ),
+            'categorias_aceitas': cfg_ponto['categorias_aceitas'],
             'solicitacoes': solicitacoes,
         }
+
+    def _aplicar_config_ponto(empresa_id: str, id_ponto: str, payload: dict) -> None:
+        horarios = (
+            normalizar_horario_funcionamento(payload.get('horario_funcionamento'))
+            if 'horario_funcionamento' in payload else None
+        )
+        categorias = (
+            normalizar_categorias_aceitas(payload.get('categorias_aceitas'))
+            if 'categorias_aceitas' in payload else None
+        )
+        if horarios is not None or categorias is not None:
+            dados.atualizar_config_ponto_empresa(
+                id_ponto, empresa_id, horarios, categorias
+            )
 
     @bp.route('/empresa/pontos', methods=['GET', 'POST'])
     @requer_autenticacao_api
@@ -1644,6 +1728,7 @@ def criar_blueprint_api_v1(
                 longitude,
                 float(payload.get('capacidade_kg', 0)),
             )
+            _aplicar_config_ponto(empresa_id, ponto.id, payload)
             return jsonify(_ponto_empresa_json(
                 dados.buscar_ponto_coleta(ponto.id)
             )), 201
@@ -1682,12 +1767,14 @@ def criar_blueprint_api_v1(
                         endereco = atual['endereco']
                         latitude = atual['latitude']
                         longitude = atual['longitude']
-                    servico_ponto.atualizar_da_empresa(
-                        empresa_id, id_ponto,
-                        str(payload.get('nome', '')),
-                        endereco, latitude, longitude,
-                        float(payload.get('capacidade_kg', 0)),
-                    )
+                    if 'nome' in payload or 'capacidade_kg' in payload or 'cep' in payload:
+                        servico_ponto.atualizar_da_empresa(
+                            empresa_id, id_ponto,
+                            str(payload.get('nome', atual['nome'])),
+                            endereco, latitude, longitude,
+                            float(payload.get('capacidade_kg', atual['capacidade_kg'])),
+                        )
+                    _aplicar_config_ponto(empresa_id, id_ponto, payload)
             return jsonify(_ponto_empresa_json(
                 dados.buscar_ponto_coleta(id_ponto)
             ))
@@ -1779,6 +1866,8 @@ def criar_blueprint_api_v1(
                     payload.get('realiza_coleta_domiciliar', True)
                 ),
             })
+            _aplicar_config_base(empresa_id, base.id, payload)
+            base = servico_base.buscar(base.id) or base
             return jsonify(_base_json(base)), 201
         except (ValueError, TypeError) as exc:
             return jsonify({'erro': str(exc)}), 400
@@ -1809,19 +1898,32 @@ def criar_blueprint_api_v1(
                     endereco = atual.endereco
                     latitude = atual.latitude
                     longitude = atual.longitude
-                base = servico_base.atualizar(empresa_id, id_base, {
-                    'nome': str(payload.get('nome', '')),
-                    'endereco': endereco,
-                    'latitude': latitude,
-                    'longitude': longitude,
-                    'raio_atendimento_km': payload.get(
-                        'raio_atendimento_km', 0
-                    ),
-                    'capacidade_kg': payload.get('capacidade_kg', 0),
-                    'realiza_coleta_domiciliar': bool(
-                        payload.get('realiza_coleta_domiciliar', False)
-                    ),
-                })
+                if any(
+                    k in payload for k in (
+                        'nome', 'cep', 'raio_atendimento_km', 'capacidade_kg',
+                        'realiza_coleta_domiciliar',
+                    )
+                ):
+                    base = servico_base.atualizar(empresa_id, id_base, {
+                        'nome': str(payload.get('nome', atual.nome)),
+                        'endereco': endereco,
+                        'latitude': latitude,
+                        'longitude': longitude,
+                        'raio_atendimento_km': payload.get(
+                            'raio_atendimento_km', atual.raio_atendimento_km
+                        ),
+                        'capacidade_kg': payload.get(
+                            'capacidade_kg', atual.capacidade_kg
+                        ),
+                        'realiza_coleta_domiciliar': bool(
+                            payload.get(
+                                'realiza_coleta_domiciliar',
+                                atual.realiza_coleta_domiciliar,
+                            )
+                        ),
+                    })
+                _aplicar_config_base(empresa_id, id_base, payload)
+                base = servico_base.buscar(id_base) or atual
             return jsonify(_base_json(base))
         except PermissionError as exc:
             return jsonify({'erro': str(exc)}), 403
