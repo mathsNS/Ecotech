@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../shared/widgets/reason_action_sheet.dart';
 import '../operations/operations_widgets.dart';
 import 'citizen_controller.dart';
 
@@ -177,6 +179,11 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
                                             .toList(),
                                       ),
                               ),
+                              if (dados.podeCancelar ||
+                                  dados.podeRegistrarNoShow) ...[
+                                const SizedBox(height: 14),
+                                _AcoesExcecaoCidadao(dados: dados),
+                              ],
                             ],
                           ),
                         ),
@@ -238,6 +245,143 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
   String _tipoColeta(String? tipo) => tipo == 'entrega_ponto'
       ? 'Entrega em ponto de coleta'
       : 'Coleta domiciliar';
+}
+
+class _AcoesExcecaoCidadao extends ConsumerStatefulWidget {
+  const _AcoesExcecaoCidadao({required this.dados});
+  final SolicitacaoDetalhesData dados;
+
+  @override
+  ConsumerState<_AcoesExcecaoCidadao> createState() =>
+      _AcoesExcecaoCidadaoState();
+}
+
+class _AcoesExcecaoCidadaoState extends ConsumerState<_AcoesExcecaoCidadao> {
+  bool _processando = false;
+
+  @override
+  Widget build(BuildContext context) => _Secao(
+    eyebrow: 'EXCEÇÕES OPERACIONAIS',
+    titulo: 'Precisa cancelar ou relatar ausência?',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.dados.noshowCount > 0) ...[
+          Container(
+            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: AppColors.warningSoft,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              'Ausência registrada (${widget.dados.noshowCount}x). Você pode propor um novo horário pela Agenda ou cancelar.',
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: AppColors.warningText,
+              ),
+            ),
+          ),
+        ],
+        if (widget.dados.podeRegistrarNoShow) ...[
+          OutlinedButton.icon(
+            onPressed: _processando ? null : _registrarNoShow,
+            icon: const Icon(Icons.event_busy_outlined, size: 18),
+            label: const Text('Registrar ausência (no-show)'),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (widget.dados.podeCancelar)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: AppColors.errorText,
+              side: const BorderSide(color: AppColors.error),
+            ),
+            onPressed: _processando ? null : _cancelar,
+            icon: const Icon(Icons.cancel_outlined, size: 18),
+            label: const Text('Cancelar solicitação'),
+          ),
+      ],
+    ),
+  );
+
+  Future<void> _cancelar() async {
+    final motivo = await showReasonActionSheet(
+      context,
+      title: 'Cancelar solicitação',
+      description:
+          'O cancelamento libera a agenda e a capacidade reservada. Esta ação não pode ser desfeita.',
+      confirmLabel: 'Confirmar cancelamento',
+      hint: 'Ex.: Mudança de planos, horário incompatível...',
+      requiredReason: false,
+      destructive: true,
+    );
+    if (motivo == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(citizenRepositoryProvider)
+          .cancelarSolicitacao(widget.dados.id, motivo: motivo);
+      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
+      ref.invalidate(solicitacoesProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Solicitação cancelada com sucesso.')),
+        );
+      }
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _registrarNoShow() async {
+    final motivo = await showReasonActionSheet(
+      context,
+      title: 'Registrar ausência na coleta',
+      description:
+          'Informe o ocorrido. O agendamento será reaberto para novo horário ou cancelamento.',
+      confirmLabel: 'Registrar ausência',
+      hint: 'Ex.: Empresa não compareceu na janela combinada...',
+    );
+    if (motivo == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(citizenRepositoryProvider)
+          .registrarNoShow(widget.dados.id, motivo);
+      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Ausência registrada. Você já pode reagendar ou cancelar.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  void _erro(Object error) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          error is ApiException
+              ? error.mensagem
+              : 'Não foi possível concluir a ação.',
+        ),
+        backgroundColor: AppColors.error,
+      ),
+    );
+  }
 }
 
 class _CabecalhoStatus extends StatelessWidget {

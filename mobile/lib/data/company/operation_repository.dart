@@ -37,6 +37,15 @@ class OperationRepository {
   Future<void> aferirPeso(String id, double pesoKg) async =>
       _json('POST', '/api/v1/operacoes/$id/peso', data: {'peso_kg': pesoKg});
 
+  Future<Map<String, dynamic>> desistir(String id, String motivo) async =>
+      _json('POST', '/api/v1/solicitacoes/$id/desistir', data: {'motivo': motivo});
+
+  Future<Map<String, dynamic>> registrarNoShow(String id, String motivo) async =>
+      _json('POST', '/api/v1/solicitacoes/$id/noshow', data: {'motivo': motivo});
+
+  Future<Map<String, dynamic>> cancelarAdmin(String id, String motivo) async =>
+      _json('POST', '/api/v1/solicitacoes/$id/cancelar', data: {'motivo': motivo});
+
   Future<OperacaoDetalhesData> avancar(
     String id, {
     double? pesoKg,

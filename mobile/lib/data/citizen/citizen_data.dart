@@ -203,10 +203,16 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
     this.pesoConfirmadoEm,
     this.agendamento,
     this.avaliacao,
+    this.motivoCancelamento,
+    this.noshowCount = 0,
+    this.redespachosCount = 0,
+    this.podeCancelar = false,
+    this.podeRegistrarNoShow = false,
   });
 
   factory SolicitacaoDetalhesData.fromJson(Map<String, dynamic> json) {
     final base = SolicitacaoData.fromJson(json);
+    final acoes = Map<String, dynamic>.from(json['acoes'] as Map? ?? const {});
     List<T> lista<T>(String key, T Function(Map<String, dynamic>) parse) =>
         (json[key] as List? ?? const [])
             .map((item) => parse(Map<String, dynamic>.from(item as Map)))
@@ -237,6 +243,11 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
       avaliacao: json['avaliacao'] == null
           ? null
           : Map<String, dynamic>.from(json['avaliacao'] as Map),
+      motivoCancelamento: json['motivo_cancelamento'] as String?,
+      noshowCount: _int(json['noshow_count']),
+      redespachosCount: _int(json['redespachos_count']),
+      podeCancelar: acoes['pode_cancelar'] == true,
+      podeRegistrarNoShow: acoes['pode_registrar_noshow'] == true,
     );
   }
 
@@ -251,6 +262,11 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
   final List<HistoricoSolicitacaoData> historico;
   final Map<String, dynamic>? agendamento;
   final Map<String, dynamic>? avaliacao;
+  final String? motivoCancelamento;
+  final int noshowCount;
+  final int redespachosCount;
+  final bool podeCancelar;
+  final bool podeRegistrarNoShow;
 }
 
 class EntregaData {

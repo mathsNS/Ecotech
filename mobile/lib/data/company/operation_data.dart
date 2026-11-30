@@ -175,6 +175,11 @@ class OperacaoDetalhesData extends OperacaoResumoData {
     this.base,
     this.atribuidaEm,
     this.avaliacao,
+    this.podeCancelar = false,
+    this.podeDesistir = false,
+    this.podeRegistrarNoShow = false,
+    this.noshowCount = 0,
+    this.redespachosCount = 0,
   });
 
   factory OperacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -235,6 +240,11 @@ class OperacaoDetalhesData extends OperacaoResumoData {
       podeAvancar: acoes['pode_avancar'] == true,
       exigePeso: acoes['exige_peso'] == true,
       exigeAvaliacao: acoes['exige_avaliacao'] == true,
+      podeCancelar: acoes['pode_cancelar'] == true,
+      podeDesistir: acoes['pode_desistir'] == true,
+      podeRegistrarNoShow: acoes['pode_registrar_noshow'] == true,
+      noshowCount: _int(json['noshow_count']),
+      redespachosCount: _int(json['redespachos_count']),
     );
   }
 
@@ -256,4 +266,9 @@ class OperacaoDetalhesData extends OperacaoResumoData {
   final bool podeAvancar;
   final bool exigePeso;
   final bool exigeAvaliacao;
+  final bool podeCancelar;
+  final bool podeDesistir;
+  final bool podeRegistrarNoShow;
+  final int noshowCount;
+  final int redespachosCount;
 }

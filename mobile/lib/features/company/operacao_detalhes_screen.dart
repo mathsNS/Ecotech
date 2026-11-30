@@ -13,6 +13,7 @@ import '../../data/citizen/citizen_data.dart';
 import '../../data/company/operation_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../shared/widgets/reason_action_sheet.dart';
 import '../operations/operations_widgets.dart';
 import 'company_controller.dart';
 import 'widgets/company_states.dart';
@@ -510,6 +511,26 @@ class _AcoesState extends ConsumerState<_Acoes> {
           label: Text(_rotuloAvanco(widget.dados)),
         ),
       ],
+      if (widget.dados.podeRegistrarNoShow) ...[
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _processando ? null : _registrarNoShow,
+          icon: const Icon(Icons.event_busy_outlined),
+          label: const Text('Registrar ausência (no-show)'),
+        ),
+      ],
+      if (widget.dados.podeDesistir) ...[
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: AppColors.errorText,
+            side: const BorderSide(color: AppColors.error),
+          ),
+          onPressed: _processando ? null : _desistir,
+          icon: const Icon(Icons.exit_to_app_rounded),
+          label: const Text('Desistir da coleta'),
+        ),
+      ],
     ],
   );
 
@@ -578,6 +599,73 @@ class _AcoesState extends ConsumerState<_Acoes> {
               : box.localToGlobal(Offset.zero) & box.size,
         ),
       );
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _registrarNoShow() async {
+    final motivo = await showReasonActionSheet(
+      context,
+      title: 'Registrar ausência (no-show)',
+      description:
+          'Informe o motivo da tentativa frustrada. A agenda será reaberta para reagendamento.',
+      confirmLabel: 'Registrar ausência',
+      hint: 'Ex.: Nenhum responsável atendeu no endereço na janela agendada.',
+    );
+    if (motivo == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(operationRepositoryProvider)
+          .registrarNoShow(widget.dados.id, motivo);
+      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
+      ref.invalidate(operacoesEmpresaProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Ausência registrada. O agendamento foi reaberto para novo horário.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _desistir() async {
+    final motivo = await showReasonActionSheet(
+      context,
+      title: 'Desistir da coleta',
+      description:
+          'Informe o motivo obrigatório. A coleta domiciliar será redespachada automaticamente para outra empresa.',
+      confirmLabel: 'Confirmar desistência',
+      hint: 'Ex.: Veículo indisponível, rota excedida...',
+      destructive: true,
+    );
+    if (motivo == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(operationRepositoryProvider)
+          .desistir(widget.dados.id, motivo);
+      ref.invalidate(operacoesEmpresaProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Desistência registrada. Capacidade liberada e redespacho acionado.',
+            ),
+          ),
+        );
+        context.go('/empresa/operacoes');
+      }
     } catch (error) {
       _erro(error);
     } finally {

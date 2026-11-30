@@ -50,6 +50,36 @@ class CitizenRepository {
   Future<SolicitacaoDetalhesData> buscarSolicitacao(String id) async =>
       SolicitacaoDetalhesData.fromJson(await _get('/api/v1/solicitacoes/$id'));
 
+  Future<Map<String, dynamic>> cancelarSolicitacao(
+    String id, {
+    String motivo = '',
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/api/v1/solicitacoes/$id/cancelar',
+        data: {'motivo': motivo},
+      );
+      return Map<String, dynamic>.from(response.data as Map);
+    } on DioException catch (error) {
+      throw _apiException(error, 'Não foi possível cancelar a solicitação.');
+    }
+  }
+
+  Future<Map<String, dynamic>> registrarNoShow(
+    String id,
+    String motivo,
+  ) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/api/v1/solicitacoes/$id/noshow',
+        data: {'motivo': motivo},
+      );
+      return Map<String, dynamic>.from(response.data as Map);
+    } on DioException catch (error) {
+      throw _apiException(error, 'Não foi possível registrar a ausência.');
+    }
+  }
+
   Future<List<EntregaData>> listarEntregas() async {
     final json = await _get('/api/v1/entregas');
     return (json['entregas'] as List? ?? const [])
