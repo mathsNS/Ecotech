@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_states.dart';
 import '../company_controller.dart';
 
 class OperationalForm extends ConsumerStatefulWidget {
@@ -83,173 +85,306 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title)),
-    body: Form(
-      key: _key,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          TextFormField(
-            controller: _name,
-            decoration: const InputDecoration(labelText: 'Nome'),
-            validator: _required,
-          ),
-          if (_isEditing) ...[
-            const SizedBox(height: 12),
-            InputDecorator(
-              decoration: const InputDecoration(labelText: 'Endereço atual'),
-              child: Text(widget.currentAddress!),
-            ),
-            const SizedBox(height: 7),
-            const Text(
-              'Para alterar o endereço, informe um novo CEP e complete os campos abaixo.',
-              style: TextStyle(color: AppColors.textLight, fontSize: 12),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _cep,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: _isEditing ? 'Novo CEP (opcional)' : 'CEP',
-                  ),
-                  validator: (value) {
-                    final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
-                    if (_isEditing && digits.isEmpty) return null;
-                    return digits.length == 8 ? null : 'Informe 8 dígitos.';
-                  },
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: IconButton.filledTonal(
-                  tooltip: 'Buscar CEP',
-                  onPressed: _loadingCep ? null : _lookupCep,
-                  icon: _loadingCep
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.search),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _street,
-            decoration: const InputDecoration(labelText: 'Logradouro'),
-            validator: _addressRequired,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: TextFormField(
-                  controller: _number,
-                  decoration: const InputDecoration(labelText: 'Número'),
-                  validator: _addressRequired,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextFormField(
-                  controller: _complement,
-                  decoration: const InputDecoration(labelText: 'Complemento'),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _neighborhood,
-            decoration: const InputDecoration(labelText: 'Bairro'),
-            validator: _addressRequired,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: TextFormField(
-                  controller: _city,
-                  decoration: const InputDecoration(labelText: 'Cidade'),
-                  validator: _addressRequired,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: TextFormField(
-                  controller: _state,
-                  maxLength: 2,
-                  textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'UF',
-                    counterText: '',
-                  ),
-                  validator: _addressRequired,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _capacity,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Capacidade (kg)'),
-            validator: _positiveNumber,
-          ),
-          if (_radius != null) ...[
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _radius,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Raio de atendimento (km)',
-              ),
-              validator: _positiveNumber,
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Realiza coleta domiciliar'),
-              subtitle: const Text(
-                'A base poderá receber oportunidades dentro do raio configurado.',
-              ),
-              value: _homeCollection,
-              onChanged: (value) => setState(() => _homeCollection = value),
-            ),
-          ],
-          const SizedBox(height: 20),
-          ElevatedButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_saving,
+    child: Scaffold(
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(
+        title: Text(
+          widget.title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+        shape: const Border(bottom: BorderSide(color: AppColors.border)),
+      ),
+      body: Form(
+        key: _key,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      child: Column(
+                        children: [
+                          AppSectionCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'IDENTIFICAÇÃO',
+                                  style: AppTextStyles.sectionEyebrow,
+                                ),
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _name,
+                                  enabled: !_saving,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Nome',
+                                  ),
+                                  validator: _required,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          AppSectionCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'ENDEREÇO',
+                                  style: AppTextStyles.sectionEyebrow,
+                                ),
+                                if (_isEditing) ...[
+                                  const SizedBox(height: 12),
+                                  InputDecorator(
+                                    decoration: const InputDecoration(
+                                      labelText: 'Endereço atual',
+                                    ),
+                                    child: Text(widget.currentAddress!),
+                                  ),
+                                  const SizedBox(height: 7),
+                                  const Text(
+                                    'Para alterar o endereço, informe um novo CEP e complete os campos abaixo.',
+                                    style: TextStyle(
+                                      color: AppColors.textLight,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: 12),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _cep,
+                                        enabled: !_saving,
+                                        keyboardType: TextInputType.number,
+                                        decoration: InputDecoration(
+                                          labelText: _isEditing
+                                              ? 'Novo CEP (opcional)'
+                                              : 'CEP',
+                                        ),
+                                        validator: (value) {
+                                          final digits = (value ?? '')
+                                              .replaceAll(RegExp(r'\D'), '');
+                                          if (_isEditing && digits.isEmpty) {
+                                            return null;
+                                          }
+                                          return digits.length == 8
+                                              ? null
+                                              : 'Informe 8 dígitos.';
+                                        },
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: IconButton.filledTonal(
+                                        tooltip: 'Buscar CEP',
+                                        onPressed: _loadingCep || _saving
+                                            ? null
+                                            : _lookupCep,
+                                        icon: _loadingCep
+                                            ? const SizedBox(
+                                                width: 18,
+                                                height: 18,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                    ),
+                                              )
+                                            : const Icon(Icons.search),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _street,
+                                  enabled: !_saving,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Logradouro',
+                                  ),
+                                  validator: _addressRequired,
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _number,
+                                        enabled: !_saving,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Número',
+                                        ),
+                                        validator: _addressRequired,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _complement,
+                                        enabled: !_saving,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Complemento',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _neighborhood,
+                                  enabled: !_saving,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Bairro',
+                                  ),
+                                  validator: _addressRequired,
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 3,
+                                      child: TextFormField(
+                                        controller: _city,
+                                        enabled: !_saving,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Cidade',
+                                        ),
+                                        validator: _addressRequired,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _state,
+                                        enabled: !_saving,
+                                        maxLength: 2,
+                                        textCapitalization:
+                                            TextCapitalization.characters,
+                                        decoration: const InputDecoration(
+                                          labelText: 'UF',
+                                          counterText: '',
+                                        ),
+                                        validator: _addressRequired,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          AppSectionCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'CAPACIDADE E OPERAÇÃO',
+                                  style: AppTextStyles.sectionEyebrow,
+                                ),
+                                const SizedBox(height: 12),
+                                TextFormField(
+                                  controller: _capacity,
+                                  enabled: !_saving,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Capacidade (kg)',
+                                    suffixText: 'kg',
+                                  ),
+                                  validator: _positiveNumber,
+                                ),
+                                if (_radius != null) ...[
+                                  const SizedBox(height: 12),
+                                  TextFormField(
+                                    controller: _radius,
+                                    enabled: !_saving,
+                                    keyboardType:
+                                        const TextInputType.numberWithOptions(
+                                          decimal: true,
+                                        ),
+                                    decoration: const InputDecoration(
+                                      labelText: 'Raio de atendimento (km)',
+                                      suffixText: 'km',
+                                    ),
+                                    validator: _positiveNumber,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  SwitchListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    title: const Text(
+                                      'Realiza coleta domiciliar',
+                                    ),
+                                    subtitle: const Text(
+                                      'A base poderá receber oportunidades dentro do raio configurado.',
+                                    ),
+                                    value: _homeCollection,
+                                    onChanged: _saving
+                                        ? null
+                                        : (value) => setState(
+                                            () => _homeCollection = value,
+                                          ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  )
-                : const Text('Salvar'),
-          ),
-        ],
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              decoration: const BoxDecoration(
+                color: AppColors.background,
+                border: Border(top: BorderSide(color: AppColors.border)),
+              ),
+              child: SafeArea(
+                top: false,
+                minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _saving ? null : _save,
+                        child: _saving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Salvar'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );
 
   Future<void> _lookupCep() async {
-    final digits = _cep.text.replaceAll(RegExp(r'\D'), '');
+    final cepAtual = _cep.text;
+    final digits = cepAtual.replaceAll(RegExp(r'\D'), '');
     if (digits.length != 8) {
       _message('Informe um CEP válido.', error: true);
       return;
@@ -259,6 +394,7 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
       final data = await ref
           .read(companyRepositoryProvider)
           .consultarCep(digits);
+      if (!mounted || _cep.text != cepAtual) return;
       _street.text = data['logradouro'] as String? ?? '';
       _neighborhood.text = data['bairro'] as String? ?? '';
       _city.text = data['cidade'] as String? ?? '';
