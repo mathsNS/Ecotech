@@ -182,6 +182,8 @@ class OperacaoDetalhesData extends OperacaoResumoData {
     this.redespachosCount = 0,
     this.statusPeso = 'estimado',
     this.emDisputaPeso = false,
+    this.podeConfirmarEntregaQr = false,
+    this.confirmadoCidadao = false,
   });
 
   factory OperacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -249,6 +251,8 @@ class OperacaoDetalhesData extends OperacaoResumoData {
       redespachosCount: _int(json['redespachos_count']),
       statusPeso: json['status_peso'] as String? ?? 'estimado',
       emDisputaPeso: acoes['em_disputa_peso'] == true,
+      podeConfirmarEntregaQr: acoes['pode_confirmar_entrega_qr'] == true,
+      confirmadoCidadao: json['confirmado_cidadao'] == true,
     );
   }
 
@@ -277,4 +281,6 @@ class OperacaoDetalhesData extends OperacaoResumoData {
   final int redespachosCount;
   final String statusPeso;
   final bool emDisputaPeso;
+  final bool podeConfirmarEntregaQr;
+  final bool confirmadoCidadao;
 }

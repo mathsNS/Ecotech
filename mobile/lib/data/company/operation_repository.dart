@@ -67,6 +67,33 @@ class OperationRepository {
     );
   }
 
+  Future<Map<String, dynamic>> confirmarEntregaAntifraude(
+    String id, {
+    required String codigo,
+    required XFile foto,
+    required double pesoKg,
+    String justificativa = '',
+  }) async {
+    final form = FormData.fromMap({
+      'codigo': codigo,
+      'peso_kg': pesoKg.toString(),
+      if (justificativa.isNotEmpty) 'justificativa': justificativa,
+      'foto': MultipartFile.fromBytes(
+        await foto.readAsBytes(),
+        filename: foto.name,
+      ),
+    });
+    try {
+      final response = await _apiClient.dio.post(
+        '/api/v1/operacoes/$id/confirmar-entrega',
+        data: form,
+      );
+      return Map<String, dynamic>.from(response.data as Map);
+    } on DioException catch (error) {
+      throw _erro(error, 'Não foi possível validar a entrega.');
+    }
+  }
+
   Future<Map<String, dynamic>> desistir(String id, String motivo) async =>
       _json('POST', '/api/v1/solicitacoes/$id/desistir', data: {'motivo': motivo});
 

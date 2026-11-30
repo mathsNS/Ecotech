@@ -80,6 +80,11 @@ class CitizenRepository {
     }
   }
 
+  Future<ComprovanteEntregaData> buscarComprovanteEntrega(String id) async =>
+      ComprovanteEntregaData.fromJson(
+        await _get('/api/v1/solicitacoes/$id/comprovante-entrega'),
+      );
+
   Future<Map<String, dynamic>> responderPesagem(
     String id, {
     required String decisao,

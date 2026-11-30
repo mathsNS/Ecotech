@@ -13,6 +13,7 @@ import '../../data/citizen/citizen_data.dart';
 import '../../data/company/operation_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../shared/widgets/delivery_qr_sheet.dart';
 import '../../shared/widgets/reason_action_sheet.dart';
 import '../operations/operations_widgets.dart';
 import 'company_controller.dart';
@@ -521,6 +522,14 @@ class _AcoesState extends ConsumerState<_Acoes> {
         icon: const Icon(Icons.picture_as_pdf_outlined),
         label: const Text('Baixar ou compartilhar MTR'),
       ),
+      if (widget.dados.podeConfirmarEntregaQr) ...[
+        const SizedBox(height: 10),
+        ElevatedButton.icon(
+          onPressed: _processando ? null : _confirmarEntregaQr,
+          icon: const Icon(Icons.qr_code_scanner_rounded),
+          label: const Text('Confirmar entrega (QR + Foto)'),
+        ),
+      ],
       if (widget.dados.podeAvancar) ...[
         const SizedBox(height: 10),
         ElevatedButton.icon(
@@ -631,6 +640,41 @@ class _AcoesState extends ConsumerState<_Acoes> {
               : box.localToGlobal(Offset.zero) & box.size,
         ),
       );
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _confirmarEntregaQr() async {
+    final res = await showCompanyDeliveryConfirmSheet(
+      context,
+      estimatedWeight: widget.dados.pesoEstimadoKg,
+    );
+    if (res == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(operationRepositoryProvider)
+          .confirmarEntregaAntifraude(
+            widget.dados.id,
+            codigo: res.codigo,
+            foto: res.foto,
+            pesoKg: res.pesoKg,
+            justificativa: res.justificativa,
+          );
+      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
+      ref.invalidate(operacoesEmpresaProvider);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Entrega confirmada bilateralmente com QR Code e foto!',
+            ),
+          ),
+        );
+      }
     } catch (error) {
       _erro(error);
     } finally {

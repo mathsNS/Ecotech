@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../shared/widgets/delivery_qr_sheet.dart';
 import '../../shared/widgets/reason_action_sheet.dart';
 import '../operations/operations_widgets.dart';
 import 'citizen_controller.dart';
@@ -63,6 +64,11 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
                           child: Column(
                             children: [
                               _CabecalhoStatus(dados),
+                              if (dados.podeGerarQr ||
+                                  dados.confirmadoCidadao) ...[
+                                const SizedBox(height: 14),
+                                _ComprovanteEntregaCard(dados: dados),
+                              ],
                               const SizedBox(height: 14),
                               _Pesos(dados),
                               if (dados.podeResponderPeso ||
@@ -252,6 +258,89 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
   String _tipoColeta(String? tipo) => tipo == 'entrega_ponto'
       ? 'Entrega em ponto de coleta'
       : 'Coleta domiciliar';
+}
+
+class _ComprovanteEntregaCard extends ConsumerStatefulWidget {
+  const _ComprovanteEntregaCard({required this.dados});
+  final SolicitacaoDetalhesData dados;
+
+  @override
+  ConsumerState<_ComprovanteEntregaCard> createState() =>
+      _ComprovanteEntregaCardState();
+}
+
+class _ComprovanteEntregaCardState
+    extends ConsumerState<_ComprovanteEntregaCard> {
+  bool _carregando = false;
+
+  @override
+  Widget build(BuildContext context) => _Secao(
+    eyebrow: 'COMPROVAÇÃO ANTIFRAUDE',
+    titulo: widget.dados.confirmadoCidadao
+        ? 'Entrega confirmada bilateralmente'
+        : 'QR Code de entrega',
+    child: widget.dados.confirmadoCidadao
+        ? const Row(
+            children: [
+              Icon(Icons.verified_rounded, color: AppColors.primary, size: 20),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Entrega validada com QR Code e foto do equipamento.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Apresente seu QR Code ou código de contingência ao coletor para validar a entrega.',
+                style: TextStyle(fontSize: 13, color: AppColors.textLight),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: _carregando ? null : _abrirQr,
+                icon: const Icon(Icons.qr_code_2_rounded, size: 20),
+                label: Text(
+                  _carregando
+                      ? 'Carregando QR Code...'
+                      : 'Exibir QR Code de entrega',
+                ),
+              ),
+            ],
+          ),
+  );
+
+  Future<void> _abrirQr() async {
+    setState(() => _carregando = true);
+    try {
+      final comp = await ref
+          .read(citizenRepositoryProvider)
+          .buscarComprovanteEntrega(widget.dados.id);
+      if (mounted) await showCitizenDeliveryQrSheet(context, comp);
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is ApiException
+                  ? error.mensagem
+                  : 'Não foi possível gerar o QR Code de entrega.',
+            ),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _carregando = false);
+    }
+  }
 }
 
 class _AcordoPesoCard extends ConsumerStatefulWidget {

@@ -233,6 +233,8 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
     this.podeResponderPeso = false,
     this.emDisputaPeso = false,
     this.pesoContestacaoMotivo,
+    this.confirmadoCidadao = false,
+    this.podeGerarQr = false,
   });
 
   factory SolicitacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -277,6 +279,8 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
       podeResponderPeso: acoes['pode_responder_peso'] == true,
       emDisputaPeso: acoes['em_disputa_peso'] == true,
       pesoContestacaoMotivo: json['peso_contestacao_motivo'] as String?,
+      confirmadoCidadao: json['confirmado_cidadao'] == true,
+      podeGerarQr: acoes['pode_gerar_qr'] == true,
     );
   }
 
@@ -300,6 +304,39 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
   final bool podeResponderPeso;
   final bool emDisputaPeso;
   final String? pesoContestacaoMotivo;
+  final bool confirmadoCidadao;
+  final bool podeGerarQr;
+}
+
+class ComprovanteEntregaData {
+  const ComprovanteEntregaData({
+    required this.solicitacaoId,
+    required this.tokenQr,
+    required this.codigoContingencia,
+    this.validoDe,
+    this.validoAte,
+    this.confirmadoCidadao = false,
+    this.confirmadoEmpresa = false,
+  });
+
+  factory ComprovanteEntregaData.fromJson(Map<String, dynamic> json) =>
+      ComprovanteEntregaData(
+        solicitacaoId: json['solicitacao_id'] as String? ?? '',
+        tokenQr: json['token_qr'] as String? ?? '',
+        codigoContingencia: json['codigo_contingencia'] as String? ?? '',
+        validoDe: json['valido_de'] as String?,
+        validoAte: json['valido_ate'] as String?,
+        confirmadoCidadao: json['confirmado_cidadao'] == true,
+        confirmadoEmpresa: json['confirmado_empresa'] == true,
+      );
+
+  final String solicitacaoId;
+  final String tokenQr;
+  final String codigoContingencia;
+  final String? validoDe;
+  final String? validoAte;
+  final bool confirmadoCidadao;
+  final bool confirmadoEmpresa;
 }
 
 class EntregaData {
