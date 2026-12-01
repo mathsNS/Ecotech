@@ -2316,6 +2316,31 @@ def criar_app() -> Flask:
         flash(f'Preços de "{subcategoria}" atualizados com sucesso.', 'success')
         return redirect(url_for('admin_precos'))
 
+    @app.route('/termos', methods=['GET'])
+    def termos_uso_web():
+        from .persistence.lgpd_repo import documentos_legais_atuais
+        doc = documentos_legais_atuais()
+        return (
+            f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+            f"<title>Termos de Uso - EcoTech</title></head><body style='font-family:sans-serif;max-width:780px;margin:32px auto;padding:0 16px;line-height:1.6;'>"
+            f"<h1>Termos de Uso EcoTech (v{doc['termos_versao']})</h1>"
+            f"<p>{doc['termos_texto']}</p>"
+            f"<h2>Segurança de Dados nos Equipamentos</h2><p>{doc['aviso_limpeza_dados']}</p>"
+            f"<p><a href='/privacidade'>Ver Política de Privacidade</a></p></body></html>"
+        ), 200
+
+    @app.route('/privacidade', methods=['GET'])
+    def politica_privacidade_web():
+        from .persistence.lgpd_repo import documentos_legais_atuais
+        doc = documentos_legais_atuais()
+        return (
+            f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+            f"<title>Política de Privacidade - EcoTech</title></head><body style='font-family:sans-serif;max-width:780px;margin:32px auto;padding:0 16px;line-height:1.6;'>"
+            f"<h1>Política de Privacidade EcoTech (v{doc['privacidade_versao']})</h1>"
+            f"<p>{doc['privacidade_texto']}</p>"
+            f"<p><a href='/termos'>Ver Termos de Uso</a></p></body></html>"
+        ), 200
+
     @app.route('/health', methods=['GET'])
     def healthcheck():
         return jsonify({

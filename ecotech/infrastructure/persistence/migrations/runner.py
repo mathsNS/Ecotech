@@ -24,6 +24,7 @@ from .v019_sessao_revogacao_reset import aplicar as aplicar_v019
 from .v020_ledger_financeiro_saques import aplicar as aplicar_v020
 from .v021_anticonluio_proposta_ranking import aplicar as aplicar_v021
 from .v022_cadastro_operacional_mtr import aplicar as aplicar_v022
+from .v023_lgpd_consentimento_anonimizacao import aplicar as aplicar_v023
 
 
 MIGRATIONS = (
@@ -49,6 +50,7 @@ MIGRATIONS = (
     (20, "ledger_financeiro_saques", aplicar_v020),
     (21, "anticonluio_proposta_ranking", aplicar_v021),
     (22, "cadastro_operacional_mtr", aplicar_v022),
+    (23, "lgpd_consentimento_anonimizacao", aplicar_v023),
 )
 
 

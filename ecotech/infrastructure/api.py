@@ -43,6 +43,11 @@ from ..application.services import (
     ServicoUsuario,
 )
 from .pdf import gerar_mtr
+from .persistence.lgpd_repo import (
+    VERSAO_PRIVACIDADE_ATUAL,
+    VERSAO_TERMOS_ATUAL,
+    documentos_legais_atuais,
+)
 from .uploads import MAX_FOTOS_POR_SOLICITACAO, ler_foto_validada
 
 ALGORITMO_JWT = 'HS256'
@@ -1409,6 +1414,10 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': 'As senhas nao coincidem'}), 400
         if len(senha) < 6:
             return jsonify({'erro': 'A senha deve ter pelo menos 6 caracteres'}), 400
+        if 'aceite_termos' in corpo and not bool(corpo.get('aceite_termos')):
+            return jsonify({
+                'erro': 'E necessario aceitar os Termos de Uso e a Politica de Privacidade'
+            }), 400
 
         dados_novo = {'nome': nome, 'email': email}
         if tipo == 'cidadao':
@@ -1419,10 +1428,47 @@ def criar_blueprint_api_v1(
 
         try:
             usuario = servico_usuario.criar_usuario(tipo, dados_novo, senha)
+            dados.registrar_consentimento_lgpd(
+                usuario.id,
+                termo_versao=str(corpo.get('termos_versao') or VERSAO_TERMOS_ATUAL),
+                privacidade_versao=str(
+                    corpo.get('privacidade_versao') or VERSAO_PRIVACIDADE_ATUAL
+                ),
+            )
         except (ValueError, Exception) as exc:
             return jsonify({'erro': str(exc)}), 400
 
         return _resposta_autenticada(usuario)
+
+    @bp.route('/legal/documentos', methods=['GET'])
+    def documentos_legais_api():
+        return jsonify(documentos_legais_atuais())
+
+    @bp.route('/perfil/excluir-conta', methods=['POST'])
+    @requer_autenticacao_api
+    def excluir_conta_lgpd_api():
+        from werkzeug.security import check_password_hash
+
+        payload_jwt = request.usuario_token
+        uid = payload_jwt['sub']
+        corpo = request.get_json(silent=True) or {}
+        senha_atual = str(corpo.get('senha_atual') or '')
+        if not senha_atual:
+            return jsonify({'erro': 'Confirme sua senha atual para excluir a conta'}), 400
+        row = dados.buscar_usuario(uid)
+        if not row or not row['password_hash'] or not check_password_hash(
+            row['password_hash'], senha_atual
+        ):
+            return jsonify({'erro': 'Senha atual incorreta'}), 401
+        res = dados.anonimizar_conta_usuario(
+            uid, motivo=str(corpo.get('motivo') or '')
+        )
+        servico_usuario.desativar_no_cache(uid)
+        return jsonify({
+            'ok': True,
+            'mensagem': 'Conta anonimizada conforme LGPD. Registros legais de MTR foram preservados.',
+            **res,
+        })
 
     @bp.route('/auth/me', methods=['GET'])
     @requer_autenticacao_api
