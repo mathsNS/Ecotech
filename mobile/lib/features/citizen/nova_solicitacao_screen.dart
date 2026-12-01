@@ -9,6 +9,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/schedule_validator.dart';
+import '../../shared/widgets/legal_sheets.dart';
 import '../../data/citizen/citizen_repository.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../dashboard/dashboard_controller.dart';
@@ -293,6 +294,37 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Container(
+          key: const Key('aviso_lgpd_limpeza_dados'),
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.shield_outlined,
+                size: 18,
+                color: AppColors.primaryDark,
+              ),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  avisoLimpezaDadosDispositivo,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         CollectionField(
           'Tipo de dispositivo',
           child: DropdownButtonFormField<String>(

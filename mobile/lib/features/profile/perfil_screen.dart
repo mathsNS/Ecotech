@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/profile/perfil_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
+import '../../shared/widgets/legal_sheets.dart';
 import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
 import '../company/widgets/company_navigation.dart';
@@ -91,6 +93,46 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                             label: const Text('Sair da conta'),
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 12,
+                          children: [
+                            TextButton(
+                              onPressed: () => showLegalDocumentSheet(
+                                context,
+                                titulo: 'Termos de Uso',
+                                conteudo: textoTermosUso,
+                              ),
+                              child: const Text('Termos de Uso'),
+                            ),
+                            TextButton(
+                              onPressed: () => showLegalDocumentSheet(
+                                context,
+                                titulo: 'Política de Privacidade',
+                                conteudo: textoPoliticaPrivacidade,
+                              ),
+                              child: const Text('Privacidade (LGPD)'),
+                            ),
+                          ],
+                        ),
+                        if (tipo != 'administrador') ...[
+                          const SizedBox(height: 4),
+                          Center(
+                            child: TextButton.icon(
+                              key: const Key('perfil_excluir_conta_btn'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: AppColors.errorText,
+                              ),
+                              onPressed: _excluirConta,
+                              icon: const Icon(
+                                Icons.delete_forever_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('Excluir / anonimizar minha conta'),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -127,6 +169,36 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
   Future<void> _logout() async {
     await ref.read(authControllerProvider.notifier).logout();
     if (mounted) context.go('/login');
+  }
+
+  Future<void> _excluirConta() async {
+    final dados = await showExcluirContaSheet(context);
+    if (!mounted || dados == null) return;
+    try {
+      await ref
+          .read(perfilRepositoryProvider)
+          .excluirConta(senhaAtual: dados.senhaAtual, motivo: dados.motivo);
+      await ref.read(authControllerProvider.notifier).logout();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Conta anonimizada conforme a LGPD.'),
+        ),
+      );
+      context.go('/login');
+    } catch (erro) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            erro is ApiException
+                ? erro.mensagem
+                : 'Não foi possível excluir a conta.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
   }
 }
 

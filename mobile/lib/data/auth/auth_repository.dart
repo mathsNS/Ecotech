@@ -48,6 +48,9 @@ class AuthRepository {
       'cpf': ?cpf,
       'cnpj': ?cnpj,
       'razao_social': ?razaoSocial,
+      'aceite_termos': true,
+      'termos_versao': '2026.1',
+      'privacidade_versao': '2026.1',
     });
     return _salvarTokenERetornarUsuario(corpo);
   }

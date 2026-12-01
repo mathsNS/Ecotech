@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/legal_sheets.dart';
 import 'auth_controller.dart';
 import 'widgets/auth_field.dart';
 import 'widgets/auth_layout.dart';
@@ -211,6 +212,55 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
                         : null),
               ),
               const SizedBox(height: 8),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                children: [
+                  const Text(
+                    'Ao criar sua conta, você aceita os',
+                    style: TextStyle(fontSize: 12, color: AppColors.textLight),
+                  ),
+                  TextButton(
+                    key: const Key('cadastro_ler_termos_btn'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => showLegalDocumentSheet(
+                      context,
+                      titulo: 'Termos de Uso',
+                      conteudo: textoTermosUso,
+                    ),
+                    child: const Text(
+                      'Termos de Uso',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  const Text(
+                    'e a',
+                    style: TextStyle(fontSize: 12, color: AppColors.textLight),
+                  ),
+                  TextButton(
+                    key: const Key('cadastro_ler_privacidade_btn'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () => showLegalDocumentSheet(
+                      context,
+                      titulo: 'Política de Privacidade',
+                      conteudo: textoPoliticaPrivacidade,
+                    ),
+                    child: const Text(
+                      'Política de Privacidade',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
               ElevatedButton.icon(
                 onPressed: _carregando ? null : _criarConta,
                 icon: _carregando

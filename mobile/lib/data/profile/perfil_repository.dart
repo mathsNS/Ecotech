@@ -29,6 +29,24 @@ class PerfilRepository {
     },
   );
 
+  Future<void> excluirConta({
+    required String senhaAtual,
+    String motivo = '',
+  }) async {
+    try {
+      await _apiClient.dio.post(
+        '/api/v1/perfil/excluir-conta',
+        data: {'senha_atual': senhaAtual, 'motivo': motivo},
+      );
+    } on DioException catch (erro) {
+      final corpo = erro.response?.data;
+      final mensagem = corpo is Map
+          ? corpo['erro'] as String? ?? 'Não foi possível excluir a conta.'
+          : 'Não foi possível conectar ao servidor.';
+      throw ApiException(mensagem);
+    }
+  }
+
   Future<PerfilData> _requisitar(
     String metodo, {
     Map<String, dynamic>? dados,
