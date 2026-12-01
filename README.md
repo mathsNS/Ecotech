@@ -27,7 +27,16 @@ O EcoTech é um sistema de gerenciamento de descarte de lixo eletrônico que fac
 - Coleta domiciliar com geolocalização, elegibilidade e ofertas progressivas
 - Aceite atômico, chat privado e negociação de agendamento
 - Jornadas separadas para cidadãos, empresas e administradores
-- Diagnóstico operacional do despacho e trilha de eventos
+- Diagnóstico operacional e central administrativa acionável (disputas, saques Pix e alertas)
+- Ledger financeiro em centavos (`Saldo disponível` / `Saldo pendente`) separado de `EcoPoints` permanentes e saques via Pix
+- Modelo anticonluio com piso universal por classe, taxa fixa EcoTech, proposta pré-contato e detecção de subfaturamento
+- Auditoria de pesagem com histórico imutável e foto obrigatória em divergências relevantes
+- Antifraude na entrega presencial/domiciliar com QR Code, código de contingência e foto
+- Cadastro operacional ambiental da empresa, emissão formal de MTR (rascunho vs pronto) e registro de protocolo SINIR
+- Sessão persistente com refresh tokens rotativos, revogação por versão de token, recuperação de senha e suporte a CNPJ alfanumérico (RFB 2026)
+- Conformidade LGPD (consentimento versionado, sanitização EXIF em uploads e anonimização preservando MTRs)
+- API REST `/api/v1` e aplicativo mobile em Flutter (`mobile/`)
+- Empacotamento de produção com Gunicorn, healthcheck (`/health`) e worker periódico de ofertas (`flask processar-ofertas`)
 
 ## Arquitetura
 

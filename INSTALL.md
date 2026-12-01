@@ -24,14 +24,27 @@ python -m venv .venv
 ### 3. Instalar dependências
 
 ```powershell
-pip install flask werkzeug fpdf2 pytest pytest-cov pytest-mock
+pip install flask werkzeug fpdf pyjwt gunicorn python-dotenv pytest pytest-cov pytest-mock
+```
+
+Ou via Poetry:
+
+```powershell
+poetry install
 ```
 
 ### 4. Executar a aplicação
 
+**Desenvolvimento local:**
 ```powershell
 python run.py
 ```
+
+**Produção (Gunicorn ou Docker Compose):**
+```powershell
+docker compose up --build
+```
+O `compose.yml` sobe o serviço web (`gunicorn wsgi:app` com healthcheck em `/health`) e o worker periódico (`flask processar-ofertas`).
 
 A aplicação estará disponível em **http://localhost:5000**.
 
@@ -44,19 +57,27 @@ A aplicação estará disponível em **http://localhost:5000**.
 .\.venv\Scripts\python.exe -m pytest tests/ --cov=ecotech   # com cobertura
 ```
 
-## Configuração de segurança
+## Variáveis de Ambiente e Segurança
 
-Defina uma chave secreta própria antes de executar a aplicação em um ambiente
-persistente ou compartilhado:
+Em produção (`ECOTECH_ENV=production`), `ECOTECH_SECRET_KEY` e `ECOTECH_JWT_SECRET` (mínimo 32 caracteres cada) são obrigatórios e o seed de demonstração fica desativado por padrão (`ECOTECH_SEED_DEMO=false`).
 
+| Variável | Padrão | Descrição |
+|---|---|---|
+| `ECOTECH_ENV` | `development` | `development` ou `production` |
+| `ECOTECH_SECRET_KEY` | efêmera em dev | Segredo de sessão Flask (>= 32 chars em prod) |
+| `ECOTECH_JWT_SECRET` | efêmera em dev | Segredo JWT da API `/api/v1` (>= 32 chars em prod) |
+| `ECOTECH_SEED_DEMO` | `true` dev / `false` prod | Controla seed inicial (ou use `flask seed-demo`) |
+| `ECOTECH_MAX_UPLOAD_MB` | `16` | Limite global de tamanho por requisição |
+| `ECOTECH_CORS_ORIGINS` | `*` | Origens permitidas para `/api/v1/*` |
+| `ECOTECH_SMTP_HOST` / `PORT` / `USER` / `PASSWORD` / `FROM` | vazio | E-mail transacional SMTP (opcional) |
+| `ECOTECH_FCM_ENDPOINT` / `ECOTECH_FCM_SERVER_KEY` | vazio | Gancho de push notifications FCM (opcional) |
+
+### Comandos CLI úteis
 ```powershell
-$env:ECOTECH_SECRET_KEY = "uma-chave-longa-aleatoria-e-privada"
-python run.py
+$env:FLASK_APP = "wsgi:app"
+flask seed-demo          # popula contas/dados de demonstração de forma idempotente
+flask processar-ofertas  # expira ofertas vencidas e ativa próximo lote
 ```
-
-Quando a variável não é informada, a aplicação gera uma chave efêmera aleatória.
-Isso é adequado apenas para desenvolvimento local, pois invalida as sessões após
-cada reinício do processo.
 
 ## Migrations do banco
 

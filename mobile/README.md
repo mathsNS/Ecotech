@@ -63,3 +63,28 @@ O backend pode ser iniciado na raiz do repositório:
 ```powershell
 docker compose up --build
 ```
+
+## Build de Release (Android e iOS)
+
+Em builds `release`, o aplicativo exige URL HTTPS em `ECOTECH_API_BASE_URL`:
+
+```powershell
+flutter build appbundle --release --dart-define=ECOTECH_ENV=production --dart-define=ECOTECH_API_BASE_URL=https://api.seu-dominio.com.br
+```
+
+### Assinatura Android externa
+Crie `mobile/android/key.properties` (ignorado pelo Git) ou configure as variáveis de ambiente `ECOTECH_KEYSTORE_PATH`, `ECOTECH_KEYSTORE_PASSWORD`, `ECOTECH_KEY_ALIAS` e `ECOTECH_KEY_PASSWORD`:
+
+```properties
+storeFile=/caminho/para/ecotech-release.jks
+storePassword=SUA_SENHA_STORE
+keyAlias=ecotech
+keyPassword=SUA_SENHA_CHAVE
+```
+
+### Checklist de Homologação em Aparelho Físico
+- Login com e sem `"Lembrar de mim"`, renovação automática de sessão e logout.
+- Cadastro com leitura de Termos de Uso / Política de Privacidade (LGPD) e fluxo de exclusão/anonimização no Perfil.
+- Nova solicitação (domiciliar e entrega em ponto) com fotos, CEP e horários comerciais.
+- Empresa: aceitar oportunidade com proposta pré-contato, confirmar entrega via QR/código + foto, aferição de peso auditada, cadastro operacional ambiental e emissão de MTR/SINIR.
+- Admin: central acionável de saques Pix, disputas de peso e alertas de subfaturamento.
