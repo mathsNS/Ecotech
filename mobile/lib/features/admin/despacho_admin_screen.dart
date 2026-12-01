@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/admin/admin_data.dart';
@@ -19,61 +20,388 @@ class DespachoAdminScreen extends ConsumerWidget {
     return AppBackScope(
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Diagnóstico de despacho'),
+          title: const Text('Central de governança e despacho'),
           actions: const [CommunicationActions()],
         ),
-      bottomNavigationBar: const AdminNavigation(selectedIndex: 2),
-      body: state.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => CompanyError(
-          error: error,
-          onRetry: () => ref.invalidate(despachoAdminProvider),
-        ),
-        data: (dados) => RefreshIndicator(
-          onRefresh: () => ref.refresh(despachoAdminProvider.future),
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
-            children: [
-              const _SomenteLeitura(),
-              const SizedBox(height: 12),
-              _MetricasDespacho(dados.metricas),
-              const SizedBox(height: 16),
-              _ResumoStatus(dados.resumo),
-              const SizedBox(height: 12),
-              _Pendentes(dados.pendentes),
-              const SizedBox(height: 12),
-              _Destinatarios(dados.destinatarios),
-              const SizedBox(height: 12),
-              _Atribuicoes(dados.atribuicoes),
-            ],
+        bottomNavigationBar: const AdminNavigation(selectedIndex: 2),
+        body: state.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => CompanyError(
+            error: error,
+            onRetry: () => ref.invalidate(despachoAdminProvider),
+          ),
+          data: (dados) => RefreshIndicator(
+            onRefresh: () => ref.refresh(despachoAdminProvider.future),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+              children: [
+                _ResumoGovernanca(dados.inconsistencias),
+                if (dados.inconsistencias.saquesPendentes.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _SaquesPendentesCard(dados.inconsistencias.saquesPendentes),
+                ],
+                if (dados.inconsistencias.disputasPeso.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _DisputasPesoCard(dados.inconsistencias.disputasPeso),
+                ],
+                if (dados.inconsistencias.alertasSubfaturamento.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _AlertasSubfaturamentoCard(
+                    dados.inconsistencias.alertasSubfaturamento,
+                  ),
+                ],
+                const SizedBox(height: 12),
+                _MetricasDespacho(dados.metricas),
+                const SizedBox(height: 16),
+                _ResumoStatus(dados.resumo),
+                const SizedBox(height: 12),
+                _Pendentes(dados.pendentes),
+                const SizedBox(height: 12),
+                _Destinatarios(dados.destinatarios),
+                const SizedBox(height: 12),
+                _Atribuicoes(dados.atribuicoes),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
 }
 
-class _SomenteLeitura extends StatelessWidget {
-  const _SomenteLeitura();
+class _ResumoGovernanca extends StatelessWidget {
+  const _ResumoGovernanca(this.dados);
+  final InconsistenciasAdminData dados;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: AppColors.secondary,
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: const Row(
-      children: [
-        Icon(Icons.visibility_outlined, color: AppColors.primary),
-        SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            'Painel somente leitura com o diagnóstico das ofertas de coleta domiciliar.',
+  Widget build(BuildContext context) {
+    final temPendencias = dados.totalPendencias > 0;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: temPendencias ? AppColors.warningSoft : AppColors.successSoft,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            temPendencias
+                ? Icons.gavel_outlined
+                : Icons.verified_outlined,
+            color: temPendencias
+                ? AppColors.warningText
+                : AppColors.successText,
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              temPendencias
+                  ? 'Central acionável: ${dados.totalPendencias} pendência(s) aguardando decisão administrativa.'
+                  : 'Central operacional em dia: nenhuma pendência crítica aberta.',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: temPendencias
+                    ? AppColors.warningText
+                    : AppColors.successText,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SaquesPendentesCard extends ConsumerWidget {
+  const _SaquesPendentesCard(this.itens);
+  final List<SaquePendenteAdminData> itens;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _Secao(
+    titulo: 'Saques Pix pendentes (${itens.length})',
+    child: Column(
+      children: itens
+          .map(
+            (item) => Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.backgroundAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${item.usuarioNome} · ${AppFormatters.moeda(item.valor)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Titular: ${item.titular.isEmpty ? '-' : item.titular}'
+                    '${item.chavePix.isNotEmpty ? ' · Pix: ${item.chavePix}' : ''}',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        key: Key('saque_pagar_${item.id}'),
+                        onPressed: () => _decidir(context, ref, item, 'pagar'),
+                        icon: const Icon(Icons.check, size: 16),
+                        label: const Text('Marcar pago'),
+                      ),
+                      OutlinedButton.icon(
+                        key: Key('saque_estornar_${item.id}'),
+                        onPressed: () =>
+                            _decidir(context, ref, item, 'estornar'),
+                        icon: const Icon(Icons.undo, size: 16),
+                        label: const Text('Estornar'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    ),
+  );
+
+  Future<void> _decidir(
+    BuildContext context,
+    WidgetRef ref,
+    SaquePendenteAdminData item,
+    String acao,
+  ) async {
+    final texto = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _TextoAcaoSheet(
+        titulo: acao == 'pagar'
+            ? 'Confirmar pagamento Pix'
+            : 'Estornar saque pendente',
+        rotulo: acao == 'pagar'
+            ? 'Protocolo / comprovante Pix'
+            : 'Motivo do estorno',
+        botao: acao == 'pagar' ? 'Confirmar pagamento' : 'Confirmar estorno',
+      ),
+    );
+    if (texto == null || texto.isEmpty || !context.mounted) return;
+    try {
+      await ref
+          .read(adminRepositoryProvider)
+          .decidirSaque(
+            item.id,
+            acao: acao,
+            protocolo: acao == 'pagar' ? texto : '',
+            motivo: acao == 'estornar' ? texto : '',
+          );
+      ref.invalidate(despachoAdminProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              acao == 'pagar'
+                  ? 'Saque marcado como pago.'
+                  : 'Saque estornado e saldo devolvido.',
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) _mostrarErro(context, error);
+    }
+  }
+}
+
+class _DisputasPesoCard extends ConsumerWidget {
+  const _DisputasPesoCard(this.itens);
+  final List<DisputaPesoAdminData> itens;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _Secao(
+    titulo: 'Disputas de peso (${itens.length})',
+    child: Column(
+      children: itens
+          .map(
+            (item) => Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.backgroundAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '#${item.solicitacaoId.substring(0, item.solicitacaoId.length > 8 ? 8 : item.solicitacaoId.length)} · ${item.cidadaoNome}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Estimado: ${AppFormatters.numero(item.pesoEstimadoKg)} kg · '
+                    'Aferido: ${item.pesoConfirmadoKg == null ? '-' : '${AppFormatters.numero(item.pesoConfirmadoKg!)} kg'}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  if (item.motivo.isNotEmpty)
+                    Text(
+                      'Contestação: ${item.motivo}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                    key: Key('disputa_resolver_${item.solicitacaoId}'),
+                    onPressed: () => _resolver(context, ref, item),
+                    icon: const Icon(Icons.balance_outlined, size: 16),
+                    label: const Text('Resolver disputa'),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    ),
+  );
+
+  Future<void> _resolver(
+    BuildContext context,
+    WidgetRef ref,
+    DisputaPesoAdminData item,
+  ) async {
+    final res = await showModalBottomSheet<({double peso, String justificativa})>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _DisputaPesoSheet(
+        pesoInicial: item.pesoConfirmadoKg ?? item.pesoEstimadoKg,
+      ),
+    );
+    if (res == null || !context.mounted) return;
+    try {
+      await ref
+          .read(adminRepositoryProvider)
+          .resolverDisputaPeso(
+            item.solicitacaoId,
+            pesoFinalKg: res.peso,
+            justificativa: res.justificativa,
+          );
+      ref.invalidate(despachoAdminProvider);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Disputa de peso resolvida.')),
+        );
+      }
+    } catch (error) {
+      if (context.mounted) _mostrarErro(context, error);
+    }
+  }
+}
+
+class _AlertasSubfaturamentoCard extends ConsumerWidget {
+  const _AlertasSubfaturamentoCard(this.itens);
+  final List<AlertaSubfaturamentoAdminData> itens;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _Secao(
+    titulo: 'Alertas de subfaturamento (${itens.length})',
+    child: Column(
+      children: itens
+          .map(
+            (item) => Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.backgroundAlt,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${item.empresaNome} · ${item.classe}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Proposto: ${AppFormatters.moeda(item.valorPropostoReais)} · '
+                    'Final: ${AppFormatters.moeda(item.valorFinalReais)}',
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                  if (item.motivo.isNotEmpty)
+                    Text(
+                      item.motivo,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: Key('subfat_resolver_${item.id}'),
+                    onPressed: () async {
+                      final nota = await showModalBottomSheet<String>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => const _TextoAcaoSheet(
+                          titulo: 'Revisar alerta de subfaturamento',
+                          rotulo: 'Nota da revisão administrativa',
+                          botao: 'Marcar como revisado',
+                        ),
+                      );
+                      if (nota == null || nota.isEmpty || !context.mounted) {
+                        return;
+                      }
+                      try {
+                        await ref
+                            .read(adminRepositoryProvider)
+                            .resolverSubfaturamento(item.id, nota: nota);
+                        ref.invalidate(despachoAdminProvider);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Alerta marcado como revisado.'),
+                            ),
+                          );
+                        }
+                      } catch (error) {
+                        if (context.mounted) _mostrarErro(context, error);
+                      }
+                    },
+                    icon: const Icon(Icons.done_all, size: 16),
+                    label: const Text('Marcar revisado'),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+    ),
+  );
+}
+
+void _mostrarErro(BuildContext context, Object error) {
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        error is ApiException
+            ? error.mensagem
+            : 'Não foi possível concluir a ação administrativa.',
+      ),
+      backgroundColor: AppColors.error,
     ),
   );
 }
@@ -292,3 +620,154 @@ class _Dado extends StatelessWidget {
 }
 
 String _rotulo(String valor) => valor.replaceAll('_', ' ').toLowerCase();
+
+class _TextoAcaoSheet extends StatefulWidget {
+  const _TextoAcaoSheet({
+    required this.titulo,
+    required this.rotulo,
+    required this.botao,
+  });
+
+  final String titulo;
+  final String rotulo;
+  final String botao;
+
+  @override
+  State<_TextoAcaoSheet> createState() => _TextoAcaoSheetState();
+}
+
+class _TextoAcaoSheetState extends State<_TextoAcaoSheet> {
+  final _ctrl = TextEditingController();
+  String? _erro;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, inset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              widget.titulo,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('admin_acao_texto_input'),
+              controller: _ctrl,
+              decoration: InputDecoration(
+                labelText: widget.rotulo,
+                errorText: _erro,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              key: const Key('admin_acao_confirmar_btn'),
+              onPressed: () {
+                final v = _ctrl.text.trim();
+                if (v.length < 3) {
+                  setState(() => _erro = 'Informe ao menos 3 caracteres.');
+                  return;
+                }
+                Navigator.pop(context, v);
+              },
+              child: Text(widget.botao),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DisputaPesoSheet extends StatefulWidget {
+  const _DisputaPesoSheet({required this.pesoInicial});
+  final double pesoInicial;
+
+  @override
+  State<_DisputaPesoSheet> createState() => _DisputaPesoSheetState();
+}
+
+class _DisputaPesoSheetState extends State<_DisputaPesoSheet> {
+  late final TextEditingController _pesoCtrl;
+  final _justCtrl = TextEditingController();
+  String? _erro;
+
+  @override
+  void initState() {
+    super.initState();
+    _pesoCtrl = TextEditingController(
+      text: widget.pesoInicial.toStringAsFixed(2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pesoCtrl.dispose();
+    _justCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, inset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Resolver disputa de peso',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('disputa_peso_input'),
+              controller: _pesoCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Peso final (kg)'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('disputa_just_input'),
+              controller: _justCtrl,
+              decoration: InputDecoration(
+                labelText: 'Justificativa da decisão',
+                errorText: _erro,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              key: const Key('disputa_confirmar_btn'),
+              onPressed: () {
+                final peso = double.tryParse(
+                  _pesoCtrl.text.trim().replaceAll(',', '.'),
+                );
+                final just = _justCtrl.text.trim();
+                if (peso == null || peso <= 0 || just.length < 3) {
+                  setState(
+                    () => _erro = 'Informe peso válido e justificativa.',
+                  );
+                  return;
+                }
+                Navigator.pop(context, (peso: peso, justificativa: just));
+              },
+              child: const Text('Aplicar peso final'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

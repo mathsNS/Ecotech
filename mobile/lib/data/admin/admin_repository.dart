@@ -33,6 +33,49 @@ class AdminRepository {
     await _json('GET', '/api/v1/admin/despacho'),
   );
 
+  Future<void> decidirSaque(
+    String id, {
+    required String acao,
+    String protocolo = '',
+    String motivo = '',
+  }) async => _json(
+    'POST',
+    '/api/v1/admin/saques/$id/decisao',
+    data: {
+      'acao': acao,
+      if (protocolo.isNotEmpty) 'protocolo': protocolo,
+      if (motivo.isNotEmpty) 'motivo': motivo,
+    },
+  );
+
+  Future<void> resolverDisputaPeso(
+    String solicitacaoId, {
+    required double pesoFinalKg,
+    required String justificativa,
+  }) async => _json(
+    'POST',
+    '/api/v1/admin/operacoes/$solicitacaoId/peso/resolver',
+    data: {'peso_final_kg': pesoFinalKg, 'justificativa': justificativa},
+  );
+
+  Future<void> resolverSubfaturamento(
+    String alertaId, {
+    String nota = '',
+  }) async => _json(
+    'POST',
+    '/api/v1/admin/subfaturamento/$alertaId/resolver',
+    data: {'nota': nota},
+  );
+
+  Future<void> cancelarOperacaoAdmin(
+    String solicitacaoId,
+    String motivo,
+  ) async => _json(
+    'POST',
+    '/api/v1/solicitacoes/$solicitacaoId/cancelar',
+    data: {'motivo': motivo},
+  );
+
   Future<List<OverrideAdminData>> listarOverrides() async {
     final json = await _json('GET', '/api/v1/admin/overrides');
     return (json['overrides'] as List? ?? const [])

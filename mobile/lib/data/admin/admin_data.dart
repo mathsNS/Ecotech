@@ -107,6 +107,7 @@ class DespachoAdminData {
     required this.pendentes,
     required this.destinatarios,
     required this.atribuicoes,
+    this.inconsistencias = const InconsistenciasAdminData(),
   });
 
   factory DespachoAdminData.fromJson(Map<String, dynamic> json) =>
@@ -142,6 +143,11 @@ class DespachoAdminData {
               ),
             )
             .toList(),
+        inconsistencias: json['inconsistencias'] is Map
+            ? InconsistenciasAdminData.fromJson(
+                Map<String, dynamic>.from(json['inconsistencias'] as Map),
+              )
+            : const InconsistenciasAdminData(),
       );
 
   final Map<String, dynamic> metricas;
@@ -149,6 +155,145 @@ class DespachoAdminData {
   final List<DespachoPendenteData> pendentes;
   final List<DestinatarioOfertaData> destinatarios;
   final List<AtribuicaoData> atribuicoes;
+  final InconsistenciasAdminData inconsistencias;
+}
+
+class InconsistenciasAdminData {
+  const InconsistenciasAdminData({
+    this.totalPendencias = 0,
+    this.disputasPeso = const [],
+    this.saquesPendentes = const [],
+    this.alertasSubfaturamento = const [],
+    this.mtrRascunhoPendente = const [],
+  });
+
+  factory InconsistenciasAdminData.fromJson(Map<String, dynamic> json) {
+    final resumo = Map<String, dynamic>.from(
+      json['resumo'] as Map? ?? const {},
+    );
+    return InconsistenciasAdminData(
+      totalPendencias: (resumo['total_pendencias'] as num?)?.toInt() ?? 0,
+      disputasPeso: (json['disputas_peso'] as List? ?? const [])
+          .map(
+            (e) => DisputaPesoAdminData.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+      saquesPendentes: (json['saques_pendentes'] as List? ?? const [])
+          .map(
+            (e) => SaquePendenteAdminData.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList(),
+      alertasSubfaturamento:
+          (json['alertas_subfaturamento'] as List? ?? const [])
+              .map(
+                (e) => AlertaSubfaturamentoAdminData.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
+      mtrRascunhoPendente: (json['mtr_rascunho_pendente'] as List? ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
+    );
+  }
+
+  final int totalPendencias;
+  final List<DisputaPesoAdminData> disputasPeso;
+  final List<SaquePendenteAdminData> saquesPendentes;
+  final List<AlertaSubfaturamentoAdminData> alertasSubfaturamento;
+  final List<Map<String, dynamic>> mtrRascunhoPendente;
+}
+
+class DisputaPesoAdminData {
+  const DisputaPesoAdminData({
+    required this.solicitacaoId,
+    required this.cidadaoNome,
+    required this.empresaNome,
+    required this.pesoEstimadoKg,
+    this.pesoConfirmadoKg,
+    this.motivo = '',
+  });
+
+  factory DisputaPesoAdminData.fromJson(Map<String, dynamic> json) =>
+      DisputaPesoAdminData(
+        solicitacaoId: json['solicitacao_id'] as String? ?? '',
+        cidadaoNome: json['cidadao_nome'] as String? ?? '',
+        empresaNome: json['empresa_nome'] as String? ?? '',
+        pesoEstimadoKg: (json['peso_estimado_kg'] as num?)?.toDouble() ?? 0,
+        pesoConfirmadoKg: (json['peso_confirmado_kg'] as num?)?.toDouble(),
+        motivo: json['motivo'] as String? ?? '',
+      );
+
+  final String solicitacaoId;
+  final String cidadaoNome;
+  final String empresaNome;
+  final double pesoEstimadoKg;
+  final double? pesoConfirmadoKg;
+  final String motivo;
+}
+
+class SaquePendenteAdminData {
+  const SaquePendenteAdminData({
+    required this.id,
+    required this.usuarioNome,
+    required this.valor,
+    required this.metodo,
+    this.titular = '',
+    this.chavePix = '',
+  });
+
+  factory SaquePendenteAdminData.fromJson(Map<String, dynamic> json) =>
+      SaquePendenteAdminData(
+        id: json['id'] as String? ?? '',
+        usuarioNome: json['usuario_nome'] as String? ?? '',
+        valor: (json['valor'] as num?)?.toDouble() ?? 0,
+        metodo: json['metodo'] as String? ?? 'Pix',
+        titular: json['titular'] as String? ?? '',
+        chavePix: json['chave_pix'] as String? ?? '',
+      );
+
+  final String id;
+  final String usuarioNome;
+  final double valor;
+  final String metodo;
+  final String titular;
+  final String chavePix;
+}
+
+class AlertaSubfaturamentoAdminData {
+  const AlertaSubfaturamentoAdminData({
+    required this.id,
+    required this.solicitacaoId,
+    required this.empresaNome,
+    required this.classe,
+    required this.valorPropostoReais,
+    required this.valorFinalReais,
+    required this.motivo,
+  });
+
+  factory AlertaSubfaturamentoAdminData.fromJson(Map<String, dynamic> json) =>
+      AlertaSubfaturamentoAdminData(
+        id: json['id'] as String? ?? '',
+        solicitacaoId: json['solicitacao_id'] as String? ?? '',
+        empresaNome: json['empresa_nome'] as String? ?? '',
+        classe: json['classe'] as String? ?? '',
+        valorPropostoReais:
+            (json['valor_proposto_reais'] as num?)?.toDouble() ?? 0,
+        valorFinalReais: (json['valor_final_reais'] as num?)?.toDouble() ?? 0,
+        motivo: json['motivo'] as String? ?? '',
+      );
+
+  final String id;
+  final String solicitacaoId;
+  final String empresaNome;
+  final String classe;
+  final double valorPropostoReais;
+  final double valorFinalReais;
+  final String motivo;
 }
 
 class ResumoOfertaData {
