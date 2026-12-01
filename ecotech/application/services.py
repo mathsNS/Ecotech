@@ -500,9 +500,13 @@ class ServicoRelatorio:
         relatorio = RelatorioAmbiental(titulo)
 
         for solicitacao in solicitacoes:
-            if data_inicio and solicitacao._data_criacao < data_inicio:
+            data_ref = (
+                getattr(solicitacao, '_data_referencia_relatorio', None)
+                or solicitacao._data_criacao
+            )
+            if data_inicio and data_ref < data_inicio:
                 continue
-            if data_fim and solicitacao._data_criacao > data_fim:
+            if data_fim and data_ref > data_fim:
                 continue
             relatorio.adicionar_solicitacao(solicitacao)
 

@@ -562,6 +562,20 @@ def criar_blueprint_api_v1(
             and estado_nome == 'Solicitado'
             and usuario_pode_operar_solicitacao(_usuario_token_dict(), solicitacao, dados)
         )
+        emp_mtr_id = raw['empresa_responsavel_id']
+        if not emp_mtr_id and raw['id_ponto_coleta']:
+            p_mtr = dados.buscar_ponto_coleta(raw['id_ponto_coleta'])
+            emp_mtr_id = p_mtr['id_empresa'] if p_mtr else None
+        pront_mtr = dados.avaliar_prontidao_mtr(emp_mtr_id) if emp_mtr_id else None
+        plano_mtr = dados.buscar_plano_empresa(emp_mtr_id) if emp_mtr_id else 'free'
+        mtr_disponivel = (
+            estado_nome in estados_finais
+            and (tipo_atual == 'administrador' or plano_mtr in ('professional', 'enterprise'))
+        )
+        pode_registrar_sinir = (
+            mtr_disponivel
+            and tipo_atual in ('empresa', 'administrador')
+        )
         pode_cancelar = (
             (tipo_atual == 'cidadao' and solicitacao.usuario.id == uid_atual
              and estado_nome in ('Solicitado', 'Buscando Empresa'))
@@ -617,6 +631,13 @@ def criar_blueprint_api_v1(
                 round(int(raw['taxa_fixa_snapshot_centavos']) / 100.0, 2)
                 if raw['taxa_fixa_snapshot_centavos'] is not None else None
             ),
+            'mtr_status': raw['mtr_status'] or 'pendente',
+            'mtr_protocolo_sinir': raw['mtr_protocolo_sinir'],
+            'mtr_pronto': bool(pront_mtr['pronto']) if pront_mtr else False,
+            'mtr_licenca_vencida': bool(pront_mtr['licenca_vencida']) if pront_mtr else False,
+            'mtr_pendencias': pront_mtr['pendencias'] if pront_mtr else [],
+            'mtr_disponivel': mtr_disponivel,
+            'concluida_em': raw['concluida_em'],
             'motivo_cancelamento': raw['motivo_cancelamento'],
             'redespachos_count': int(raw['redespachos_count'] or 0),
             'noshow_count': int(raw['noshow_count'] or 0),
@@ -647,6 +668,8 @@ def criar_blueprint_api_v1(
                 'em_disputa_peso': status_peso == 'em_disputa',
                 'pode_gerar_qr': pode_gerar_qr,
                 'pode_confirmar_entrega_qr': pode_confirmar_entrega_qr,
+                'pode_baixar_mtr': mtr_disponivel,
+                'pode_registrar_sinir': pode_registrar_sinir,
                 'agenda': estado_nome not in estados_finais | {'Cancelado'},
                 'chat': estado_nome not in {'Buscando Empresa', 'Cancelado'},
             },
@@ -914,6 +937,24 @@ def criar_blueprint_api_v1(
             )
         inicio_texto, fim_texto, inicio, fim = _periodo_relatorio()
         solicitacoes = _solicitacoes_do_usuario(usuario['id'], usuario['tipo'])
+        concluidas_map = {}
+        if solicitacoes:
+            placeholders = ','.join('?' for _ in solicitacoes)
+            for r_c in dados.conn.execute(
+                f"SELECT id, concluida_em FROM solicitacao_descarte WHERE id IN ({placeholders})",
+                [s.id for s in solicitacoes],
+            ).fetchall():
+                if r_c['concluida_em']:
+                    try:
+                        concluidas_map[r_c['id']] = datetime.fromisoformat(
+                            str(r_c['concluida_em'])[:19]
+                        )
+                    except ValueError:
+                        pass
+        for s_item in solicitacoes:
+            s_item._data_referencia_relatorio = (
+                concluidas_map.get(s_item.id) or s_item.data_criacao
+            )
         titulo = (
             'Relatorio Geral do Sistema'
             if usuario['tipo'] == 'administrador'
@@ -925,8 +966,8 @@ def criar_blueprint_api_v1(
         metricas = relatorio.gerar_relatorio()
         filtradas = [
             item for item in solicitacoes
-            if (inicio is None or item.data_criacao >= inicio)
-            and (fim is None or item.data_criacao <= fim)
+            if (inicio is None or item._data_referencia_relatorio >= inicio)
+            and (fim is None or item._data_referencia_relatorio <= fim)
         ]
         finalizadas = [
             item for item in filtradas
@@ -1152,6 +1193,11 @@ def criar_blueprint_api_v1(
                 empresa_id=empresa_id,
                 valor_final_reais=valor_total,
             )
+        status_mtr_fin = (
+            dados.avaliar_prontidao_mtr(empresa_id)['status']
+            if empresa_id else 'rascunho'
+        )
+        dados.marcar_concluida_em(solicitacao.id, mtr_status=status_mtr_fin)
         return empresa_id, plano
 
     def _validar_fotos(arquivos):
@@ -2009,6 +2055,15 @@ def criar_blueprint_api_v1(
                 ]
             })
         try:
+            plano_emp = buscar_plano(dados.buscar_plano_empresa(empresa_id)) or {}
+            permite_multi = bool(
+                plano_emp.get('feature_flags', {}).get('multiplos_pontos', False)
+            )
+            if not permite_multi and dados.contar_pontos_ativos_empresa(empresa_id) >= 1:
+                return jsonify({
+                    'erro': 'Multiplos pontos de coleta estao disponiveis no plano Enterprise.',
+                    'upgrade': True,
+                }), 403
             payload = request.get_json(silent=True) or {}
             endereco, latitude, longitude = _endereco_operacional(payload)
             ponto = servico_ponto.criar_para_empresa(
@@ -2041,6 +2096,18 @@ def criar_blueprint_api_v1(
             else:
                 payload = request.get_json(silent=True) or {}
                 if set(payload) == {'ativo'}:
+                    if bool(payload['ativo']):
+                        p_atual = dados.buscar_ponto_coleta(id_ponto)
+                        if p_atual and not p_atual['ativo']:
+                            plano_emp = buscar_plano(dados.buscar_plano_empresa(empresa_id)) or {}
+                            if (
+                                not plano_emp.get('feature_flags', {}).get('multiplos_pontos', False)
+                                and dados.contar_pontos_ativos_empresa(empresa_id) >= 1
+                            ):
+                                return jsonify({
+                                    'erro': 'Multiplos pontos de coleta estao disponiveis no plano Enterprise.',
+                                    'upgrade': True,
+                                }), 403
                     servico_ponto.definir_atividade_da_empresa(
                         empresa_id, id_ponto, bool(payload['ativo'])
                     )
@@ -3481,6 +3548,78 @@ def criar_blueprint_api_v1(
             'operacao': _detalhes_operacao(solicitacao),
         })
 
+    @bp.route('/empresa/cadastro-operacional', methods=['GET', 'PUT'])
+    @requer_autenticacao_api
+    def cadastro_operacional_empresa_api():
+        bloqueio = _exigir_operador()
+        if bloqueio:
+            return bloqueio
+        operador = _usuario_token_dict()
+        if operador['tipo'] == 'empresa':
+            empresa_id = operador['id']
+        else:
+            payload_tmp = request.get_json(silent=True) or {}
+            empresa_id = (
+                request.args.get('empresa_id')
+                or payload_tmp.get('empresa_id')
+                or ''
+            ).strip()
+            if not empresa_id:
+                return jsonify({'erro': 'Informe empresa_id'}), 400
+        if request.method == 'GET':
+            return jsonify(dados.avaliar_prontidao_mtr(empresa_id))
+        payload = request.get_json(silent=True) or {}
+        homologado = (
+            bool(payload['homologado_admin'])
+            if operador['tipo'] == 'administrador' and 'homologado_admin' in payload
+            else None
+        )
+        try:
+            res = dados.salvar_cadastro_operacional(
+                empresa_id, payload, homologado_admin=homologado
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except (TypeError, ValueError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/operacoes/<solicitacao_id>/mtr/sinir', methods=['POST'])
+    @requer_autenticacao_api
+    def registrar_sinir_operacao_api(solicitacao_id):
+        bloqueio = _exigir_operador()
+        if bloqueio:
+            return bloqueio
+        operador = _usuario_token_dict()
+        if operador['tipo'] == 'empresa' and dados.buscar_plano_empresa(
+            operador['id']
+        ) == 'free':
+            return jsonify({
+                'erro': 'MTR e protocolo SINIR disponiveis nos planos Professional e Enterprise',
+                'upgrade': True,
+            }), 403
+        solicitacao, erro = _buscar_operacao_autorizada(solicitacao_id)
+        if erro:
+            return erro
+        payload = request.get_json(silent=True) or {}
+        try:
+            res = dados.registrar_protocolo_sinir(
+                solicitacao.id,
+                str(payload.get('protocolo_sinir', '') or payload.get('protocolo', '')),
+                empresa_id=operador['id'] if operador['tipo'] == 'empresa' else None,
+                is_admin=operador['tipo'] == 'administrador',
+            )
+            return jsonify({
+                **res,
+                'operacao': _detalhes_operacao(solicitacao),
+            })
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+
     @bp.route('/operacoes/<solicitacao_id>/mtr', methods=['GET'])
     @requer_autenticacao_api
     def mtr_operacao_api(solicitacao_id):
@@ -3497,6 +3636,10 @@ def criar_blueprint_api_v1(
         solicitacao, erro = _buscar_operacao_autorizada(solicitacao_id)
         if erro:
             return erro
+        if solicitacao.estado.obter_nome() not in estados_finais:
+            return jsonify({
+                'erro': 'MTR disponivel apenas apos a finalizacao da operacao'
+            }), 400
         raw = dados.buscar_solicitacao(solicitacao.id)
         empresa_id = raw['empresa_responsavel_id']
         if not empresa_id and raw['id_ponto_coleta']:
@@ -3507,15 +3650,28 @@ def criar_blueprint_api_v1(
             dados.buscar_base_operacional(raw['base_operacional_id'])
             if raw['base_operacional_id'] else None
         )
+        pront = dados.avaliar_prontidao_mtr(empresa_id) if empresa_id else None
+        proto_sinir = raw['mtr_protocolo_sinir']
         solicitacao._mtr_registro = dict(raw)
         solicitacao._mtr_empresa = dict(empresa) if empresa else {}
         solicitacao._mtr_base = dict(base) if base else {}
+        mtr_status_hdr = (
+            'emitido_sinir'
+            if proto_sinir
+            else (pront['status'] if pront else 'rascunho')
+        )
         numero = f'MTR-{solicitacao.id[:8].upper()}'
         return Response(
-            gerar_mtr(solicitacao),
+            gerar_mtr(
+                solicitacao,
+                cadastro_operacional=pront['cadastro'] if pront else None,
+                prontidao_mtr=pront,
+                protocolo_sinir=proto_sinir,
+            ),
             mimetype='application/pdf',
             headers={
-                'Content-Disposition': f'attachment; filename={numero}.pdf'
+                'Content-Disposition': f'attachment; filename={numero}.pdf',
+                'X-MTR-Status': mtr_status_hdr,
             },
         )
 

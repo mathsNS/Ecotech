@@ -4,7 +4,7 @@ import json
 from datetime import date, datetime
 
 ESTADOS_FINALIZADOS_MTR = frozenset({
-    'Finalizada', 'Reciclado', 'Reutilizado', 'Descartado',
+    'finalizada', 'reciclado', 'reutilizado', 'descartado',
 })
 
 
@@ -232,7 +232,7 @@ class CadastroOperacionalMtrRepoMixin:
         dona = row['empresa_responsavel_id'] or row['ponto_empresa_id']
         if not is_admin and empresa_id and dona != empresa_id:
             raise PermissionError('Acesso negado a esta operacao')
-        if row['estado'] not in ESTADOS_FINALIZADOS_MTR:
+        if str(row['estado'] or '').strip().lower() not in ESTADOS_FINALIZADOS_MTR:
             raise ValueError(
                 'Protocolo SINIR so pode ser registrado apos a finalizacao da coleta'
             )

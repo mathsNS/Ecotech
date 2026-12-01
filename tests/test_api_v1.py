@@ -412,14 +412,21 @@ def test_empresa_cria_edita_e_desativa_base_sem_coordenadas_na_api(
 def test_empresa_gerencia_ponto_e_confirma_entrega_com_peso_aferido(
     client, cep_empresa,
 ):
+    import ecotech.infrastructure.persistence.dados as _dados_mod
+    _db_pts = _dados_mod.Dados()
+    _plano_orig = _db_pts.buscar_plano_empresa('user-2')
+    _db_pts.atualizar_plano_empresa('user-2', 'enterprise')
     headers_empresa = _cabecalho_empresa(client)
-    criada = client.post(
-        '/api/v1/empresa/pontos', headers=headers_empresa,
-        json=_endereco_empresa(nome='Ponto Mobile', capacidade_kg=500),
-    )
-    assert criada.status_code == 201, criada.get_json()
-    ponto = criada.get_json()
-    assert ponto['ativa'] is True
+    try:
+        criada = client.post(
+            '/api/v1/empresa/pontos', headers=headers_empresa,
+            json=_endereco_empresa(nome='Ponto Mobile', capacidade_kg=500),
+        )
+        assert criada.status_code == 201, criada.get_json()
+        ponto = criada.get_json()
+        assert ponto['ativa'] is True
+    finally:
+        _db_pts.atualizar_plano_empresa('user-2', _plano_orig)
 
     headers_cidadao = {
         'Authorization': 'Bearer ' + _obter_token(
