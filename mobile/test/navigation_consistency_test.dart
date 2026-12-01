@@ -98,9 +98,8 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Operações'), findsOneWidget);
     expect(find.text('Oportunidades'), findsOneWidget);
-    expect(find.text('Relatórios'), findsOneWidget);
     expect(find.text('Conversas'), findsAtLeastNWidgets(1));
-    expect(find.text('Mais'), findsNothing);
+    expect(find.text('Mais'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });

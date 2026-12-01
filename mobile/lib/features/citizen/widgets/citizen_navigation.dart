@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../shared/widgets/navigation_menu_sheet.dart';
 import '../../communication/communication_controller.dart';
 
 class CitizenNavigation extends ConsumerStatefulWidget {
@@ -37,6 +38,11 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
   @override
   Widget build(BuildContext context) {
     final badges = ref.watch(badgesProvider).valueOrNull;
+    final unreadNotifications = badges?.notificacoes ?? 0;
+    final unreadMessages = badges?.mensagens ?? 0;
+    final maisSelecionado =
+        widget.selectedIndex == 3 || widget.selectedIndex < 0;
+
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.background,
@@ -67,18 +73,23 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
                 onTap: () => context.go('/carteira'),
               ),
               _CitizenNavItem(
-                icon: Icons.auto_awesome_outlined,
-                label: 'Atividades',
-                selected: widget.selectedIndex == 3,
-                badge: badges?.notificacoes ?? 0,
-                onTap: () => context.go('/notificacoes'),
-              ),
-              _CitizenNavItem(
                 icon: Icons.chat_bubble_outline_rounded,
                 label: 'Conversas',
                 selected: widget.selectedIndex == 4,
-                badge: badges?.mensagens ?? 0,
+                badge: unreadMessages,
                 onTap: () => context.go('/conversas'),
+              ),
+              _CitizenNavItem(
+                key: const Key('citizen_nav_mais'),
+                icon: Icons.apps_rounded,
+                label: 'Mais',
+                selected: maisSelecionado,
+                badge: unreadNotifications,
+                onTap: () => _abrirMenuCompleto(
+                  context,
+                  unreadNotifications: unreadNotifications,
+                  unreadMessages: unreadMessages,
+                ),
               ),
             ],
           ),
@@ -86,10 +97,83 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
       ),
     );
   }
+
+  Future<void> _abrirMenuCompleto(
+    BuildContext context, {
+    required int unreadNotifications,
+    required int unreadMessages,
+  }) => showAllFeaturesMenuSheet(
+    context,
+    heading: 'Menu do Cidadão',
+    items: [
+      const NavFeatureShortcut(
+        icon: Icons.add_circle_outline_rounded,
+        title: 'Nova solicitação',
+        subtitle: 'Agendar coleta domiciliar ou entrega em ponto',
+        route: '/solicitacoes/nova',
+      ),
+      const NavFeatureShortcut(
+        icon: Icons.grid_view_rounded,
+        title: 'Dashboard',
+        subtitle: 'Resumo do seu impacto ambiental e pontos',
+        route: '/home',
+        useGo: true,
+      ),
+      const NavFeatureShortcut(
+        icon: Icons.inventory_2_outlined,
+        title: 'Minhas solicitações',
+        subtitle: 'Acompanhar status, QR Code e pesagem',
+        route: '/solicitacoes',
+        useGo: true,
+      ),
+      const NavFeatureShortcut(
+        icon: Icons.location_on_outlined,
+        title: 'Pontos de coleta',
+        subtitle: 'Encontrar ecopontos disponíveis e horários',
+        route: '/pontos',
+      ),
+      const NavFeatureShortcut(
+        icon: Icons.local_shipping_outlined,
+        title: 'Minhas entregas',
+        subtitle: 'Histórico completo de descartes concluídos',
+        route: '/entregas',
+      ),
+      const NavFeatureShortcut(
+        icon: Icons.account_balance_wallet_outlined,
+        title: 'Carteira e saques Pix',
+        subtitle: 'Saldo disponível, pendente, EcoPoints e Pix',
+        route: '/carteira',
+        useGo: true,
+      ),
+      NavFeatureShortcut(
+        icon: Icons.notifications_none_rounded,
+        title: 'Notificações',
+        subtitle: 'Atualizações de coletas, pesagens e saques',
+        route: '/notificacoes',
+        useGo: true,
+        badge: unreadNotifications,
+      ),
+      NavFeatureShortcut(
+        icon: Icons.chat_bubble_outline_rounded,
+        title: 'Conversas',
+        subtitle: 'Mensagens diretas com empresas parceiras',
+        route: '/conversas',
+        useGo: true,
+        badge: unreadMessages,
+      ),
+      const NavFeatureShortcut(
+        icon: Icons.person_outline_rounded,
+        title: 'Meu perfil',
+        subtitle: 'Dados pessoais, senha e sair da conta',
+        route: '/perfil',
+      ),
+    ],
+  );
 }
 
 class _CitizenNavItem extends StatelessWidget {
   const _CitizenNavItem({
+    super.key,
     required this.icon,
     required this.label,
     required this.selected,

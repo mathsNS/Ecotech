@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('navegação do cidadão mostra destinos e novidades', (
+  testWidgets('navegação do cidadão mostra destinos, badges e menu Mais completo', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -32,10 +32,18 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Operações'), findsOneWidget);
     expect(find.text('Carteira'), findsOneWidget);
-    expect(find.text('Atividades'), findsOneWidget);
     expect(find.text('Conversas'), findsOneWidget);
+    expect(find.text('Mais'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
     expect(find.text('1'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('citizen_nav_mais')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Menu do Cidadão'), findsOneWidget);
+    expect(find.text('Nova solicitação'), findsOneWidget);
+    expect(find.text('Pontos de coleta'), findsOneWidget);
+    expect(find.text('Minhas entregas'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });

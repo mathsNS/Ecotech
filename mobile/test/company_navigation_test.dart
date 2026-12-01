@@ -9,7 +9,7 @@ import 'package:ecotech_mobile/features/company/company_controller.dart';
 import 'package:ecotech_mobile/features/company/widgets/company_navigation.dart';
 
 void main() {
-  testWidgets('navegacao destaca quantidade de novas oportunidades', (
+  testWidgets('navegacao da empresa destaca oportunidades e expande menu Mais completo', (
     tester,
   ) async {
     final oportunidades = List.generate(
@@ -35,7 +35,7 @@ void main() {
           ),
           badgesProvider.overrideWith(
             (ref) async => const BadgesData(
-              notificacoes: 0,
+              notificacoes: 2,
               mensagens: 5,
               oportunidades: 3,
             ),
@@ -52,12 +52,25 @@ void main() {
 
     expect(find.text('3'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('Operações'), findsOneWidget);
     expect(find.text('Oportunidades'), findsOneWidget);
-    expect(find.text('Relatórios'), findsOneWidget);
     expect(find.text('Conversas'), findsOneWidget);
-    expect(find.text('Mais'), findsNothing);
+    expect(find.text('Mais'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('company_nav_mais')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Menu da Empresa'), findsOneWidget);
+    expect(find.text('Pontos de coleta'), findsOneWidget);
+    expect(find.text('Bases operacionais'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Cadastro operacional e MTR'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Cadastro operacional e MTR'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });
