@@ -96,6 +96,7 @@ class BaseOperacional:
         empresa_ativa: bool = True,
         carga_operacional: int = 0,
         capacidade_comprometida_kg: float = 0.0,
+        penalidade_ranking: float = 0.0,
     ):
         if not id or not empresa_id:
             raise ValueError("base e empresa devem possuir identificadores")
@@ -134,9 +135,13 @@ class BaseOperacional:
         self._capacidade_comprometida_kg = max(
             0.0, float(capacidade_comprometida_kg)
         )
+        self._penalidade_ranking = min(0.5, max(0.0, float(penalidade_ranking or 0.0)))
 
     @property
     def id(self): return self._id
+
+    @property
+    def penalidade_ranking(self) -> float: return self._penalidade_ranking
 
     @property
     def empresa_id(self): return self._empresa_id

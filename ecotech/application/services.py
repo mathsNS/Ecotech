@@ -845,6 +845,10 @@ class ServicoBaseOperacional:
                 row['capacidade_comprometida_kg']
                 if 'capacidade_comprometida_kg' in chaves else 0
             ),
+            penalidade_ranking=(
+                row['penalidade_ranking']
+                if 'penalidade_ranking' in chaves and row['penalidade_ranking'] is not None else 0.0
+            ),
         )
 
     def criar(self, empresa_id: str, dados_base: Dict) -> BaseOperacional:

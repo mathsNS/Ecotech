@@ -52,13 +52,16 @@ class ServicoRanking:
                 'capacidade': round(fator_capacidade, 6),
                 'carga': round(fator_carga, 6),
             }
-            score = sum(
+            score_bruto = sum(
                 fatores[nome] * peso for nome, peso in asdict(self._pesos).items()
             ) / sum(asdict(self._pesos).values())
+            penalidade = getattr(base, 'penalidade_ranking', 0.0) or 0.0
+            score = max(0.0, score_bruto - float(penalidade))
             snapshot = {
                 'distancia_km': candidata.distancia_km,
                 'capacidade_disponivel_kg': base.capacidade_disponivel_kg,
                 'carga_operacional': base.carga_operacional,
+                'penalidade_ranking': round(float(penalidade), 4),
                 'fatores': fatores,
                 'pesos': asdict(self._pesos),
             }

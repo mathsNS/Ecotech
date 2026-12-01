@@ -14,9 +14,10 @@ from .pesagem_repo import AuditoriaPesoRepoMixin
 from .entrega_antifraude_repo import AntifraudeEntregaRepoMixin
 from .sessao_repo import SessaoSegurancaRepoMixin
 from .ledger_repo import LedgerFinanceiroRepoMixin
+from .anticonluio_repo import AnticonluioRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, RepositorioBase):
+class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
@@ -731,6 +732,7 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPeso
                 GROUP BY sd.base_operacional_id
             )
             SELECT b.*, u.ativo AS empresa_ativa,
+                   COALESCE(e.penalidade_ranking, 0.0) AS penalidade_ranking,
                    COALESCE(c.total_coletas, 0) AS carga_operacional,
                    COALESCE(c.peso_comprometido, 0) AS capacidade_comprometida_kg,
                    GROUP_CONCAT(DISTINCT bc.categoria) AS categorias,
@@ -739,6 +741,7 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPeso
                    ) AS janelas
             FROM base_operacional b
             JOIN usuario u ON u.id = b.empresa_id
+            LEFT JOIN empresa e ON e.id_usuario = b.empresa_id
             LEFT JOIN carga c ON c.base_id = b.id
             LEFT JOIN base_categoria bc ON bc.base_id = b.id
             LEFT JOIN base_disponibilidade bd ON bd.base_id = b.id
