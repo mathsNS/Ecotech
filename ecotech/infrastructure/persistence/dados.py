@@ -1,5 +1,6 @@
 import json
 import sqlite3
+import threading
 import uuid
 from datetime import datetime
 from werkzeug.security import generate_password_hash
@@ -23,15 +24,33 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPeso
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
-        self.conn = sqlite3.connect('ecotech.db', check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA foreign_keys = ON")
-        self.conn.execute("PRAGMA busy_timeout = 5000")
+        self._local = threading.local()
+        self._connect_fn = sqlite3.connect
+        conn = self.conn
         try:
-            self.conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA journal_mode = WAL")
         except sqlite3.OperationalError:
             pass
         self.criar_tabelas()
+
+    def _abrir_conexao(self) -> sqlite3.Connection:
+        conn = self._connect_fn('ecotech.db', check_same_thread=False)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA busy_timeout = 5000")
+        return conn
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        conn = getattr(self._local, 'conn', None)
+        if conn is None:
+            conn = self._abrir_conexao()
+            self._local.conn = conn
+        return conn
+
+    @conn.setter
+    def conn(self, value: sqlite3.Connection) -> None:
+        self._local.conn = value
 
     @staticmethod
     def _expr_iso_data(coluna: str) -> str:
