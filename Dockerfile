@@ -1,13 +1,28 @@
 FROM python:3.12.13-alpine3.24
 
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    FLASK_APP=wsgi:app
+
 WORKDIR /usr/src/ecotech
 
-RUN pip install poetry
+RUN addgroup -S ecotech && adduser -S -G ecotech ecotech \
+    && pip install --no-cache-dir poetry
 
 COPY pyproject.toml ./
 
-RUN poetry config virtualenvs.create false && poetry install --no-root
+RUN poetry config virtualenvs.create false \
+    && poetry install --no-root --only main --no-interaction --no-ansi
 
 COPY . .
 
-CMD [ "python", "run.py" ]
+RUN chown -R ecotech:ecotech /usr/src/ecotech
+
+USER ecotech
+
+EXPOSE 5000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)" || exit 1
+
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--threads", "4", "--timeout", "60", "wsgi:app"]

@@ -11,5 +11,28 @@ services:
       ECOTECH_JWT_SECRET: ${ECOTECH_JWT_SECRET:-}
       ECOTECH_JWT_EXPIRACAO_HORAS: ${ECOTECH_JWT_EXPIRACAO_HORAS:-8}
       ECOTECH_CORS_ORIGINS: ${ECOTECH_CORS_ORIGINS:-*}
+      ECOTECH_SEED_DEMO: ${ECOTECH_SEED_DEMO:-}
+      ECOTECH_MAX_UPLOAD_MB: ${ECOTECH_MAX_UPLOAD_MB:-16}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - .:/usr/src/ecotech
+
+  worker:
+    build: ./
+    restart: always
+    container_name: ecotech-worker
+    depends_on:
+      - website
+    environment:
+      FLASK_APP: wsgi:app
+      ECOTECH_ENV: ${ECOTECH_ENV:-development}
+      ECOTECH_SECRET_KEY: ${ECOTECH_SECRET_KEY:-}
+      ECOTECH_JWT_SECRET: ${ECOTECH_JWT_SECRET:-}
+      ECOTECH_SEED_DEMO: "false"
+    command: ["sh", "-c", "while true; do flask processar-ofertas; sleep 60; done"]
     volumes:
       - .:/usr/src/ecotech
