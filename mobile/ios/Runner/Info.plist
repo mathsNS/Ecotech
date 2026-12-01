@@ -53,6 +53,10 @@
 		<string>LaunchScreen</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Selecione fotos dos produtos para documentar a solicitação de descarte.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Use a câmera para fotografar equipamentos, pesagens na balança e comprovar entregas.</string>
+		<key>NSLocationWhenInUseUsageDescription</key>
+		<string>Use sua localização para encontrar pontos de coleta próximos e preencher endereços.</string>
 		<key>UIMainStoryboardFile</key>
 		<string>Main</string>
 		<key>UISupportedInterfaceOrientations</key>
