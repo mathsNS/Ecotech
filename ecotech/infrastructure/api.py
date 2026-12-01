@@ -43,6 +43,7 @@ from ..application.services import (
     ServicoUsuario,
 )
 from .pdf import gerar_mtr
+from .uploads import MAX_FOTOS_POR_SOLICITACAO, ler_foto_validada
 
 ALGORITMO_JWT = 'HS256'
 EXPIRACAO_TOKEN_HORAS = 8
@@ -1202,23 +1203,13 @@ def criar_blueprint_api_v1(
 
     def _validar_fotos(arquivos):
         fotos = []
-        if len([a for a in arquivos if a and a.filename]) > 5:
-            raise ValueError('Envie no maximo 5 fotos por solicitacao')
-        for arquivo in arquivos:
-            if not arquivo or not arquivo.filename:
-                continue
-            conteudo = arquivo.read()
-            if conteudo.startswith(b'\xff\xd8\xff'):
-                mime_type = 'image/jpeg'
-            elif conteudo.startswith(b'\x89PNG\r\n\x1a\n'):
-                mime_type = 'image/png'
-            elif len(conteudo) > 12 and conteudo[:4] == b'RIFF' and conteudo[8:12] == b'WEBP':
-                mime_type = 'image/webp'
-            else:
-                raise ValueError('Envie somente fotos JPG, PNG ou WebP')
-            if len(conteudo) > 5 * 1024 * 1024:
-                raise ValueError('Cada foto pode ter no maximo 5 MB')
-            fotos.append((arquivo.filename[:180], mime_type, conteudo))
+        validos = [a for a in arquivos if a and a.filename]
+        if len(validos) > MAX_FOTOS_POR_SOLICITACAO:
+            raise ValueError(
+                f'Envie no maximo {MAX_FOTOS_POR_SOLICITACAO} fotos por solicitacao'
+            )
+        for arquivo in validos:
+            fotos.append(ler_foto_validada(arquivo))
         return fotos
 
     def _montar_endereco(formulario):

@@ -96,9 +96,22 @@ def configurar_seguranca(app):
         expiracao_jwt = int(os.environ.get('ECOTECH_JWT_EXPIRACAO_HORAS', '8'))
     except ValueError:
         expiracao_jwt = 8
+    try:
+        max_upload_mb = int(os.environ.get('ECOTECH_MAX_UPLOAD_MB', '16'))
+    except ValueError:
+        max_upload_mb = 16
+    seed_env = os.environ.get('ECOTECH_SEED_DEMO', '').strip().lower()
+    if seed_env in ('1', 'true', 'yes', 'sim'):
+        seed_demo = True
+    elif seed_env in ('0', 'false', 'no', 'nao'):
+        seed_demo = False
+    else:
+        seed_demo = not producao
     app.config.update(
         ECOTECH_ENV=ambiente,
         JWT_EXPIRACAO_HORAS=min(168, max(1, expiracao_jwt)),
+        MAX_CONTENT_LENGTH=max(1, max_upload_mb) * 1024 * 1024,
+        SEED_DEMO_ENABLED=seed_demo,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
         SESSION_COOKIE_SECURE=producao,
@@ -156,8 +169,8 @@ def criar_app() -> Flask:
     # carrega solicitacoes do banco de dados
     servico_descarte._carregar_solicitacoes_do_banco()
     
-    # dados exemplo, só roda no processo pai (não no filho do reloader)
-    if os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+    # dados exemplo: em producao exige ECOTECH_SEED_DEMO=true ou comando CLI `flask seed-demo`
+    if app.config.get('SEED_DEMO_ENABLED') and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
         _inicializar_dados_exemplo(servico_usuario, servico_ponto, servico_descarte, dados)
     
     def _parse_data_entrega(texto):
@@ -2302,6 +2315,22 @@ def criar_app() -> Flask:
         dados.atualizar_preco_subcategoria(subcategoria, valor_base, valor_minimo)
         flash(f'Preços de "{subcategoria}" atualizados com sucesso.', 'success')
         return redirect(url_for('admin_precos'))
+
+    @app.route('/health', methods=['GET'])
+    def healthcheck():
+        return jsonify({
+            'status': 'ok',
+            'env': app.config.get('ECOTECH_ENV', 'development'),
+            'schema_version': dados.buscar_versao_schema(),
+        }), 200
+
+    @app.cli.command('seed-demo')
+    def seed_demo_cli():
+        """Popula dados iniciais de demonstracao de forma idempotente."""
+        antes = dados.contar_usuarios()
+        _inicializar_dados_exemplo(servico_usuario, servico_ponto, servico_descarte, dados)
+        depois = dados.contar_usuarios()
+        click.echo(f'Seed concluido: {depois - antes} usuario(s) criado(s) (total: {depois}).')
 
     @app.cli.command('processar-ofertas')
     @click.option(
