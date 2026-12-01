@@ -508,6 +508,13 @@ class _GestaoEmpresaCard extends StatelessWidget {
         ),
         const Divider(height: 1),
         _AtalhoLinha(
+          icon: Icons.verified_user_outlined,
+          titulo: 'Cadastro operacional e MTR',
+          subtitulo: 'Licença ambiental, frota, motoristas e destinador',
+          onTap: () => context.push('/empresa/cadastro-operacional'),
+        ),
+        const Divider(height: 1),
+        _AtalhoLinha(
           icon: Icons.workspace_premium_outlined,
           titulo: 'Planos EcoTech',
           subtitulo: 'Comparar limites e recursos do plano',

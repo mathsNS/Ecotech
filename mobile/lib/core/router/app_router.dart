@@ -16,6 +16,7 @@ import '../../features/citizen/pontos_screen.dart';
 import '../../features/citizen/solicitacao_detalhes_screen.dart';
 import '../../features/citizen/solicitacoes_screen.dart';
 import '../../features/company/bases_empresa_screen.dart';
+import '../../features/company/cadastro_operacional_screen.dart';
 import '../../features/company/oportunidades_screen.dart';
 import '../../features/company/operacao_detalhes_screen.dart';
 import '../../features/company/operacoes_empresa_screen.dart';
@@ -216,6 +217,10 @@ final List<RouteBase> appRoutes = [
     GoRoute(
       path: '/empresa/bases',
       builder: (context, state) => const BasesEmpresaScreen(),
+    ),
+    GoRoute(
+      path: '/empresa/cadastro-operacional',
+      builder: (context, state) => const CadastroOperacionalScreen(),
     ),
     GoRoute(
       path: '/admin/usuarios',

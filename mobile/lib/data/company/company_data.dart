@@ -237,3 +237,72 @@ class AceiteOportunidadeData {
   final String dataAgendamento;
   final double? valorPropostoReais;
 }
+
+class CadastroOperacionalData {
+  const CadastroOperacionalData({
+    required this.pronto,
+    required this.status,
+    required this.licencaVencida,
+    required this.pendencias,
+    this.responsavelTecnico = '',
+    this.cargoResponsavel = '',
+    this.telefoneOperacional = '',
+    this.licencaAmbientalNumero = '',
+    this.licencaAmbientalValidade,
+    this.frota = const [],
+    this.motoristas = const [],
+    this.destinadorNome = '',
+    this.destinadorCnpj = '',
+    this.destinadorLicenca = '',
+    this.homologadoAdmin = false,
+  });
+
+  factory CadastroOperacionalData.fromJson(Map<String, dynamic> json) {
+    final cad = Map<String, dynamic>.from(
+      json['cadastro'] as Map? ?? const {},
+    );
+    return CadastroOperacionalData(
+      pronto: json['pronto'] == true,
+      status: json['status'] as String? ?? 'rascunho',
+      licencaVencida: json['licenca_vencida'] == true,
+      pendencias: (json['pendencias'] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      responsavelTecnico: cad['responsavel_tecnico'] as String? ?? '',
+      cargoResponsavel: cad['cargo_responsavel'] as String? ?? '',
+      telefoneOperacional: cad['telefone_operacional'] as String? ?? '',
+      licencaAmbientalNumero: cad['licenca_ambiental_numero'] as String? ?? '',
+      licencaAmbientalValidade: cad['licenca_ambiental_validade'] as String?,
+      frota: (cad['frota'] as List? ?? const [])
+          .map((e) => Map<String, String>.from(
+                (e as Map).map((k, v) => MapEntry(k.toString(), (v ?? '').toString())),
+              ))
+          .toList(),
+      motoristas: (cad['motoristas'] as List? ?? const [])
+          .map((e) => Map<String, String>.from(
+                (e as Map).map((k, v) => MapEntry(k.toString(), (v ?? '').toString())),
+              ))
+          .toList(),
+      destinadorNome: cad['destinador_nome'] as String? ?? '',
+      destinadorCnpj: cad['destinador_cnpj'] as String? ?? '',
+      destinadorLicenca: cad['destinador_licenca'] as String? ?? '',
+      homologadoAdmin: cad['homologado_admin'] == true,
+    );
+  }
+
+  final bool pronto;
+  final String status;
+  final bool licencaVencida;
+  final List<String> pendencias;
+  final String responsavelTecnico;
+  final String cargoResponsavel;
+  final String telefoneOperacional;
+  final String licencaAmbientalNumero;
+  final String? licencaAmbientalValidade;
+  final List<Map<String, String>> frota;
+  final List<Map<String, String>> motoristas;
+  final String destinadorNome;
+  final String destinadorCnpj;
+  final String destinadorLicenca;
+  final bool homologadoAdmin;
+}

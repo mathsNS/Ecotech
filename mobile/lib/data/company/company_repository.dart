@@ -111,6 +111,21 @@ class CompanyRepository {
         data: {'motivo': motivo},
       );
 
+  Future<CadastroOperacionalData> buscarCadastroOperacional() async =>
+      CadastroOperacionalData.fromJson(
+        await _request('GET', '/api/v1/empresa/cadastro-operacional'),
+      );
+
+  Future<CadastroOperacionalData> salvarCadastroOperacional(
+    Map<String, dynamic> dados,
+  ) async => CadastroOperacionalData.fromJson(
+    await _request(
+      'PUT',
+      '/api/v1/empresa/cadastro-operacional',
+      data: dados,
+    ),
+  );
+
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {

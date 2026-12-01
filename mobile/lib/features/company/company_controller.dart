@@ -22,6 +22,10 @@ final oportunidadesEmpresaProvider = FutureProvider<List<OportunidadeData>>(
   (ref) => ref.read(companyRepositoryProvider).listarOportunidades(),
 );
 
+final cadastroOperacionalProvider = FutureProvider<CadastroOperacionalData>(
+  (ref) => ref.read(companyRepositoryProvider).buscarCadastroOperacional(),
+);
+
 final operationRepositoryProvider = Provider<OperationRepository>(
   (ref) => OperationRepository(apiClient: ref.watch(apiClientProvider)),
 );

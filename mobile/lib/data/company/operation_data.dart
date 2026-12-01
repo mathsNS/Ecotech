@@ -184,6 +184,13 @@ class OperacaoDetalhesData extends OperacaoResumoData {
     this.emDisputaPeso = false,
     this.podeConfirmarEntregaQr = false,
     this.confirmadoCidadao = false,
+    this.mtrStatus = 'pendente',
+    this.mtrProtocoloSinir,
+    this.mtrPronto = false,
+    this.mtrLicencaVencida = false,
+    this.mtrPendencias = const [],
+    this.mtrDisponivel = false,
+    this.podeRegistrarSinir = false,
   });
 
   factory OperacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -253,6 +260,16 @@ class OperacaoDetalhesData extends OperacaoResumoData {
       emDisputaPeso: acoes['em_disputa_peso'] == true,
       podeConfirmarEntregaQr: acoes['pode_confirmar_entrega_qr'] == true,
       confirmadoCidadao: json['confirmado_cidadao'] == true,
+      mtrStatus: json['mtr_status'] as String? ?? 'pendente',
+      mtrProtocoloSinir: json['mtr_protocolo_sinir'] as String?,
+      mtrPronto: json['mtr_pronto'] == true,
+      mtrLicencaVencida: json['mtr_licenca_vencida'] == true,
+      mtrPendencias: (json['mtr_pendencias'] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
+      mtrDisponivel:
+          json['mtr_disponivel'] == true || acoes['pode_baixar_mtr'] == true,
+      podeRegistrarSinir: acoes['pode_registrar_sinir'] == true,
     );
   }
 
@@ -283,4 +300,11 @@ class OperacaoDetalhesData extends OperacaoResumoData {
   final bool emDisputaPeso;
   final bool podeConfirmarEntregaQr;
   final bool confirmadoCidadao;
+  final String mtrStatus;
+  final String? mtrProtocoloSinir;
+  final bool mtrPronto;
+  final bool mtrLicencaVencida;
+  final List<String> mtrPendencias;
+  final bool mtrDisponivel;
+  final bool podeRegistrarSinir;
 }

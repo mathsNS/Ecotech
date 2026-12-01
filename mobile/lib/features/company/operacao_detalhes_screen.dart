@@ -517,11 +517,77 @@ class _AcoesState extends ConsumerState<_Acoes> {
           ),
         ),
       ],
-      OutlinedButton.icon(
-        onPressed: _processando ? null : _compartilharMtr,
-        icon: const Icon(Icons.picture_as_pdf_outlined),
-        label: const Text('Baixar ou compartilhar MTR'),
-      ),
+      if (widget.dados.mtrDisponivel) ...[
+        Container(
+          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: widget.dados.mtrPronto ||
+                    (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                ? AppColors.successSoft
+                : AppColors.warningSoft,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                    ? 'MTR emitido · SINIR: ${widget.dados.mtrProtocoloSinir}'
+                    : widget.dados.mtrPronto
+                    ? 'MTR pronto para emissão formal'
+                    : 'MTR em modo rascunho — complete o cadastro operacional',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: widget.dados.mtrPronto ||
+                          (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                      ? AppColors.successText
+                      : AppColors.warningText,
+                ),
+              ),
+              if (!widget.dados.mtrPronto &&
+                  (widget.dados.mtrProtocoloSinir ?? '').isEmpty) ...[
+                const SizedBox(height: 6),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 30),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => context.push('/empresa/cadastro-operacional'),
+                  icon: const Icon(Icons.edit_note_outlined, size: 18),
+                  label: const Text('Completar cadastro operacional'),
+                ),
+              ],
+            ],
+          ),
+        ),
+        OutlinedButton.icon(
+          key: const Key('btn_baixar_mtr'),
+          onPressed: _processando ? null : _compartilharMtr,
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          label: Text(
+            widget.dados.mtrPronto ||
+                    (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                ? 'Baixar ou compartilhar MTR'
+                : 'Baixar MTR (rascunho)',
+          ),
+        ),
+        if (widget.dados.podeRegistrarSinir) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('btn_registrar_sinir'),
+            onPressed: _processando ? null : _registrarSinir,
+            icon: const Icon(Icons.fact_check_outlined),
+            label: Text(
+              (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                  ? 'Atualizar protocolo SINIR'
+                  : 'Registrar protocolo SINIR',
+            ),
+          ),
+        ],
+      ],
       if (widget.dados.podeConfirmarEntregaQr) ...[
         const SizedBox(height: 10),
         ElevatedButton.icon(
@@ -640,6 +706,33 @@ class _AcoesState extends ConsumerState<_Acoes> {
               : box.localToGlobal(Offset.zero) & box.size,
         ),
       );
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _registrarSinir() async {
+    final protocolo = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _SinirProtocoloSheet(
+        valorInicial: widget.dados.mtrProtocoloSinir ?? '',
+      ),
+    );
+    if (protocolo == null || protocolo.trim().isEmpty || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      await ref
+          .read(operationRepositoryProvider)
+          .registrarProtocoloSinir(widget.dados.id, protocolo.trim());
+      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Protocolo SINIR registrado com sucesso.')),
+        );
+      }
     } catch (error) {
       _erro(error);
     } finally {
@@ -984,4 +1077,97 @@ class _Dado extends StatelessWidget {
       ],
     ),
   );
+}
+
+class _SinirProtocoloSheet extends StatefulWidget {
+  const _SinirProtocoloSheet({this.valorInicial = ''});
+
+  final String valorInicial;
+
+  @override
+  State<_SinirProtocoloSheet> createState() => _SinirProtocoloSheetState();
+}
+
+class _SinirProtocoloSheetState extends State<_SinirProtocoloSheet> {
+  late final TextEditingController _controller;
+  String? _erro;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.valorInicial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, inset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Registrar protocolo SINIR',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Informe o número do manifesto protocolado no SINIR para vincular a esta operação.',
+              style: TextStyle(fontSize: 13, color: AppColors.textLight),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('sinir_protocolo_input'),
+              controller: _controller,
+              decoration: InputDecoration(
+                labelText: 'Número do protocolo SINIR',
+                hintText: 'Ex: SINIR-2026-000123',
+                errorText: _erro,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    key: const Key('sinir_confirmar_btn'),
+                    onPressed: () {
+                      final val = _controller.text.trim();
+                      if (val.length < 4) {
+                        setState(
+                          () => _erro = 'Informe ao menos 4 caracteres.',
+                        );
+                        return;
+                      }
+                      Navigator.pop(context, val);
+                    },
+                    child: const Text('Salvar SINIR'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

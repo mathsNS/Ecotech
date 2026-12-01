@@ -139,6 +139,15 @@ class OperationRepository {
     }
   }
 
+  Future<Map<String, dynamic>> registrarProtocoloSinir(
+    String id,
+    String protocoloSinir,
+  ) async => _json(
+    'POST',
+    '/api/v1/operacoes/$id/mtr/sinir',
+    data: {'protocolo_sinir': protocoloSinir},
+  );
+
   Future<Uint8List> baixarFoto(String url) async {
     try {
       final response = await _apiClient.dio.get<List<int>>(
