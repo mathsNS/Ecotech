@@ -3000,6 +3000,7 @@ def criar_blueprint_api_v1(
             atribuicoes.append(item)
         return jsonify({
             'somente_leitura': True,
+            'acionavel': True,
             'metricas': {
                 **{chave: valor or 0 for chave, valor in metricas.items()},
                 'conflitos': eventos.get('conflitos') or 0,
@@ -3015,7 +3016,33 @@ def criar_blueprint_api_v1(
                 dict(item) for item in diagnostico['destinatarios']
             ],
             'atribuicoes': atribuicoes,
+            'inconsistencias': dados.buscar_central_inconsistencias(),
         })
+
+    @bp.route('/admin/inconsistencias', methods=['GET'])
+    @requer_autenticacao_api
+    def admin_inconsistencias_api():
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        return jsonify(dados.buscar_central_inconsistencias())
+
+    @bp.route('/admin/subfaturamento/<alerta_id>/resolver', methods=['POST'])
+    @requer_autenticacao_api
+    def admin_resolver_subfaturamento_api(alerta_id):
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        payload = request.get_json(silent=True) or {}
+        try:
+            res = dados.resolver_alerta_subfaturamento(
+                alerta_id=alerta_id,
+                admin_id=request.usuario_token['sub'],
+                nota=str(payload.get('nota', '')),
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
 
     @bp.route('/operacoes/<solicitacao_id>/liquidar-repasse', methods=['POST'])
     @requer_autenticacao_api
