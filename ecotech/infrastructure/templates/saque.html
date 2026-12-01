@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Saque - EcoTech{% endblock %}
+{% block title %}Saque Pix - EcoTech{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -12,120 +12,64 @@
                 </svg>
             </a>
             <div class="header-text">
-                <h1>Saque</h1>
+                <h1>Saque via Pix</h1>
             </div>
         </div>
     </div>
 
     <div class="saque-layout">
-        <!-- coluna esquerda - saldo e metodos -->
         <div class="saque-left">
             <div class="saldo-card">
-                <p class="saldo-label">Saldo disponível</p>
+                <p class="saldo-label">Saldo disponível para saque</p>
                 <h2 class="saldo-valor">R$ {{ "%.2f"|format(saldo) }}</h2>
-                <p class="saldo-label" style="margin-top:8px;font-size:12px;">{{ pontos }} pontos acumulados</p>
+                <p class="saldo-label" style="margin-top:8px;font-size:12px;">{{ pontos }} EcoPoints acumulados</p>
             </div>
 
             <div class="form-section">
-                <div class="form-group">
-                    <label>Escolha um cartão/conta</label>
-                    <input type="text" class="form-control" placeholder="Selecione uma forma de pagamento" readonly>
-                </div>
-
-                <div class="payment-methods">
-                    <p class="label-text">Escolha o método</p>
-                    <div class="methods-grid">
-                        <button type="button" class="method-card active" onclick="selecionarMetodo(this, 'Cartao')">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                                <rect x="2" y="6" width="20" height="12" rx="2" stroke="currentColor" stroke-width="2"/>
-                                <line x1="2" y1="10" x2="22" y2="10" stroke="currentColor" stroke-width="2"/>
-                            </svg>
-                            <span>Cartão de crédito</span>
-                        </button>
-                        <button type="button" class="method-card" onclick="selecionarMetodo(this, 'Pix')">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                                <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
-                                <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                                <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                            </svg>
-                            <span>Transferência via pix</span>
-                        </button>
-                        <button type="button" class="method-card" onclick="selecionarMetodo(this, 'Transferencia')">
-                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                                <rect x="3" y="6" width="18" height="12" rx="2" stroke="currentColor" stroke-width="2"/>
-                                <line x1="7" y1="10" x2="7" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                                <line x1="12" y1="10" x2="12" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-                            </svg>
-                            <span>Transferir para conta</span>
-                        </button>
-                    </div>
-                </div>
+                <p class="label-text">Histórico recente de saques</p>
+                {% if historico_saques %}
+                <ul class="saque-history">
+                    {% for item in historico_saques[:8] %}
+                    <li class="saque-history-item">
+                        <div>
+                            <strong>R$ {{ "%.2f"|format(item.valor) }}</strong>
+                            <small>{{ item.metodo }} · {{ item.data }}</small>
+                            {% if item.chave_pix %}<small>Pix: {{ item.chave_pix }}</small>{% endif %}
+                            {% if item.comprovante_protocolo %}<small>Comprovante: {{ item.comprovante_protocolo }}</small>{% endif %}
+                        </div>
+                        <span class="saque-badge saque-badge-{{ item.status|lower }}">{{ item.status }}</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="info-note">Nenhum saque solicitado até o momento.</p>
+                {% endif %}
             </div>
         </div>
 
-        <!-- coluna direita - doacao e formulario -->
         <div class="saque-right">
-            <div class="donation-section">
-                <div class="donation-header">
-                    <p class="label-text">Doação (opcional)</p>
-                    <button class="info-btn" onclick="toggleDonationInfo()">?</button>
-                </div>
-                
-                <div class="donation-orgs">
-                    <button class="org-card">
-                        <div class="org-add">+</div>
-                    </button>
-                    <button class="org-card">
-                        <img src="{{ url_for('static', filename='images/org-recicla.png') }}" alt="Recicla Kariri">
-                        <span>Recicla Kariri</span>
-                    </button>
-                    <button class="org-card">
-                        <img src="{{ url_for('static', filename='images/org-biorecicle.png') }}" alt="Biorecicle">
-                        <span>Biorecicle</span>
-                    </button>
-                </div>
-
-                <div class="donation-info-box" id="donationInfoBox" style="display: none;">
-                    <p>
-                        Você pode optar por doar parte do valor diretamente para empresas de reciclagem 
-                        e coletores independentes. 100% vai para quem trabalha com tratamento de resíduos.
-                    </p>
-                    <p class="info-note">
-                        * Doações são opcionais e externas ao sistema principal da EcoTech.
-                    </p>
-                </div>
-            </div>
-
             <div class="form-section">
+                <p class="label-text">Solicitar transferência via Pix</p>
                 <form method="POST" action="{{ url_for('saque') }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
-                <input type="hidden" name="metodo" id="metodo_selecionado" value="Cartao">
-                <div class="form-group">
-                    <label>Nome*</label>
-                    <input type="text" name="nome" class="form-control" placeholder="Seu nome completo" value="{{ usuario.nome }}" required>
-                </div>
+                    <input type="hidden" name="metodo" value="Pix">
 
-                <div class="form-group">
-                    <label>CPF*</label>
-                    <input type="text" name="cpf" class="form-control" placeholder="000.000.000-00" value="{{ cpf_usuario }}">
-                </div>
+                    <div class="form-group">
+                        <label>Titular da conta*</label>
+                        <input type="text" name="nome" class="form-control" placeholder="Seu nome completo" value="{{ usuario.nome }}" required>
+                    </div>
 
-                <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" name="email" class="form-control" placeholder="seu@email.com" value="{{ email_usuario }}">
-                </div>
+                    <div class="form-group">
+                        <label>Chave Pix (CPF, e-mail, celular ou aleatória)*</label>
+                        <input type="text" name="chave_pix" class="form-control" placeholder="Informe sua chave Pix" value="{{ cpf_usuario or email_usuario }}" required>
+                    </div>
 
-                <div class="form-group">
-                    <label>Valor do saque*</label>
-                    <input type="text" name="valor_saque" class="form-control" value="R$ {{ '%.2f'|format(saldo) }}">
-                </div>
+                    <div class="form-group">
+                        <label>Valor do saque*</label>
+                        <input type="text" name="valor_saque" class="form-control" value="R$ {{ '%.2f'|format(saldo) }}" required>
+                    </div>
 
-                <div class="form-check">
-                    <input type="checkbox" id="saveInfo">
-                    <label for="saveInfo">Salvar informações para saques futuros</label>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-lg btn-block">Confirmar</button>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Solicitar saque Pix</button>
                 </form>
             </div>
         </div>
@@ -133,7 +77,6 @@
 </div>
 
 <style>
-/* header da pagina de saque */
 .saque-header {
     display: flex;
     justify-content: space-between;
@@ -142,287 +85,47 @@
     padding-bottom: 20px;
     border-bottom: 1px solid var(--border-color);
 }
-
-.header-left {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-}
-
+.header-left { display: flex; align-items: center; gap: 16px; }
 .btn-back {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--primary-color);
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-decoration: none;
+    width: 40px; height: 40px; border-radius: 50%;
+    background: var(--primary-color); color: white;
+    display: flex; align-items: center; justify-content: center;
+    border: none; cursor: pointer; text-decoration: none;
 }
-
-.btn-back:hover {
-    background: var(--primary-dark);
-    transform: scale(1.05);
-}
-
-.header-text h1 {
-    font-size: 28px;
-    margin: 0;
-    color: var(--text-dark);
-}
-
-.header-text .subtitle {
-    font-size: 14px;
-    color: var(--text-light);
-    margin: 4px 0 0 0;
-}
-
-.header-logo {
-    height: 50px;
-}
-
-/* layout em duas colunas */
+.header-text h1 { font-size: 28px; margin: 0; color: var(--text-dark); }
 .saque-layout {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 32px;
-    max-width: 1200px;
-    margin: 0 auto;
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 32px; max-width: 1200px; margin: 0 auto;
 }
-
-.saque-left,
-.saque-right {
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
-}
-
-/* card de saldo */
+.saque-left, .saque-right { display: flex; flex-direction: column; gap: 24px; }
 .saldo-card {
     background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
-    color: white;
-    padding: 32px;
-    border-radius: var(--radius-md);
-    text-align: center;
-    box-shadow: var(--shadow-lg);
+    color: white; padding: 32px; border-radius: var(--radius-md);
+    text-align: center; box-shadow: var(--shadow-lg);
 }
-
-.saldo-label {
-    font-size: 14px;
-    opacity: 0.9;
-    margin-bottom: 8px;
-}
-
-.saldo-valor {
-    font-size: 42px;
-    font-weight: 700;
-    margin: 0;
-}
-
-/* secoes do formulario */
+.saldo-label { font-size: 14px; opacity: 0.9; margin-bottom: 8px; }
+.saldo-valor { font-size: 42px; font-weight: 700; margin: 0; }
 .form-section {
-    background: white;
-    padding: 24px;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
+    background: white; padding: 24px;
+    border-radius: var(--radius-md); box-shadow: var(--shadow-md);
 }
-
-.label-text {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-dark);
-    margin-bottom: 12px;
+.label-text { font-size: 15px; font-weight: 700; color: var(--text-dark); margin-bottom: 14px; }
+.saque-history { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.saque-history-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px; border: 1px solid var(--border-color); border-radius: 10px;
 }
-
-/* metodos de pagamento */
-.payment-methods {
-    margin-bottom: 24px;
+.saque-history-item small { display: block; color: var(--text-light); font-size: 12px; }
+.saque-badge {
+    padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: #ecfdf5; color: #047857; text-transform: capitalize;
 }
-
-.methods-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 16px;
-    margin-top: 12px;
-}
-
-.method-card {
-    background: var(--background-alt);
-    border: 2px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    color: var(--text-dark);
-}
-
-.method-card:hover {
-    border-color: var(--primary-color);
-    background: var(--secondary-color);
-}
-
-.method-card.active {
-    border-color: var(--primary-color);
-    background: var(--secondary-color);
-}
-
-.method-card svg {
-    color: var(--primary-color);
-}
-
-.method-card span {
-    font-size: 13px;
-    text-align: center;
-    font-weight: 500;
-}
-
-/* secao de doacao */
-.donation-section {
-    padding: 20px;
-    background: white;
-    border-radius: var(--radius-md);
-    box-shadow: var(--shadow-md);
-}
-
-.donation-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-}
-
-.info-btn {
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    border: 2px solid var(--text-light);
-    background: transparent;
-    color: var(--text-light);
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.info-btn:hover {
-    border-color: var(--primary-color);
-    color: var(--primary-color);
-}
-
-.donation-orgs {
-    display: flex;
-    gap: 12px;
-    margin-bottom: 12px;
-}
-
-.org-card {
-    flex: 1;
-    min-width: 80px;
-    background: white;
-    border: 2px solid var(--border-color);
-    border-radius: var(--radius-md);
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.org-card:hover {
-    border-color: var(--primary-color);
-}
-
-.org-card img {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    object-fit: cover;
-}
-
-.org-add {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--secondary-color);
-    color: var(--primary-color);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 24px;
-    font-weight: 300;
-}
-
-.org-card span {
-    font-size: 11px;
-    text-align: center;
-    color: var(--text-dark);
-}
-
-.donation-info-box {
-    background: white;
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: 12px;
-    margin-top: 12px;
-    font-size: 13px;
-    line-height: 1.6;
-    color: var(--text-dark);
-}
-
-.info-note {
-    font-size: 11px;
-    color: var(--text-light);
-    margin-top: 8px;
-    font-style: italic;
-    margin-bottom: 0;
-}
-
-.btn-block {
-    width: 100%;
-    margin-top: 20px;
-}
-
-/* responsivo */
+.saque-badge-pendente { background: #fef3c7; color: #b45309; }
+.saque-badge-estornado { background: #fee2e2; color: #b91c1c; }
+.info-note { font-size: 13px; color: var(--text-light); margin: 0; }
+.btn-block { width: 100%; margin-top: 20px; }
 @media (max-width: 968px) {
-    .saque-layout {
-        grid-template-columns: 1fr;
-    }
-    
-    .header-logo {
-        height: 40px;
-    }
-    
-    .saque-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 16px;
-    }
-    
-    .methods-grid {
-        grid-template-columns: 1fr;
-    }
+    .saque-layout { grid-template-columns: 1fr; }
 }
 </style>
-
-<script>
-function toggleDonationInfo() {
-    const box = document.getElementById('donationInfoBox');
-    box.style.display = box.style.display === 'none' ? 'block' : 'none';
-}
-
-function selecionarMetodo(btn, metodo) {
-    document.querySelectorAll('.method-card').forEach(m => m.classList.remove('active'));
-    btn.classList.add('active');
-    document.getElementById('metodo_selecionado').value = metodo;
-}
-</script>
 {% endblock %}

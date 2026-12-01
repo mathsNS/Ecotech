@@ -736,6 +736,76 @@ def criar_app() -> Flask:
             pontos=pontos
         )
 
+    @app.route('/empresa/pontos/novo', methods=['POST'])
+    def empresa_criar_ponto_web():
+        if not usuario_logado():
+            return redirect(url_for('login'))
+        usuario = dados_usuario()
+        if usuario['tipo'] != 'empresa':
+            flash('Apenas empresas podem cadastrar pontos de coleta.', 'error')
+            return redirect(url_for('dashboard'))
+        plano = buscar_plano(dados.buscar_plano_empresa(usuario['id'])) or {}
+        permite_multi = bool(plano.get('feature_flags', {}).get('multiplos_pontos', False))
+        if not permite_multi and dados.contar_pontos_ativos_empresa(usuario['id']) >= 1:
+            flash('Múltiplos pontos de coleta estão disponíveis no plano Enterprise.', 'error')
+            return redirect(url_for('empresa_pontos'))
+        try:
+            nome = request.form.get('nome', '').strip()
+            endereco = request.form.get('endereco', '').strip()
+            capacidade = float(str(request.form.get('capacidade_kg', '0')).replace(',', '.'))
+            lat = float(str(request.form.get('latitude', '-7.2131')).replace(',', '.'))
+            lng = float(str(request.form.get('longitude', '-39.3151')).replace(',', '.'))
+            servico_ponto.criar_para_empresa(usuario['id'], nome, endereco, lat, lng, capacidade)
+            flash('Ponto de coleta cadastrado com sucesso!', 'success')
+        except (ValueError, TypeError) as exc:
+            flash(str(exc), 'error')
+        return redirect(url_for('empresa_pontos'))
+
+    @app.route('/empresa/pontos/<id_ponto>/editar', methods=['POST'])
+    def empresa_editar_ponto_web(id_ponto):
+        if not usuario_logado():
+            return redirect(url_for('login'))
+        usuario = dados_usuario()
+        if usuario['tipo'] != 'empresa':
+            flash('Acesso não autorizado.', 'error')
+            return redirect(url_for('dashboard'))
+        try:
+            nome = request.form.get('nome', '').strip()
+            endereco = request.form.get('endereco', '').strip()
+            capacidade = float(str(request.form.get('capacidade_kg', '0')).replace(',', '.'))
+            lat = float(str(request.form.get('latitude', '-7.2131')).replace(',', '.'))
+            lng = float(str(request.form.get('longitude', '-39.3151')).replace(',', '.'))
+            servico_ponto.atualizar_da_empresa(
+                usuario['id'], id_ponto, nome, endereco, lat, lng, capacidade
+            )
+            flash('Ponto de coleta atualizado com sucesso!', 'success')
+        except (PermissionError, ValueError, TypeError) as exc:
+            flash(str(exc), 'error')
+        return redirect(url_for('empresa_pontos'))
+
+    @app.route('/empresa/pontos/<id_ponto>/atividade', methods=['POST'])
+    def empresa_atividade_ponto_web(id_ponto):
+        if not usuario_logado():
+            return redirect(url_for('login'))
+        usuario = dados_usuario()
+        if usuario['tipo'] != 'empresa':
+            flash('Acesso não autorizado.', 'error')
+            return redirect(url_for('dashboard'))
+        ativo = request.form.get('ativo', '0') in ('1', 'true', 'True', 'on')
+        try:
+            if ativo:
+                p_atual = dados.buscar_ponto_coleta(id_ponto)
+                plano = buscar_plano(dados.buscar_plano_empresa(usuario['id'])) or {}
+                permite_multi = bool(plano.get('feature_flags', {}).get('multiplos_pontos', False))
+                if p_atual and not p_atual['ativo'] and not permite_multi and dados.contar_pontos_ativos_empresa(usuario['id']) >= 1:
+                    flash('Múltiplos pontos de coleta estão disponíveis no plano Enterprise.', 'error')
+                    return redirect(url_for('empresa_pontos'))
+            servico_ponto.definir_atividade_da_empresa(usuario['id'], id_ponto, ativo)
+            flash('Status do ponto atualizado!', 'success')
+        except (PermissionError, ValueError) as exc:
+            flash(str(exc), 'error')
+        return redirect(url_for('empresa_pontos'))
+
     @app.route('/empresa/pontos')
     def empresa_pontos():
         """Painel de administração dos pontos de coleta da empresa."""
@@ -1339,7 +1409,7 @@ def criar_app() -> Flask:
         pontos = int(cidadao_row['pontos']) if cidadao_row and cidadao_row['pontos'] else 0
         saldo = round(pontos * servico_saque.TAXA_REAIS_POR_PONTO, 2) - sum(
             s['valor'] for s in servico_saque.listar_saques(usuario['id'])
-            if s.get('status') != 'cancelado'
+            if str(s.get('status') or '').lower() not in ('cancelado', 'estornado')
         )
         saldo = max(round(saldo, 2), 0.0)
         historico_saques = servico_saque.listar_saques(usuario['id'])
@@ -1348,11 +1418,18 @@ def criar_app() -> Flask:
             try:
                 valor_str = request.form.get('valor_saque', '0').replace('R$', '').replace(',', '.').strip()
                 valor = float(valor_str)
-                metodo = request.form.get('metodo', 'Pix')
+                titular = request.form.get('nome', usuario['nome']).strip() or usuario['nome']
+                chave_pix = request.form.get('chave_pix', '').strip()
 
                 resultado = servico_saque.solicitar_saque(
-                    usuario['id'], valor, metodo, saldo, titular=usuario['nome']
+                    usuario['id'], valor, 'Pix', saldo, titular=titular
                 )
+                if chave_pix and resultado.get('id'):
+                    with dados.conn:
+                        dados.conn.execute(
+                            "UPDATE saque SET chave_pix = ? WHERE id = ?",
+                            (chave_pix, resultado['id']),
+                        )
 
                 flash(
                     f'Saque de R$ {resultado["valor"]:.2f} solicitado com sucesso via {resultado["metodo"]}!',
@@ -1995,6 +2072,37 @@ def criar_app() -> Flask:
 
         return jsonify(resultado)
     
+    @app.route('/usuarios/novo', methods=['POST'])
+    def criar_usuario_admin_web():
+        """Cria usuário (cidadão, empresa ou administrador) pelo painel Web (apenas admin)."""
+        if not usuario_logado():
+            return redirect(url_for('login'))
+        usuario = dados_usuario()
+        if usuario['tipo'] != 'administrador':
+            flash('Acesso negado.', 'error')
+            return redirect(url_for('dashboard'))
+        tipo = request.form.get('tipo', '').strip().lower()
+        nome = request.form.get('nome', '').strip()
+        email = request.form.get('email', '').strip()
+        senha = request.form.get('senha', '').strip()
+        if tipo not in ('cidadao', 'empresa', 'administrador') or not nome or not email or len(senha) < 6:
+            flash('Preencha tipo, nome, e-mail e senha (mínimo 6 caracteres).', 'error')
+            return redirect(url_for('usuarios'))
+        try:
+            payload = {'nome': nome, 'email': email}
+            if tipo == 'cidadao':
+                payload['cpf'] = request.form.get('cpf', '').strip()
+            elif tipo == 'empresa':
+                payload['cnpj'] = request.form.get('cnpj', '').strip()
+                payload['razao_social'] = request.form.get('razao_social', nome).strip() or nome
+            else:
+                payload['nivel_acesso'] = int(request.form.get('nivel_acesso', '2') or 2)
+            servico_usuario.criar_usuario(tipo, payload, senha=senha)
+            flash(f'Usuário {nome} criado com sucesso!', 'success')
+        except (ValueError, TypeError) as exc:
+            flash(str(exc), 'error')
+        return redirect(url_for('usuarios'))
+
     @app.route('/usuarios/<id_usuario>/desativar', methods=['POST'])
     def desativar_usuario(id_usuario):
         """Desativar usuário (apenas admin)."""

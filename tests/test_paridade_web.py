@@ -1,0 +1,158 @@
+"""Testes de paridade Web: CRUD de pontos, criação de usuário Admin e limpeza do saque Pix."""
+
+import re
+import sqlite3
+
+from ecotech.infrastructure.web import criar_app
+
+
+def _criar_app(tmp_path, monkeypatch):
+    db_path = str(tmp_path / 'web_paridade.db')
+    orig_connect = sqlite3.connect
+    import ecotech.infrastructure.persistence.dados as dados_mod
+
+    monkeypatch.setattr(
+        dados_mod.sqlite3,
+        'connect',
+        lambda path, **kwargs: orig_connect(db_path, **kwargs),
+    )
+    monkeypatch.delenv('WERKZEUG_RUN_MAIN', raising=False)
+    monkeypatch.setenv('ECOTECH_SECRET_KEY', 'segredo-teste-web-paridade-32-ok')
+    monkeypatch.setenv('ECOTECH_JWT_SECRET', 'jwt-teste-web-paridade-32-ok-123')
+    app = criar_app()
+    app.config['TESTING'] = True
+    return app
+
+
+def _csrf(html: str) -> str:
+    m = re.search(r'name="_csrf_token"\s+value="([^"]+)"', html)
+    assert m, 'CSRF token nao encontrado'
+    return m.group(1)
+
+
+def _login_web(client, tipo, credencial, senha):
+    page = client.get('/login').get_data(as_text=True)
+    token = _csrf(page)
+    resp = client.post(
+        '/login',
+        data={
+            '_csrf_token': token,
+            'tipo': tipo,
+            'credencial': credencial,
+            'senha': senha,
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    return token
+
+
+def test_web_saque_limpo_sem_controles_mortos_e_registra_chave_pix(tmp_path, monkeypatch):
+    import ecotech.infrastructure.persistence.dados as dados_mod
+
+    app = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    db = dados_mod.Dados()
+    db.atualizar_pontos_cidadao('user-1', 4000)
+
+    _login_web(client, 'cidadao', '12345678909', 'cidadao123')
+    html = client.get('/saque').get_data(as_text=True)
+    assert 'Cartão de crédito' not in html
+    assert 'Doação (opcional)' not in html
+    assert 'Salvar informações' not in html
+    assert 'chave_pix' in html
+
+    token = _csrf(html)
+    resp = client.post(
+        '/saque',
+        data={
+            '_csrf_token': token,
+            'nome': 'Joao Silva',
+            'chave_pix': 'joao@pix.org',
+            'valor_saque': '15,00',
+        },
+        follow_redirects=True,
+    )
+    assert resp.status_code == 200
+    saque = db.conn.execute(
+        "SELECT metodo, chave_pix, valor FROM saque WHERE id_usuario = 'user-1' ORDER BY criado_em DESC LIMIT 1"
+    ).fetchone()
+    assert saque is not None
+    assert saque['metodo'] == 'Pix'
+    assert saque['chave_pix'] == 'joao@pix.org'
+    assert float(saque['valor']) == 15.0
+
+
+def test_web_crud_pontos_empresa_e_criacao_usuario_admin(tmp_path, monkeypatch):
+    import ecotech.infrastructure.persistence.dados as dados_mod
+
+    app = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    db = dados_mod.Dados()
+    db.atualizar_plano_empresa('user-2', 'enterprise')
+
+    token_emp = _login_web(client, 'empresa', '11222333000181', 'empresa123')
+    criado = client.post(
+        '/empresa/pontos/novo',
+        data={
+            '_csrf_token': token_emp,
+            'nome': 'Ponto Web Filial',
+            'endereco': 'Av Central, 500',
+            'capacidade_kg': '350',
+            'latitude': '-7.21',
+            'longitude': '-39.31',
+        },
+        follow_redirects=True,
+    )
+    assert criado.status_code == 200
+    ponto = db.conn.execute(
+        "SELECT id, nome, ativo FROM ponto_coleta WHERE nome = 'Ponto Web Filial'"
+    ).fetchone()
+    assert ponto is not None
+
+    client.post(
+        f'/empresa/pontos/{ponto["id"]}/editar',
+        data={
+            '_csrf_token': token_emp,
+            'nome': 'Ponto Web Editado',
+            'endereco': 'Av Central, 501',
+            'capacidade_kg': '400',
+            'latitude': '-7.21',
+            'longitude': '-39.31',
+        },
+        follow_redirects=True,
+    )
+    assert db.conn.execute(
+        "SELECT nome FROM ponto_coleta WHERE id = ?", (ponto['id'],)
+    ).fetchone()['nome'] == 'Ponto Web Editado'
+
+    client.post(
+        f'/empresa/pontos/{ponto["id"]}/atividade',
+        data={'_csrf_token': token_emp, 'ativo': '0'},
+        follow_redirects=True,
+    )
+    assert db.conn.execute(
+        "SELECT ativo FROM ponto_coleta WHERE id = ?", (ponto['id'],)
+    ).fetchone()['ativo'] == 0
+
+    # Admin cria novo administrador na Web
+    client.get('/logout')
+    token_adm = _login_web(client, 'administrador', 'admin@ecotech.com', 'admin123')
+    resp_adm = client.post(
+        '/usuarios/novo',
+        data={
+            '_csrf_token': token_adm,
+            'tipo': 'administrador',
+            'nome': 'Admin Auditor Web',
+            'email': 'auditor.web@ecotech.com',
+            'senha': 'senhaSegura123',
+            'nivel_acesso': '2',
+        },
+        follow_redirects=True,
+    )
+    assert resp_adm.status_code == 200
+    novo_adm = db.conn.execute(
+        "SELECT tipo, nome FROM usuario WHERE email = 'auditor.web@ecotech.com'"
+    ).fetchone()
+    assert novo_adm is not None
+    assert novo_adm['tipo'] == 'administrador'
