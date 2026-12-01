@@ -93,10 +93,16 @@ class CompanyRepository {
         .toList();
   }
 
-  Future<AceiteOportunidadeData> aceitarOportunidade(String id) async =>
-      AceiteOportunidadeData.fromJson(
-        await _request('POST', '/api/v1/empresa/oportunidades/$id/aceitar'),
-      );
+  Future<AceiteOportunidadeData> aceitarOportunidade(
+    String id, {
+    double? valorProposto,
+  }) async => AceiteOportunidadeData.fromJson(
+    await _request(
+      'POST',
+      '/api/v1/empresa/oportunidades/$id/aceitar',
+      data: valorProposto == null ? null : {'valor_proposto': valorProposto},
+    ),
+  );
 
   Future<void> recusarOportunidade(String id, {String motivo = ''}) async =>
       _request(

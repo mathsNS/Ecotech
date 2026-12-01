@@ -171,6 +171,18 @@ class _OportunidadeCardState extends ConsumerState<_OportunidadeCard> {
                   value: AppFormatters.dataHoraTexto(item.expiraEm),
                   destaque: true,
                 ),
+                if (item.pisoMinimoReais > 0)
+                  _InfoLinha(
+                    icon: Icons.payments_outlined,
+                    label: 'Piso mínimo ao cidadão',
+                    value: AppFormatters.moeda(item.pisoMinimoReais),
+                  ),
+                if (item.taxaFixaReais > 0)
+                  _InfoLinha(
+                    icon: Icons.receipt_long_outlined,
+                    label: 'Taxa fixa EcoTech',
+                    value: AppFormatters.moeda(item.taxaFixaReais),
+                  ),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -243,12 +255,26 @@ class _OportunidadeCardState extends ConsumerState<_OportunidadeCard> {
     );
   }
 
+  Future<double?> _coletarValorProposto() => showModalBottomSheet<double>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _PropostaPreContatoSheet(oportunidade: widget.oportunidade),
+  );
+
   Future<void> _aceitar() async {
+    double? valorProposto;
+    if (widget.oportunidade.pisoMinimoReais > 0) {
+      valorProposto = await _coletarValorProposto();
+      if (valorProposto == null || !mounted) return;
+    }
     setState(() => _processando = true);
     try {
       final aceite = await ref
           .read(companyRepositoryProvider)
-          .aceitarOportunidade(widget.oportunidade.id);
+          .aceitarOportunidade(
+            widget.oportunidade.id,
+            valorProposto: valorProposto,
+          );
       ref.invalidate(oportunidadesEmpresaProvider);
       ref.invalidate(dashboardControllerProvider);
       if (!mounted) return;
@@ -300,7 +326,8 @@ class _OportunidadeCardState extends ConsumerState<_OportunidadeCard> {
                   child: Text(
                     'Contato: ${aceite.nomeContato}\n'
                     'Endereço: ${aceite.endereco}\n'
-                    'Agendamento: ${AppFormatters.dataHoraTexto(aceite.dataAgendamento)}',
+                    'Agendamento: ${AppFormatters.dataHoraTexto(aceite.dataAgendamento)}'
+                    '${aceite.valorPropostoReais != null ? '\nProposta registrada: ${AppFormatters.moeda(aceite.valorPropostoReais!)}' : ''}',
                     style: const TextStyle(height: 1.55),
                   ),
                 ),
@@ -494,4 +521,110 @@ class _InfoLinha extends StatelessWidget {
       },
     ),
   );
+}
+
+class _PropostaPreContatoSheet extends StatefulWidget {
+  const _PropostaPreContatoSheet({required this.oportunidade});
+
+  final OportunidadeData oportunidade;
+
+  @override
+  State<_PropostaPreContatoSheet> createState() =>
+      _PropostaPreContatoSheetState();
+}
+
+class _PropostaPreContatoSheetState extends State<_PropostaPreContatoSheet> {
+  late final TextEditingController _controller;
+  String? _erroLocal;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: widget.oportunidade.pisoMinimoReais
+          .toStringAsFixed(2)
+          .replaceAll('.', ','),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final item = widget.oportunidade;
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(20, 8, 20, inset + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Proposta pré-contato',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Informe o valor estimado de repasse ao cidadão antes de liberar o contato. '
+              'Piso mínimo: ${AppFormatters.moeda(item.pisoMinimoReais)}'
+              '${item.taxaFixaReais > 0 ? ' · Taxa fixa: ${AppFormatters.moeda(item.taxaFixaReais)}' : ''}.',
+              style: const TextStyle(fontSize: 13, color: AppColors.textLight),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              key: const Key('proposta_valor_input'),
+              controller: _controller,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: InputDecoration(
+                labelText: 'Valor proposto ao cidadão (R\$)',
+                prefixText: 'R\$ ',
+                errorText: _erroLocal,
+              ),
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancelar'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    key: const Key('proposta_confirmar_btn'),
+                    onPressed: () {
+                      final parsed = double.tryParse(
+                        _controller.text.trim().replaceAll(',', '.'),
+                      );
+                      if (parsed == null ||
+                          parsed + 0.001 < item.pisoMinimoReais) {
+                        setState(() {
+                          _erroLocal =
+                              'Informe ao menos ${AppFormatters.moeda(item.pisoMinimoReais)}.';
+                        });
+                        return;
+                      }
+                      Navigator.pop(context, parsed);
+                    },
+                    child: const Text('Confirmar e aceitar'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

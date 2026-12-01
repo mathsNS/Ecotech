@@ -20,8 +20,10 @@ class _Auth extends AuthController {
 
 class _Repository extends CompanyRepository {
   @override
-  Future<AceiteOportunidadeData> aceitarOportunidade(String id) async =>
-      const AceiteOportunidadeData(
+  Future<AceiteOportunidadeData> aceitarOportunidade(
+    String id, {
+    double? valorProposto,
+  }) async => const AceiteOportunidadeData(
         solicitacaoId: 'coleta-1',
         endereco: 'Rua privada',
         nomeContato: 'Contato privado',

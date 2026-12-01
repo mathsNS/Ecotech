@@ -170,6 +170,9 @@ class OportunidadeData {
     required this.categorias,
     required this.pesoEstimadoKg,
     required this.agendadaPara,
+    this.classePreco = '',
+    this.pisoMinimoReais = 0,
+    this.taxaFixaReais = 0,
   });
 
   factory OportunidadeData.fromJson(Map<String, dynamic> json) {
@@ -186,6 +189,9 @@ class OportunidadeData {
           .toList(),
       pesoEstimadoKg: _double(dados['peso_estimado_kg']),
       agendadaPara: dados['agendada_para'] as String? ?? '',
+      classePreco: json['classe_preco'] as String? ?? '',
+      pisoMinimoReais: _double(json['piso_minimo_reais']),
+      taxaFixaReais: _double(json['taxa_fixa_reais']),
     );
   }
 
@@ -198,6 +204,9 @@ class OportunidadeData {
   final List<String> categorias;
   final double pesoEstimadoKg;
   final String agendadaPara;
+  final String classePreco;
+  final double pisoMinimoReais;
+  final double taxaFixaReais;
 }
 
 class AceiteOportunidadeData {
@@ -206,18 +215,25 @@ class AceiteOportunidadeData {
     required this.endereco,
     required this.nomeContato,
     required this.dataAgendamento,
+    this.valorPropostoReais,
   });
 
-  factory AceiteOportunidadeData.fromJson(Map<String, dynamic> json) =>
-      AceiteOportunidadeData(
-        solicitacaoId: json['solicitacao_id'] as String,
-        endereco: json['endereco_coleta'] as String? ?? '',
-        nomeContato: json['nome_contato'] as String? ?? '',
-        dataAgendamento: json['data_agendamento'] as String? ?? '',
-      );
+  factory AceiteOportunidadeData.fromJson(Map<String, dynamic> json) {
+    final proposta = json['proposta'] as Map?;
+    return AceiteOportunidadeData(
+      solicitacaoId: json['solicitacao_id'] as String,
+      endereco: json['endereco_coleta'] as String? ?? '',
+      nomeContato: json['nome_contato'] as String? ?? '',
+      dataAgendamento: json['data_agendamento'] as String? ?? '',
+      valorPropostoReais: proposta == null
+          ? null
+          : _double(proposta['valor_proposto_reais']),
+    );
+  }
 
   final String solicitacaoId;
   final String endereco;
   final String nomeContato;
   final String dataAgendamento;
+  final double? valorPropostoReais;
 }
