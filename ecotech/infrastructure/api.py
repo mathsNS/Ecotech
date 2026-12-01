@@ -607,6 +607,16 @@ def criar_blueprint_api_v1(
                 f'/api/v1/solicitacoes/{solicitacao.id}/fotos/{raw["foto_entrega_id"]}'
                 if raw['foto_entrega_id'] else None
             ),
+            'alerta_subfaturamento': bool(raw['alerta_subfaturamento']),
+            'motivo_subfaturamento': raw['motivo_subfaturamento'],
+            'valor_proposta_aceita_reais': (
+                round(int(raw['valor_proposta_aceita_centavos']) / 100.0, 2)
+                if raw['valor_proposta_aceita_centavos'] is not None else None
+            ),
+            'taxa_fixa_snapshot_reais': (
+                round(int(raw['taxa_fixa_snapshot_centavos']) / 100.0, 2)
+                if raw['taxa_fixa_snapshot_centavos'] is not None else None
+            ),
             'motivo_cancelamento': raw['motivo_cancelamento'],
             'redespachos_count': int(raw['redespachos_count'] or 0),
             'noshow_count': int(raw['noshow_count'] or 0),
@@ -1135,6 +1145,12 @@ def criar_blueprint_api_v1(
                 valor_avaliado_reais=valor_total,
                 peso_kg=solicitacao.calcular_peso_total(),
                 bonus_pontos=bonus,
+            )
+        if entrega_criada and empresa_id and valor_total > 0:
+            dados.avaliar_subfaturamento_e_penalizar(
+                solicitacao_id=solicitacao.id,
+                empresa_id=empresa_id,
+                valor_final_reais=valor_total,
             )
         return empresa_id, plano
 
@@ -2232,11 +2248,18 @@ def criar_blueprint_api_v1(
         servico_despacho.processar_ofertas_expiradas()
         ofertas = servico_despacho.listar_ofertas_ativas(empresa_id)
         itens = []
+        plano_emp = dados.buscar_plano_empresa(empresa_id)
         for oferta in ofertas:
             base = servico_base.buscar(oferta['base_operacional_id'])
+            calc = dados.calcular_piso_e_taxa_solicitacao(
+                oferta['solicitacao_id'], plano=plano_emp
+            )
             itens.append({
                 **oferta,
                 'base_nome': base.nome if base else '',
+                'classe_preco': calc['classe'],
+                'piso_minimo_reais': calc['piso_minimo_reais'],
+                'taxa_fixa_reais': calc['taxa_fixa_reais'],
             })
         return jsonify({'oportunidades': itens, 'total': len(itens)})
 
@@ -2249,6 +2272,15 @@ def criar_blueprint_api_v1(
         if bloqueio:
             return bloqueio
         try:
+            payload = request.get_json(silent=True) or {}
+            proposta_res = None
+            if payload.get('valor_proposto') not in (None, ''):
+                proposta_val = float(
+                    str(payload.get('valor_proposto')).replace(',', '.')
+                )
+                proposta_res = dados.registrar_proposta_oferta(
+                    oferta_id, request.usuario_token['sub'], proposta_val
+                )
             aceita = servico_despacho.aceitar(
                 oferta_id, request.usuario_token['sub']
             )
@@ -2270,12 +2302,15 @@ def criar_blueprint_api_v1(
                 'endereco_coleta': aceita['endereco_coleta'],
                 'nome_contato': aceita['nome_contato'],
                 'data_agendamento': aceita['data_agendamento'],
+                'proposta': proposta_res,
             })
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
         except TimeoutError as exc:
             return jsonify({'erro': str(exc)}), 410
-        except (RuntimeError, ValueError) as exc:
+        except (TypeError, ValueError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+        except RuntimeError as exc:
             return jsonify({'erro': str(exc)}), 409
 
     @bp.route(
@@ -2933,6 +2968,61 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': str(exc)}), 404
         except ValueError as exc:
             return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/admin/pisos-classe', methods=['GET'])
+    @requer_autenticacao_api
+    def admin_pisos_classe_api():
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        return jsonify({'classes': dados.listar_pisos_classe()})
+
+    @bp.route('/admin/pisos-classe/<classe>', methods=['PATCH'])
+    @requer_autenticacao_api
+    def admin_atualizar_piso_classe_api(classe):
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        payload = request.get_json(silent=True) or {}
+        try:
+            res = dados.atualizar_piso_classe(
+                classe=classe,
+                piso_reais_por_kg=float(str(payload.get('piso_reais_por_kg', '')).replace(',', '.')),
+                taxa_fixa_reais=float(str(payload.get('taxa_fixa_reais', '')).replace(',', '.')),
+            )
+            return jsonify(res)
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        except (TypeError, ValueError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+
+    @bp.route('/admin/subfaturamento', methods=['GET'])
+    @requer_autenticacao_api
+    def admin_subfaturamento_api():
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        apenas_abertos = request.args.get('todos', '0') != '1'
+        rows = dados.listar_alertas_subfaturamento(apenas_abertos=apenas_abertos)
+        return jsonify({
+            'alertas': [
+                {
+                    'id': r['id'],
+                    'solicitacao_id': r['solicitacao_id'],
+                    'empresa_id': r['empresa_id'],
+                    'empresa_nome': r['empresa_nome'],
+                    'classe': r['classe'],
+                    'valor_proposto_reais': round(int(r['valor_proposto_centavos']) / 100.0, 2),
+                    'valor_final_reais': round(int(r['valor_final_centavos']) / 100.0, 2),
+                    'mediana_classe_reais': round(int(r['mediana_classe_centavos']) / 100.0, 2),
+                    'motivo': r['motivo'],
+                    'resolvido': bool(r['resolvido']),
+                    'criado_em': r['criado_em'],
+                }
+                for r in rows
+            ],
+            'total': len(rows),
+        })
 
     @bp.route('/admin/saques', methods=['GET'])
     @requer_autenticacao_api
