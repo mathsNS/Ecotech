@@ -42,6 +42,7 @@ from ..application.services import (
     ServicoSaque,
     ServicoUsuario,
 )
+from .notificacoes_externas import DespachanteNotificacoesExternas
 from .pdf import gerar_mtr
 from .persistence.lgpd_repo import (
     VERSAO_PRIVACIDADE_ATUAL,
@@ -136,6 +137,7 @@ def criar_blueprint_api_v1(
         servico_descarte=servico_descarte,
         servico_despacho=servico_despacho,
     )
+    notificador_externo = DespachanteNotificacoesExternas()
 
     @bp.before_request
     def _verificar_usuario_ativo_api():
@@ -1363,6 +1365,10 @@ def criar_blueprint_api_v1(
             }), 429
         _registrar_tentativa(chave_rl)
         emitido = dados.criar_token_reset_senha(email)
+        if emitido:
+            notificador_externo.notificar_recuperacao_senha(
+                email, emitido['token']
+            )
         resposta = {
             'ok': True,
             'mensagem': (
@@ -1977,6 +1983,11 @@ def criar_blueprint_api_v1(
                 agora=agora,
             )
             servico_descarte._sincronizar_solicitacoes_com_banco()
+            u_cid = dados.buscar_usuario(solicitacao.usuario.id)
+            if u_cid and u_cid['email']:
+                notificador_externo.notificar_coleta_confirmada(
+                    u_cid['email'], solicitacao.id, peso_val
+                )
             return jsonify(res)
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
@@ -3201,6 +3212,18 @@ def criar_blueprint_api_v1(
                 protocolo=str(payload.get('protocolo') or ''),
                 motivo=str(payload.get('motivo') or ''),
             )
+            if res.get('status') == 'pago':
+                s_row = dados.conn.execute(
+                    "SELECT id_usuario, valor FROM saque WHERE id = ?",
+                    (saque_id,),
+                ).fetchone()
+                u_row = dados.buscar_usuario(s_row['id_usuario']) if s_row else None
+                if u_row and u_row['email']:
+                    notificador_externo.notificar_saque_pago(
+                        u_row['email'],
+                        float(s_row['valor'] or 0),
+                        str(res.get('comprovante_protocolo') or ''),
+                    )
             return jsonify(res)
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
@@ -3488,6 +3511,19 @@ def criar_blueprint_api_v1(
                 motivo=str(payload.get('motivo') or ''),
             )
             servico_descarte._sincronizar_solicitacoes_com_banco()
+            if res.get('status_peso') == 'em_disputa':
+                s_raw = dados.buscar_solicitacao(solicitacao_id)
+                emp_id = s_raw['empresa_responsavel_id'] if s_raw else None
+                if not emp_id and s_raw and s_raw['id_ponto_coleta']:
+                    p_row = dados.buscar_ponto_coleta(s_raw['id_ponto_coleta'])
+                    emp_id = p_row['id_empresa'] if p_row else None
+                u_emp = dados.buscar_usuario(emp_id) if emp_id else None
+                if u_emp and u_emp['email']:
+                    notificador_externo.notificar_disputa_peso(
+                        u_emp['email'],
+                        solicitacao_id,
+                        str(payload.get('motivo') or ''),
+                    )
             return jsonify(res)
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
