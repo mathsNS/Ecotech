@@ -28,7 +28,7 @@ def dados(tmp_path, monkeypatch):
 
 
 def test_banco_vazio_sobe_na_versao_atual(dados):
-    assert dados.buscar_versao_schema() == 21
+    assert dados.buscar_versao_schema() == 22
     aplicadas = dados.conn.execute(
         "SELECT versao, nome FROM schema_migration ORDER BY versao"
     ).fetchall()
@@ -54,6 +54,7 @@ def test_banco_vazio_sobe_na_versao_atual(dados):
         (19, 'sessao_revogacao_reset'),
         (20, 'ledger_financeiro_saques'),
         (21, 'anticonluio_proposta_ranking'),
+        (22, 'cadastro_operacional_mtr'),
     ]
 
 
@@ -63,7 +64,7 @@ def test_reexecutar_migrations_e_idempotente(dados):
     total = dados.conn.execute(
         "SELECT COUNT(*) FROM schema_migration"
     ).fetchone()[0]
-    assert total == 21
+    assert total == 22
 
 
 def test_migration_cria_estruturas_de_elegibilidade(dados):
@@ -133,7 +134,7 @@ def test_colunas_legadas_sao_adicionadas_sem_ocultar_erros(tmp_path, monkeypatch
         row['name'] for row in repositorio.conn.execute("PRAGMA table_info(usuario)")
     }
     assert 'password_hash' in colunas
-    assert repositorio.buscar_versao_schema() == 21
+    assert repositorio.buscar_versao_schema() == 22
 
 
 def test_migration_adiciona_ano_de_fabricacao_ao_dispositivo(dados):

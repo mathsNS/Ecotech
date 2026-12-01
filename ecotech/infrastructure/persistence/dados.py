@@ -15,9 +15,10 @@ from .entrega_antifraude_repo import AntifraudeEntregaRepoMixin
 from .sessao_repo import SessaoSegurancaRepoMixin
 from .ledger_repo import LedgerFinanceiroRepoMixin
 from .anticonluio_repo import AnticonluioRepoMixin
+from .mtr_operacional_repo import CadastroOperacionalMtrRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, RepositorioBase):
+class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, CadastroOperacionalMtrRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):

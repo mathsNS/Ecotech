@@ -23,6 +23,7 @@ from .v018_antifraude_entrega import aplicar as aplicar_v018
 from .v019_sessao_revogacao_reset import aplicar as aplicar_v019
 from .v020_ledger_financeiro_saques import aplicar as aplicar_v020
 from .v021_anticonluio_proposta_ranking import aplicar as aplicar_v021
+from .v022_cadastro_operacional_mtr import aplicar as aplicar_v022
 
 
 MIGRATIONS = (
@@ -47,6 +48,7 @@ MIGRATIONS = (
     (19, "sessao_revogacao_reset", aplicar_v019),
     (20, "ledger_financeiro_saques", aplicar_v020),
     (21, "anticonluio_proposta_ranking", aplicar_v021),
+    (22, "cadastro_operacional_mtr", aplicar_v022),
 )
 
 

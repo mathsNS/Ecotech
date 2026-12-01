@@ -15,20 +15,31 @@ COR_VERDE   = (29, 133, 77)    # #1D854D
 COR_CINZA   = (71, 85, 105)    # cinza texto
 COR_CLARO   = (241, 245, 249)  # fundo linhas alternadas
 COR_BORDER  = (203, 213, 225)  # bordas
+COR_ALERTA  = (180, 83, 9)     # ambar rascunho
+COR_ALERTA_BG = (254, 243, 199)
 PRETO       = (15, 23, 42)
 
 
-def gerar_mtr(sol) -> bytes:
+def _txt(valor) -> str:
+    """Garante string segura para codificação latin-1 do FPDF Helvetica."""
+    texto = str(valor if valor is not None else '')
+    return texto.encode('latin-1', 'replace').decode('latin-1')
+
+
+def gerar_mtr(
+    sol,
+    cadastro_operacional: dict | None = None,
+    prontidao_mtr: dict | None = None,
+    protocolo_sinir: str | None = None,
+) -> bytes:
     """
     Gera um PDF de Manifesto de Transporte de Resíduos (MTR) para a
     solicitação de descarte informada.
-
-    Args:
-        sol: instância de SolicitacaoDescarte com dados completos.
-
-    Returns:
-        Bytes do PDF gerado.
     """
+    cad = cadastro_operacional or getattr(sol, '_mtr_cadastro_operacional', None) or {}
+    pront = prontidao_mtr or getattr(sol, '_mtr_prontidao', None)
+    proto = protocolo_sinir or getattr(sol, '_mtr_protocolo_sinir', None)
+
     pdf = FPDF(orientation="P", unit="mm", format="A4")
     pdf.set_auto_page_break(auto=True, margin=20)
     pdf.add_page()
@@ -60,6 +71,37 @@ def gerar_mtr(sol) -> bytes:
     numero_mtr = f"MTR-{sol.id[:8].upper()}"
     data_emissao = datetime.now().strftime("%d/%m/%Y %H:%M")
     _cabecalho_info(pdf, numero_mtr, data_emissao)
+
+    if pront is not None:
+        if proto:
+            _faixa_status_mtr(
+                pdf,
+                f"MTR EMITIDO - PROTOCOLO SINIR: {_txt(proto)}",
+                "",
+                alerta=False,
+            )
+        elif pront.get('pronto'):
+            _faixa_status_mtr(
+                pdf,
+                "MTR PRONTO PARA EMISSAO FORMAL (CADASTRO OPERACIONAL COMPLETO)",
+                "Registre o protocolo SINIR apos o protocolo no orgao ambiental.",
+                alerta=False,
+            )
+        else:
+            pend = '; '.join(_txt(p) for p in (pront.get('pendencias') or [])[:4])
+            _faixa_status_mtr(
+                pdf,
+                "MTR RASCUNHO - PENDENCIAS CADASTRAIS PARA EMISSAO FORMAL",
+                f"Pendencias: {pend}" if pend else "Complete o cadastro operacional da empresa.",
+                alerta=True,
+            )
+    elif proto:
+        _faixa_status_mtr(
+            pdf,
+            f"MTR EMITIDO - PROTOCOLO SINIR: {_txt(proto)}",
+            "",
+            alerta=False,
+        )
 
     pdf.ln(4)
     _linha_divisor(pdf)
@@ -156,10 +198,35 @@ def gerar_mtr(sol) -> bytes:
     razao_empresa = empresa.get('razao_social') or empresa.get('nome') or (sol.ponto_coleta.nome if sol.ponto_coleta else 'Nao definido')
     cnpj_empresa = empresa.get('cnpj') or 'Nao cadastrado'
     endereco_operacional = base.get('endereco') or (sol.ponto_coleta.endereco if sol.ponto_coleta else 'Nao cadastrado')
-    _caixa_parte(pdf, "TRANSPORTADOR", razao_empresa, cnpj_empresa, endereco_operacional,
-                 empresa.get('email') or 'Nao cadastrado', "Motorista: ____________________  Placa: ______________")
-    _caixa_parte(pdf, "RECEPTOR / DESTINADOR", razao_empresa, cnpj_empresa, endereco_operacional,
-                 empresa.get('email') or 'Nao cadastrado', "Licenca ambiental: ______________________________")
+    contato_empresa = cad.get('telefone_operacional') or empresa.get('email') or 'Nao cadastrado'
+
+    frota = cad.get('frota') or []
+    motoristas = cad.get('motoristas') or []
+    placa = (frota[0].get('placa') if frota and isinstance(frota[0], dict) else '') or ''
+    motorista = (motoristas[0].get('nome') if motoristas and isinstance(motoristas[0], dict) else '') or ''
+    compl_transp = (
+        f"Motorista: {_txt(motorista)}  |  Placa: {_txt(placa)}"
+        if motorista or placa
+        else "Motorista: [PENDENTE CADASTRO]  |  Placa: [PENDENTE]"
+    )
+
+    dest_nome = cad.get('destinador_nome') or razao_empresa
+    dest_cnpj = cad.get('destinador_cnpj') or cnpj_empresa
+    lic_num = cad.get('destinador_licenca') or cad.get('licenca_ambiental_numero') or ''
+    lic_val = cad.get('licenca_ambiental_validade') or ''
+    resp_tec = cad.get('responsavel_tecnico') or ''
+    compl_dest = (
+        f"Licenca ambiental: {_txt(lic_num)}"
+        + (f" (Val: {_txt(lic_val)})" if lic_val else "")
+        + (f" | Resp. Tec.: {_txt(resp_tec)}" if resp_tec else "")
+        if lic_num
+        else "Licenca ambiental: [PENDENTE CADASTRO OPERACIONAL]"
+    )
+
+    _caixa_parte(pdf, "TRANSPORTADOR", _txt(razao_empresa), _txt(cnpj_empresa), _txt(endereco_operacional),
+                 _txt(contato_empresa), compl_transp)
+    _caixa_parte(pdf, "RECEPTOR / DESTINADOR", _txt(dest_nome), _txt(dest_cnpj), _txt(endereco_operacional),
+                 _txt(contato_empresa), compl_dest)
 
     # ------------------------------------------------------------------ #
     # SEÇÃO 6 — DECLARAÇÃO E ASSINATURAS
@@ -236,6 +303,29 @@ def _cabecalho_info(pdf: FPDF, numero_mtr: str, data_emissao: str):
 def _linha_divisor(pdf: FPDF):
     pdf.set_draw_color(*COR_BORDER)
     pdf.line(12, pdf.get_y(), 198, pdf.get_y())
+
+
+def _faixa_status_mtr(pdf: FPDF, titulo: str, detalhe: str, alerta: bool):
+    y = pdf.get_y()
+    altura = 12 if detalhe else 8
+    if alerta:
+        pdf.set_fill_color(*COR_ALERTA_BG)
+        pdf.set_draw_color(*COR_ALERTA)
+        pdf.set_text_color(*COR_ALERTA)
+    else:
+        pdf.set_fill_color(236, 253, 245)
+        pdf.set_draw_color(*COR_VERDE)
+        pdf.set_text_color(*COR_VERDE)
+    pdf.rect(12, y, 186, altura, style="FD")
+    pdf.set_xy(14, y + 1.5)
+    pdf.set_font("Helvetica", "B", 8)
+    pdf.cell(182, 4, _txt(titulo)[:96], ln=True)
+    if detalhe:
+        pdf.set_x(14)
+        pdf.set_font("Helvetica", "", 7)
+        pdf.cell(182, 4, _txt(detalhe)[:115], ln=True)
+    pdf.set_text_color(*PRETO)
+    pdf.set_y(y + altura + 2)
 
 
 def _titulo_secao(pdf: FPDF, titulo: str):
