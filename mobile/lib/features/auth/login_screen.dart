@@ -394,11 +394,18 @@ class _RecuperarSenhaSheetState extends ConsumerState<_RecuperarSenhaSheet> {
     try {
       final resp = await ref.read(authRepositoryProvider).esqueciSenha(email);
       if (!mounted) return;
+      final devToken = resp['reset_token_dev'] as String?;
+      if (devToken != null && devToken.isNotEmpty) {
+        _token.text = devToken;
+      }
+      final msgBase =
+          resp['mensagem'] as String? ??
+          'Instruções enviadas se o e-mail estiver cadastrado.';
       setState(() {
         _etapaCodigo = true;
-        _aviso =
-            resp['mensagem'] as String? ??
-            'Instruções enviadas se o e-mail estiver cadastrado.';
+        _aviso = (devToken != null && devToken.isNotEmpty)
+            ? '$msgBase\nCódigo (ambiente dev): $devToken'
+            : msgBase;
       });
     } catch (error) {
       if (mounted) {

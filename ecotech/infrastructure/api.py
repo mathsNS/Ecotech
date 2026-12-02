@@ -1366,9 +1366,18 @@ def criar_blueprint_api_v1(
         _registrar_tentativa(chave_rl)
         emitido = dados.criar_token_reset_senha(email)
         if emitido:
-            notificador_externo.notificar_recuperacao_senha(
+            enviado_smtp = notificador_externo.notificar_recuperacao_senha(
                 email, emitido['token']
             )
+            em_producao = current_app.config.get(
+                'ECOTECH_ENV', 'development'
+            ) in ('production', 'producao', 'prod')
+            if not enviado_smtp and not em_producao:
+                current_app.logger.warning(
+                    '[DEV] Codigo de recuperacao para %s: %s',
+                    email,
+                    emitido['token'],
+                )
         resposta = {
             'ok': True,
             'mensagem': (
@@ -1376,7 +1385,10 @@ def criar_blueprint_api_v1(
                 'para redefinicao de senha.'
             ),
         }
-        if emitido and (current_app.testing or current_app.debug):
+        em_dev = current_app.config.get('ECOTECH_ENV', 'development') not in (
+            'production', 'producao', 'prod',
+        )
+        if emitido and (current_app.testing or current_app.debug or em_dev):
             resposta['reset_token_dev'] = emitido['token']
             resposta['expira_em'] = emitido['expira_em']
         return jsonify(resposta)
