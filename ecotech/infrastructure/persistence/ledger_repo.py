@@ -389,17 +389,23 @@ class LedgerFinanceiroRepoMixin:
             raise
 
     def listar_saques_admin(self, status: str | None = None):
+        iso_data = self._expr_iso_data('s.data')
+        ord_expr = (
+            f"REPLACE(COALESCE(NULLIF(TRIM(s.criado_em), ''), "
+            f"{iso_data} || CASE WHEN TRIM(COALESCE(s.hora, '')) != '' "
+            f"THEN ' ' || TRIM(s.hora) ELSE '' END), 'T', ' ')"
+        )
         if status:
-            return self.conn.execute("""
+            return self.conn.execute(f"""
                 SELECT s.*, u.nome AS usuario_nome, u.email AS usuario_email
                 FROM saque s
                 JOIN usuario u ON u.id = s.id_usuario
                 WHERE LOWER(s.status) = ?
-                ORDER BY COALESCE(s.criado_em, s.data) DESC, s.rowid DESC
+                ORDER BY {ord_expr} DESC, s.rowid DESC
             """, (status.strip().lower(),)).fetchall()
-        return self.conn.execute("""
+        return self.conn.execute(f"""
             SELECT s.*, u.nome AS usuario_nome, u.email AS usuario_email
             FROM saque s
             JOIN usuario u ON u.id = s.id_usuario
-            ORDER BY COALESCE(s.criado_em, s.data) DESC, s.rowid DESC
+            ORDER BY {ord_expr} DESC, s.rowid DESC
         """).fetchall()

@@ -45,13 +45,13 @@ class InconsistenciasAdminRepoMixin:
                 'chave_pix': r['chave_pix'] or '',
                 'data_solicitacao': r['criado_em'] or r['data'] or '',
             }
-            for r in self.conn.execute("""
+            for r in self.conn.execute(f"""
                 SELECT s.id, s.id_usuario, u.nome AS usuario_nome, s.valor,
                        s.metodo, s.titular, s.chave_pix, s.data, s.criado_em
                 FROM saque s
                 LEFT JOIN usuario u ON u.id = s.id_usuario
                 WHERE LOWER(s.status) = 'pendente'
-                ORDER BY s.criado_em DESC, s.data DESC
+                ORDER BY REPLACE(COALESCE(NULLIF(TRIM(s.criado_em), ''), {self._expr_iso_data('s.data')}), 'T', ' ') DESC, s.rowid DESC
                 LIMIT 50
             """).fetchall()
         ]

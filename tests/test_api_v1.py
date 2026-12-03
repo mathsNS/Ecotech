@@ -720,7 +720,9 @@ def test_agenda_chat_notificacoes_e_badges_mobile(client):
     )
     assert agenda.status_code == 200, agenda.get_json()
     assert agenda.get_json()['acoes']['pode_aceitar'] is True, agenda.get_json()
-    inicio = datetime.now() + timedelta(days=3)
+    inicio = (datetime.now() + timedelta(days=3)).replace(hour=10, minute=0, second=0, microsecond=0)
+    while inicio.weekday() >= 5:
+        inicio += timedelta(days=1)
     proposta = client.post(
         f'/api/v1/solicitacoes/{solicitacao_id}/agendamento/propor',
         headers=empresa,

@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 class SessaoSegurancaRepoMixin:
     """Persistência de refresh tokens com rotação, token_version e reset de senha."""
 
     REFRESH_TOKEN_DIAS = 30
-    RESET_SENHA_MINUTOS = 30
+    RESET_SENHA_MINUTOS = 15
 
     @staticmethod
     def _hash_token_opaco(raw_token: str) -> str:
@@ -185,8 +186,17 @@ class SessaoSegurancaRepoMixin:
         ).replace(microsecond=0)
         agora_iso = agora_dt.isoformat(timespec='seconds')
         expira_iso = (agora_dt + timedelta(minutes=minutos)).isoformat(timespec='seconds')
-        raw = secrets.token_urlsafe(32)
+        raw = f"{secrets.randbelow(1_000_000):06d}"
         token_hash = self._hash_token_opaco(raw)
+        for _ in range(5):
+            colisao = self.conn.execute(
+                "SELECT 1 FROM reset_senha_token WHERE token_hash = ? LIMIT 1",
+                (token_hash,),
+            ).fetchone()
+            if not colisao:
+                break
+            raw = f"{secrets.randbelow(1_000_000):06d}"
+            token_hash = self._hash_token_opaco(raw)
         with self.conn:
             # Invalida resets anteriores pendentes do mesmo usuario
             self.conn.execute("""
@@ -213,13 +223,14 @@ class SessaoSegurancaRepoMixin:
         novo_password_hash: str,
         agora: str | None = None,
     ) -> str:
-        if not raw_token or not str(raw_token).strip():
-            raise ValueError('Informe o token de recuperação de senha.')
+        codigo_limpo = re.sub(r'[\s-]+', '', str(raw_token or ''))
+        if not codigo_limpo:
+            raise ValueError('Informe o código de recuperação de senha.')
         agora_dt = (
             datetime.fromisoformat(agora) if agora else datetime.now()
         ).replace(microsecond=0)
         agora_iso = agora_dt.isoformat(timespec='seconds')
-        token_hash = self._hash_token_opaco(str(raw_token).strip())
+        token_hash = self._hash_token_opaco(codigo_limpo)
 
         self.conn.commit()
         try:
@@ -231,11 +242,11 @@ class SessaoSegurancaRepoMixin:
                 WHERE rt.token_hash = ?
             """, (token_hash,)).fetchone()
             if not row or not row['ativo']:
-                raise ValueError('Token de recuperação inválido.')
+                raise ValueError('Código de recuperação inválido.')
             if row['usado_em'] is not None:
-                raise ValueError('Este token de recuperação já foi utilizado.')
-            if str(row['expira_em']) <= agora_iso:
-                raise ValueError('Token de recuperação expirado. Solicite um novo.')
+                raise ValueError('Este código de recuperação já foi utilizado.')
+            if str(row['expira_em']) < agora_iso:
+                raise ValueError('Código de recuperação expirado. Solicite um novo.')
 
             self.conn.execute("""
                 UPDATE reset_senha_token SET usado_em = ? WHERE id = ?
@@ -257,3 +268,40 @@ class SessaoSegurancaRepoMixin:
             if self.conn.in_transaction:
                 self.conn.rollback()
             raise
+
+    def verificar_rate_limit(
+        self,
+        chave: str,
+        limite: int,
+        janela_segundos: int,
+        agora: datetime | None = None,
+    ) -> bool:
+        agora_dt = agora or datetime.now(timezone.utc)
+        corte_iso = (agora_dt - timedelta(seconds=janela_segundos)).isoformat()
+        with self.conn:
+            self.conn.execute(
+                "DELETE FROM tentativa_rate_limit WHERE chave = ? AND criado_em <= ?",
+                (chave, corte_iso),
+            )
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS total FROM tentativa_rate_limit WHERE chave = ? AND criado_em > ?",
+            (chave, corte_iso),
+        ).fetchone()
+        return int(row['total'] if row else 0) >= limite
+
+    def registrar_tentativa_rate_limit(
+        self, chave: str, agora: datetime | None = None
+    ) -> None:
+        agora_iso = (agora or datetime.now(timezone.utc)).isoformat()
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO tentativa_rate_limit (chave, criado_em) VALUES (?, ?)",
+                (chave, agora_iso),
+            )
+
+    def limpar_tentativas_rate_limit(self, chave: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "DELETE FROM tentativa_rate_limit WHERE chave = ?",
+                (chave,),
+            )

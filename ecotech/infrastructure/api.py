@@ -623,6 +623,9 @@ def criar_blueprint_api_v1(
             'peso_contestacao_motivo': raw['peso_contestacao_motivo'],
             'peso_resolucao_justificativa': raw['peso_resolucao_justificativa'],
             'historico_pesagem': historico_pesagem,
+            'aguardando_aprovacao_peso': dados.tem_pesagem_divergente_pendente(
+                solicitacao.id
+            ),
             'confirmado_cidadao': bool(raw['confirmado_cidadao']),
             'confirmado_empresa': bool(raw['confirmado_empresa']),
             'foto_entrega_url': (
@@ -1240,20 +1243,14 @@ def criar_blueprint_api_v1(
             endereco += f'. Referencia: {referencia}'
         return endereco, cep
 
-    _tentativas_auth: dict[str, list[datetime]] = {}
-
     def _verificar_rate_limit(chave: str, limite: int, janela_segundos: int) -> bool:
-        agora_rl = datetime.now(timezone.utc)
-        corte = agora_rl - timedelta(seconds=janela_segundos)
-        historico = [t for t in _tentativas_auth.get(chave, []) if t > corte]
-        _tentativas_auth[chave] = historico
-        return len(historico) >= limite
+        return dados.verificar_rate_limit(chave, limite=limite, janela_segundos=janela_segundos)
 
     def _registrar_tentativa(chave: str) -> None:
-        _tentativas_auth.setdefault(chave, []).append(datetime.now(timezone.utc))
+        dados.registrar_tentativa_rate_limit(chave)
 
     def _limpar_tentativas(chave: str) -> None:
-        _tentativas_auth.pop(chave, None)
+        dados.limpar_tentativas_rate_limit(chave)
 
     def _resposta_autenticada(usuario, lembrar_me: bool = False):
         dados_sessao = servico_autenticacao.criar_dados_sessao(usuario)
@@ -1299,7 +1296,7 @@ def criar_blueprint_api_v1(
 
         ip = request.remote_addr or 'local'
         chave_rl = f'login:{ip}:{tipo}:{credencial.lower()}'
-        if _verificar_rate_limit(chave_rl, limite=10, janela_segundos=300):
+        if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=300):
             return jsonify({
                 'erro': 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.'
             }), 429
@@ -1307,7 +1304,7 @@ def criar_blueprint_api_v1(
         usuario = servico_autenticacao.autenticar(tipo, credencial, senha)
         if usuario is None:
             _registrar_tentativa(chave_rl)
-            return jsonify({'erro': 'Credencial ou senha invalidos'}), 401
+            return jsonify({'erro': 'Credencial ou senha inválidos'}), 401
 
         _limpar_tentativas(chave_rl)
         return _resposta_autenticada(usuario, lembrar_me=lembrar_me)
@@ -1356,12 +1353,12 @@ def criar_blueprint_api_v1(
         corpo = request.get_json(silent=True) or {}
         email = str(corpo.get('email') or '').strip().lower()
         if not email or '@' not in email:
-            return jsonify({'erro': 'Informe um e-mail valido'}), 400
+            return jsonify({'erro': 'Informe um e-mail válido'}), 400
         ip = request.remote_addr or 'local'
         chave_rl = f'reset:{ip}:{email}'
         if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=600):
             return jsonify({
-                'erro': 'Muitas solicitacoes de recuperacao. Tente novamente em alguns minutos.'
+                'erro': 'Muitas solicitações de recuperação. Tente novamente em alguns minutos.'
             }), 429
         _registrar_tentativa(chave_rl)
         emitido = dados.criar_token_reset_senha(email)
@@ -1374,15 +1371,15 @@ def criar_blueprint_api_v1(
             ) in ('production', 'producao', 'prod')
             if not enviado_smtp and not em_producao:
                 current_app.logger.warning(
-                    '[DEV] Codigo de recuperacao para %s: %s',
+                    '[DEV] Código de recuperação (6 dígitos) para %s: %s',
                     email,
                     emitido['token'],
                 )
         resposta = {
             'ok': True,
             'mensagem': (
-                'Se o e-mail estiver cadastrado, enviaremos as instrucoes '
-                'para redefinicao de senha.'
+                'Se o e-mail estiver cadastrado, enviaremos as instruções '
+                'para redefinição de senha.'
             ),
         }
         em_dev = current_app.config.get('ECOTECH_ENV', 'development') not in (
@@ -1396,7 +1393,7 @@ def criar_blueprint_api_v1(
     @bp.route('/auth/redefinir-senha', methods=['POST'])
     def redefinir_senha_api():
         corpo = request.get_json(silent=True) or {}
-        token = str(corpo.get('token') or '').strip()
+        token = str(corpo.get('token') or corpo.get('codigo') or '').strip()
         nova_senha = str(corpo.get('nova_senha') or '')
         confirmacao = str(
             corpo.get('nova_senha_confirmacao')
@@ -1404,17 +1401,25 @@ def criar_blueprint_api_v1(
             or ''
         )
         if not token:
-            return jsonify({'erro': 'Informe o codigo de recuperacao'}), 400
+            return jsonify({'erro': 'Informe o código de recuperação'}), 400
         if len(nova_senha) < 6:
             return jsonify({'erro': 'A nova senha deve ter pelo menos 6 caracteres'}), 400
         if nova_senha != confirmacao:
-            return jsonify({'erro': 'As senhas nao coincidem'}), 400
+            return jsonify({'erro': 'As senhas não coincidem'}), 400
+        ip = request.remote_addr or 'local'
+        chave_rl = f'reset_verify:{ip}'
+        if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=600):
+            return jsonify({
+                'erro': 'Muitas tentativas de código incorreto. Solicite um novo código ou aguarde alguns minutos.'
+            }), 429
         try:
             dados.consumir_token_reset_senha(
                 token, generate_password_hash(nova_senha)
             )
+            _limpar_tentativas(chave_rl)
             return jsonify({'ok': True, 'mensagem': 'Senha redefinida com sucesso.'})
         except ValueError as exc:
+            _registrar_tentativa(chave_rl)
             return jsonify({'erro': str(exc)}), 400
 
     @bp.route('/auth/registrar', methods=['POST'])
@@ -1477,7 +1482,7 @@ def criar_blueprint_api_v1(
         if not row or not row['password_hash'] or not check_password_hash(
             row['password_hash'], senha_atual
         ):
-            return jsonify({'erro': 'Senha atual incorreta'}), 401
+            return jsonify({'erro': 'Senha atual incorreta'}), 400
         res = dados.anonimizar_conta_usuario(
             uid, motivo=str(corpo.get('motivo') or '')
         )
@@ -1639,10 +1644,11 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': str(exc)}), 400
         return jsonify({
             'cep': ''.join(c for c in cep if c.isdigit()),
-            'logradouro': resultado.get('street', ''),
-            'bairro': resultado.get('neighborhood', ''),
-            'cidade': resultado.get('city', ''),
-            'uf': resultado.get('state', ''),
+            'logradouro': resultado.get('street') or resultado.get('logradouro') or '',
+            'bairro': resultado.get('neighborhood') or resultado.get('bairro') or '',
+            'cidade': resultado.get('city') or resultado.get('cidade') or '',
+            'uf': resultado.get('state') or resultado.get('uf') or '',
+            'coordenadas_aproximadas': bool(resultado.get('coordenadas_aproximadas', False)),
         })
 
     @bp.route('/solicitacoes', methods=['GET', 'POST'])
@@ -1788,7 +1794,7 @@ def criar_blueprint_api_v1(
                 solicitacao.id, peso_unitario * quantidade, peso_informado
             )
             dados.salvar_historico_rastreamento(
-                solicitacao.id, 'Solicitacao criada pelo cidadao'
+                solicitacao.id, 'Solicitação criada pelo cidadão'
             )
             for nome_arquivo, mime_type, conteudo in fotos:
                 dados.salvar_foto_solicitacao(
@@ -3580,14 +3586,19 @@ def criar_blueprint_api_v1(
         if not solicitacao.estado.pode_avancar():
             return jsonify({'erro': 'A operacao ja esta em estado final'}), 409
         raw_disputa = dados.buscar_solicitacao(solicitacao.id)
-        if (
-            solicitacao.estado.obter_nome() == 'Em Processamento'
-            and raw_disputa
-            and str(raw_disputa['status_peso'] or '').lower() == 'em_disputa'
-        ):
-            return jsonify({
-                'erro': 'Operacao pausada por disputa de peso aguardando decisao administrativa.'
-            }), 409
+        if solicitacao.estado.obter_nome() == 'Em Processamento' and raw_disputa:
+            status_peso_atual = str(raw_disputa['status_peso'] or '').lower()
+            if status_peso_atual == 'em_disputa':
+                return jsonify({
+                    'erro': 'Operação pausada por disputa de peso aguardando decisão administrativa.'
+                }), 409
+            if dados.tem_pesagem_divergente_pendente(solicitacao.id):
+                return jsonify({
+                    'erro': (
+                        'Aguardando aprovação ou contestação de peso pelo cidadão '
+                        '(divergência >= 20%).'
+                    )
+                }), 409
         operador = _usuario_token_dict()
         if operador['tipo'] == 'empresa' and dados.buscar_plano_empresa(
             operador['id']
@@ -3641,7 +3652,7 @@ def criar_blueprint_api_v1(
         if estado_anterior != 'Em Processamento':
             dados.salvar_historico_rastreamento(
                 solicitacao.id,
-                f'Operacao avancou de {estado_anterior} para {novo_estado}',
+                f'Operação avançou de {estado_anterior} para {novo_estado}',
             )
         dados.salvar_notificacao(
             solicitacao.usuario.id,

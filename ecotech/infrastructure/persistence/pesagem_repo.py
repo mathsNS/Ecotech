@@ -341,3 +341,27 @@ class AuditoriaPesoRepoMixin:
             WHERE p.solicitacao_id = ?
             ORDER BY p.criado_em ASC, p.id ASC
         """, (solicitacao_id,)).fetchall()
+
+    def tem_pesagem_divergente_pendente(
+        self, solicitacao_id: str, agora: str | None = None
+    ) -> bool:
+        """Retorna True se houver divergência >= 20% ainda aguardando resposta do cidadão no prazo."""
+        sol = self.conn.execute("""
+            SELECT status_peso, peso_prazo_aprovacao_em
+            FROM solicitacao_descarte
+            WHERE id = ?
+        """, (solicitacao_id,)).fetchone()
+        if not sol or str(sol['status_peso'] or '').lower() != 'pendente_aprovacao':
+            return False
+        agora_iso = agora or datetime.now().isoformat(timespec='seconds')
+        prazo = str(sol['peso_prazo_aprovacao_em'] or '').strip()
+        if prazo and prazo <= agora_iso:
+            return False
+        ultima = self.conn.execute("""
+            SELECT divergencia_relevante
+            FROM pesagem_historico
+            WHERE solicitacao_id = ?
+            ORDER BY criado_em DESC, rowid DESC
+            LIMIT 1
+        """, (solicitacao_id,)).fetchone()
+        return bool(ultima and int(ultima['divergencia_relevante'] or 0) == 1)

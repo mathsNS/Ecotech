@@ -72,6 +72,14 @@ Em produção (`ECOTECH_ENV=production`), `ECOTECH_SECRET_KEY` e `ECOTECH_JWT_SE
 | `ECOTECH_SMTP_HOST` / `PORT` / `USER` / `PASSWORD` / `FROM` | vazio | E-mail transacional SMTP (opcional) |
 | `ECOTECH_FCM_ENDPOINT` / `ECOTECH_FCM_SERVER_KEY` | vazio | Gancho de push notifications FCM (opcional) |
 
+### E-mail transacional gratuito (recuperação de senha com código de 6 dígitos)
+Basta definir as variáveis `ECOTECH_SMTP_*` (no `.env` ou `compose.yml`) usando qualquer provedor gratuito com SMTP:
+- **Brevo (até 300 e-mails/dia grátis):** `ECOTECH_SMTP_HOST=smtp-relay.brevo.com`, `ECOTECH_SMTP_PORT=587`, `ECOTECH_SMTP_USER=<login>`, `ECOTECH_SMTP_PASSWORD=<chave SMTP>`, `ECOTECH_SMTP_FROM=<remetente verificado>`.
+- **Resend (até 100 e-mails/dia grátis):** `ECOTECH_SMTP_HOST=smtp.resend.com`, `ECOTECH_SMTP_PORT=587`, `ECOTECH_SMTP_USER=resend`, `ECOTECH_SMTP_PASSWORD=<API key>`.
+- **Gmail (Senha de App com 2FA ativo):** `ECOTECH_SMTP_HOST=smtp.gmail.com`, `ECOTECH_SMTP_PORT=587`, `ECOTECH_SMTP_USER=<seu@gmail.com>`, `ECOTECH_SMTP_PASSWORD=<senha de app 16 chars>`.
+
+Sem SMTP configurado em `development`, o código OTP de 6 dígitos é registrado no log do servidor e retornado no campo `reset_token_dev` para facilitar testes locais.
+
 ### Comandos CLI úteis
 ```powershell
 $env:FLASK_APP = "wsgi:app"

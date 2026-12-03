@@ -84,10 +84,11 @@ def test_api_esqueci_e_redefinir_senha_revoga_sessao_anterior(tmp_path, monkeypa
     assert me1.status_code == 200
     email = client.get('/api/v1/perfil', headers={'Authorization': f'Bearer {token_antigo}'}).get_json()['usuario']['email']
 
-    # Solicita reset
+    # Solicita reset -> código numérico curto de 6 dígitos
     esqueci = client.post('/api/v1/auth/esqueci-senha', json={'email': email})
     assert esqueci.status_code == 200
     reset_token = esqueci.get_json()['reset_token_dev']
+    assert len(reset_token) == 6 and reset_token.isdigit()
 
     # Redefine senha
     redef = client.post('/api/v1/auth/redefinir-senha', json={
@@ -130,8 +131,8 @@ def test_api_cadastro_e_login_empresa_com_cnpj_alfanumerico_e_rate_limit(tmp_pat
     })
     assert login.status_code == 200, login.get_json()
 
-    # Rate limit apos 10 tentativas invalidas
-    for _ in range(10):
+    # Rate limit apos 5 tentativas invalidas
+    for _ in range(5):
         r = client.post('/api/v1/auth/login', json={
             'tipo': 'empresa', 'credencial': '12ABC34501DE35', 'senha': 'errada',
         })

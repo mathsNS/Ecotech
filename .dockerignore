@@ -10,6 +10,7 @@ __pycache__/
 .pytest_cache/
 .pytest-tmp-*/
 .pytest_tmp_*/
+.tmp/
 mobile/
 minerva-prototipo/
 *.db

@@ -68,13 +68,13 @@ def test_lgpd_documentos_consentimento_e_anonimizacao_preservando_mtr(tmp_path, 
     assert cons['termo_versao'] == '2026.1'
     assert cons['termo_aceito_em'] is not None
 
-    # Exige senha atual correta
+    # Exige senha atual correta (400 para não expirar sessão no app)
     err = client.post(
         '/api/v1/perfil/excluir-conta',
         headers=headers,
         json={'senha_atual': 'errada'},
     )
-    assert err.status_code == 401
+    assert err.status_code == 400
 
     # Cria solicitacao vinculada para garantir preservacao legal
     with db.conn:

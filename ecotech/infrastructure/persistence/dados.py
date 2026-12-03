@@ -543,9 +543,14 @@ class Dados(ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPeso
         """Retorna todos os saques de um usuário em ordem cronológica reversa."""
         c = self.conn.cursor()
         iso_data = self._expr_iso_data('data')
+        ord_expr = (
+            f"REPLACE(COALESCE(NULLIF(TRIM(criado_em), ''), "
+            f"{iso_data} || CASE WHEN TRIM(COALESCE(hora, '')) != '' "
+            f"THEN ' ' || TRIM(hora) ELSE '' END), 'T', ' ')"
+        )
         c.execute(
             f"SELECT * FROM saque WHERE id_usuario = ? "
-            f"ORDER BY COALESCE(criado_em, {iso_data}) DESC, rowid DESC",
+            f"ORDER BY {ord_expr} DESC, rowid DESC",
             (id_usuario,),
         )
         return c.fetchall()

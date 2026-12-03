@@ -143,7 +143,7 @@ class DespachanteNotificacoesExternas:
             'EcoTech — Recuperação de senha',
             (
                 'Recebemos uma solicitação para redefinir sua senha no EcoTech.\n\n'
-                f'Use o código de verificação: {token}\n\n'
+                f'Use o código de verificação (6 dígitos, válido por 15 minutos): {token}\n\n'
                 'Se você não solicitou esta alteração, ignore este e-mail.'
             ),
         )
