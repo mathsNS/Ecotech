@@ -34,5 +34,7 @@ services:
       ECOTECH_JWT_SECRET: ${ECOTECH_JWT_SECRET:-}
       ECOTECH_SEED_DEMO: "false"
     command: ["sh", "-c", "while true; do flask processar-ofertas; sleep 60; done"]
+    healthcheck:
+      disable: true
     volumes:
       - .:/usr/src/ecotech

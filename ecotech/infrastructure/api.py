@@ -67,7 +67,11 @@ def _expiracao_token_horas() -> int:
 
 def _chave_jwt() -> str:
     """Chave usada para assinar o token, propria para nao acoplar ao cookie de sessao."""
-    return os.environ.get('ECOTECH_JWT_SECRET') or current_app.secret_key
+    return (
+        os.environ.get('ECOTECH_JWT_SECRET')
+        or current_app.config.get('JWT_SECRET')
+        or current_app.secret_key
+    )
 
 
 def gerar_token(

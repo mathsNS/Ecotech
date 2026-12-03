@@ -91,7 +91,15 @@ def configurar_seguranca(app):
             'ECOTECH_SECRET_KEY e ECOTECH_JWT_SECRET devem ter ao menos '
             '32 caracteres em producao'
         )
-    app.secret_key = segredo_sessao or secrets.token_hex(32)
+    # Em desenvolvimento multi-worker (ex.: Gunicorn no Docker), todos os
+    # processos precisam compartilhar o mesmo segredo para nao invalidar JWTs
+    # e cookies entre workers; em producao as env vars acima sao obrigatorias.
+    app.secret_key = (
+        segredo_sessao or 'ecotech-dev-session-secret-local-only-not-for-prod'
+    )
+    jwt_secret = (
+        segredo_jwt or 'ecotech-dev-jwt-secret-local-only-not-for-prod'
+    )
     try:
         expiracao_jwt = int(os.environ.get('ECOTECH_JWT_EXPIRACAO_HORAS', '8'))
     except ValueError:
@@ -109,6 +117,7 @@ def configurar_seguranca(app):
         seed_demo = not producao
     app.config.update(
         ECOTECH_ENV=ambiente,
+        JWT_SECRET=jwt_secret,
         JWT_EXPIRACAO_HORAS=min(168, max(1, expiracao_jwt)),
         MAX_CONTENT_LENGTH=max(1, max_upload_mb) * 1024 * 1024,
         SEED_DEMO_ENABLED=seed_demo,
