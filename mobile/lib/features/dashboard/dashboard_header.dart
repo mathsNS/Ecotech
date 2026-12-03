@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_motion.dart';
 import '../communication/communication_controller.dart';
 
 class EcoTechDashboardHeader extends ConsumerStatefulWidget
@@ -60,13 +62,15 @@ class _EcoTechDashboardHeaderState
       leading: widget.showBackButton
           ? AppBackButton(fallbackRoute: widget.fallbackRoute)
           : null,
-      toolbarHeight: 60,
-      backgroundColor: AppColors.surfaceSubtle,
-      shape: const Border(bottom: BorderSide(color: AppColors.border)),
+      toolbarHeight: 62,
+      backgroundColor: AppColors.canvas,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: const Border(bottom: BorderSide(color: AppColors.divider)),
       titleSpacing: widget.showBackButton ? 0 : 16,
       title: Image.asset(
         'assets/images/ecotech navbar.png',
-        width: 104,
+        width: 112,
         fit: BoxFit.contain,
       ),
       actions: [
@@ -76,26 +80,32 @@ class _EcoTechDashboardHeaderState
           icon: Badge.count(
             count: notifications,
             isLabelVisible: notifications > 0,
-            backgroundColor: const Color(0xFFE30620),
-            child: const Icon(Icons.notifications_none_rounded, size: 25),
+            backgroundColor: AppColors.primary,
+            textStyle: const TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+            child: const Icon(
+              LucideIcons.bell,
+              size: 22,
+              color: AppColors.textDark,
+            ),
           ),
         ),
         const SizedBox(width: 4),
-        Semantics(
-          button: true,
-          label: 'Abrir perfil',
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: () => context.push('/perfil'),
-            child: CircleAvatar(
-              radius: 21,
-              backgroundColor: AppColors.secondary,
-              child: Text(
-                initial,
-                style: const TextStyle(
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.w700,
-                ),
+        AppTapScale(
+          semanticLabel: 'Abrir perfil',
+          scale: 0.93,
+          onTap: () => context.push('/perfil'),
+          child: CircleAvatar(
+            radius: 19,
+            backgroundColor: AppColors.avatarBg,
+            child: Text(
+              initial,
+              style: const TextStyle(
+                color: AppColors.primary,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),

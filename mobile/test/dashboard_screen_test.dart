@@ -174,18 +174,20 @@ void main() {
     expect(find.text('Olá, João!'), findsOneWidget);
     expect(find.text('Saldo disponível'), findsOneWidget);
     expect(find.text('EcoPoints'), findsOneWidget);
+    expect(find.text('Sacar via Pix'), findsOneWidget);
+    expect(find.text('Coleta\nem casa'), findsOneWidget);
+    expect(find.text('Pontos\npróximos'), findsOneWidget);
     expect(find.text('MISSÃO ATUAL'), findsOneWidget);
-    expect(find.text('Ações rápidas'), findsOneWidget);
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Início'), findsOneWidget);
     expect(find.text('Operações'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Últimas entregas'),
+      find.text('Últimos incentivos'),
       500,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('10 concluídas'), findsOneWidget);
-    expect(find.text('Ver todas (4)'), findsOneWidget);
+    expect(find.text('10 concluídos'), findsOneWidget);
+    expect(find.text('Ver todos (4)'), findsOneWidget);
   });
 
   testWidgets('empresa visualiza desempenho e impacto', (tester) async {

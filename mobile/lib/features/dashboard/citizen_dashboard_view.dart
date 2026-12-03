@@ -1,23 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-
-import '../../core/theme/app_colors.dart';
-
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/formatters/app_formatters.dart';
+import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/dashboard/dashboard_data.dart';
-
-const _background = AppColors.canvas;
-const _green = AppColors.primary;
-const _darkGreen = AppColors.primaryDark;
-const _softGreen = AppColors.secondary;
-const _border = AppColors.border;
-const _muted = AppColors.textLight;
-const _gold = AppColors.gold;
-const _goldSoft = AppColors.goldSoft;
-const _goldText = AppColors.goldText;
+import '../../shared/widgets/app_motion.dart';
 
 class CitizenDashboardView extends StatefulWidget {
   const CitizenDashboardView({
@@ -42,10 +33,12 @@ class _CitizenDashboardViewState extends State<CitizenDashboardView> {
     final metrics = data.metricas;
     final firstName = data.usuario.nome.trim().split(RegExp(r'\s+')).first;
     final devices = (metrics['dispositivos'] as num?)?.toInt() ?? 0;
-    final visibleDeliveries = data.entregas.take(_showAll ? 6 : 3).toList();
+    final visibleIncentives = data.entregas.take(_showAll ? 6 : 3).toList();
+
     return ColoredBox(
-      color: _background,
+      color: AppColors.canvas,
       child: RefreshIndicator(
+        color: AppColors.primary,
         onRefresh: widget.onRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -55,138 +48,100 @@ class _CitizenDashboardViewState extends State<CitizenDashboardView> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 29, 16, 39),
+                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 40),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 5),
-                        child: Text(
-                          'Bem-vindo de volta,',
-                          style: TextStyle(
-                            color: _muted,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
+                      const Text(
+                        'Bem-vindo de volta,',
+                        style: TextStyle(
+                          color: AppColors.textLight,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 5),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Olá, $firstName!',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 31,
-                                  height: 1.05,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF0D0F10),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _TierSummary(
-                              tier: '${metrics['tier'] ?? '-'}',
-                              devices: devices,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 27),
-                      _BalanceCard(metrics: metrics),
-                      const SizedBox(height: 25),
-                      _MissionCard(data: data),
-                      const SizedBox(height: 38),
-                      const _SectionHeader(
-                        title: 'Ações rápidas',
-                        trailing: 'O que deseja fazer?',
-                      ),
-                      const SizedBox(height: 20),
-                      const Row(
+                      const SizedBox(height: 6),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Expanded(
-                            child: _QuickAction(
-                              icon: Icons.calendar_month_outlined,
-                              title: 'Agendar coleta',
-                              subtitle: 'Coleta em casa',
-                              route: '/solicitacoes/nova',
+                            child: Text(
+                              'Olá, $firstName!',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 29,
+                                height: 1.08,
+                                letterSpacing: -0.6,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.textDark,
+                              ),
                             ),
                           ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: _QuickAction(
-                              icon: Icons.location_on_outlined,
-                              title: 'Buscar ponto',
-                              subtitle: 'Locais próximos',
-                              route: '/pontos',
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: _QuickAction(
-                              icon: Icons.monetization_on_outlined,
-                              title: 'Sacar',
-                              subtitle: 'Resgatar saldo',
-                              route: '/carteira',
-                              highlighted: true,
-                            ),
+                          const SizedBox(width: 10),
+                          _TierSummary(
+                            tier: '${metrics['tier'] ?? 'Bronze'}',
+                            devices: devices,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 42),
-                      _DeliveriesHeader(
+                      const SizedBox(height: 22),
+                      _BalanceCard(metrics: metrics),
+                      const SizedBox(height: 24),
+                      const _QuickActionsRow(),
+                      const SizedBox(height: 24),
+                      _MissionCard(data: data),
+                      const SizedBox(height: 28),
+                      _IncentivesHeader(
                         completed: data.totalEntregasConcluidas,
                       ),
-                      const SizedBox(height: 20),
-                      if (visibleDeliveries.isEmpty)
-                        const _EmptyDeliveries()
+                      const SizedBox(height: 12),
+                      if (visibleIncentives.isEmpty)
+                        const _EmptyIncentives()
                       else
-                        ...visibleDeliveries.map(
-                          (delivery) => Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: _DeliveryCard(delivery),
-                          ),
+                        Column(
+                          children: [
+                            for (var i = 0; i < visibleIncentives.length; i++) ...[
+                              _IncentiveRow(visibleIncentives[i]),
+                              if (i < visibleIncentives.length - 1)
+                                const Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: AppColors.divider,
+                                ),
+                            ],
+                          ],
                         ),
                       if (data.entregas.length > 3) ...[
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 16),
                         SizedBox(
                           width: double.infinity,
-                          height: 55,
+                          height: 46,
                           child: OutlinedButton.icon(
                             onPressed: () =>
                                 setState(() => _showAll = !_showAll),
                             icon: Icon(
                               _showAll
-                                  ? Icons.keyboard_arrow_up
-                                  : Icons.keyboard_arrow_down,
+                                  ? LucideIcons.chevronUp
+                                  : LucideIcons.chevronDown,
+                              size: 18,
                             ),
                             label: Text(
                               _showAll
                                   ? 'Mostrar menos'
-                                  : 'Ver todas (${data.entregas.length})',
+                                  : 'Ver todos (${data.entregas.length})',
                             ),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: _darkGreen,
-                              side: const BorderSide(color: Color(0xFFC9DDD2)),
+                              foregroundColor: AppColors.primaryDark,
+                              backgroundColor: AppColors.background,
+                              side: const BorderSide(color: AppColors.border),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
+                                borderRadius: BorderRadius.circular(14),
                               ),
-                              textStyle: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                  ),
                             ),
                           ),
                         ),
                       ],
-                      const SizedBox(height: 50),
-                      const _CitizenFooter(),
                     ],
                   ),
                 ),
@@ -209,32 +164,14 @@ class _TierSummary extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.end,
     children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE9ECEF),
-          borderRadius: BorderRadius.circular(15),
-          boxShadow: const [BoxShadow(color: Color(0x1A000000), blurRadius: 5)],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.military_tech_outlined, size: 16),
-            const SizedBox(width: 4),
-            Text(
-              tier.toUpperCase(),
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 6),
+      TierBadgePill(tier: tier),
+      const SizedBox(height: 5),
       Text(
         '$devices aparelhos reciclados',
         style: const TextStyle(
-          color: _green,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
+          color: AppColors.primary,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w600,
         ),
       ),
     ],
@@ -247,78 +184,98 @@ class _BalanceCard extends StatelessWidget {
   final Map<String, dynamic> metrics;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(25, 25, 25, 26),
-    decoration: BoxDecoration(
-      gradient: const LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Color(0xFF479268), Color(0xFF2D7652), Color(0xFF195437)],
-      ),
-      borderRadius: BorderRadius.circular(29),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x33256B49),
-          blurRadius: 20,
-          offset: Offset(0, 12),
-        ),
-      ],
-    ),
-    child: Column(
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _BalanceValue(
-                icon: Icons.account_balance_wallet_outlined,
-                label: 'Saldo disponível',
-                value: AppFormatters.moeda(metrics['saldo']),
-                large: true,
-              ),
-            ),
-            _BalanceValue(
-              icon: Icons.auto_awesome_outlined,
-              label: 'EcoPoints',
-              value: _points(metrics['pontos']),
-            ),
+  Widget build(BuildContext context) {
+    final saldoPendente = (metrics['saldo_pendente'] as num?)?.toDouble() ?? 0;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.gradientStart,
+            AppColors.gradientMid,
+            AppColors.gradientEnd,
           ],
         ),
-        const SizedBox(height: 35),
-        SizedBox(
-          width: double.infinity,
-          height: 58,
-          child: OutlinedButton(
-            onPressed: () => context.push('/solicitacoes/nova'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: Colors.white.withValues(alpha: .14),
-              side: BorderSide(color: Colors.white.withValues(alpha: .25)),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppShadows.hero,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _BalanceValue(
+                  icon: LucideIcons.wallet,
+                  iconColor: const Color(0xFFD6EFE1),
+                  label: 'Saldo disponível',
+                  value: AppFormatters.moeda(metrics['saldo']),
+                  large: true,
+                ),
+              ),
+              _BalanceValue(
+                icon: LucideIcons.sparkles,
+                iconColor: AppColors.gold,
+                label: 'EcoPoints',
+                value: _points(metrics['pontos']),
+              ),
+            ],
+          ),
+          if (saldoPendente > 0) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: .12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Pendente: ${AppFormatters.moeda(saldoPendente)}',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .92),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+          ],
+          const SizedBox(height: 18),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: Colors.white.withValues(alpha: .16),
+          ),
+          const SizedBox(height: 12),
+          AppTapScale(
+            onTap: () => context.go('/carteira'),
+            scale: 0.98,
             child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Flexible(
-                  child: Text(
-                    'Iniciar novo descarte',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                Text(
+                  'Sacar via Pix',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
-                SizedBox(width: 14),
-                Icon(Icons.arrow_forward, size: 20),
+                Spacer(),
+                Icon(
+                  LucideIcons.arrowUpRight,
+                  size: 18,
+                  color: Colors.white,
+                ),
               ],
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   static String _points(dynamic value) {
     final number = (value as num?)?.toInt() ?? 0;
@@ -334,12 +291,14 @@ class _BalanceCard extends StatelessWidget {
 class _BalanceValue extends StatelessWidget {
   const _BalanceValue({
     required this.icon,
+    required this.iconColor,
     required this.label,
     required this.value,
     this.large = false,
   });
 
   final IconData icon;
+  final Color iconColor;
   final String label;
   final String value;
   final bool large;
@@ -353,33 +312,130 @@ class _BalanceValue extends StatelessWidget {
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: const Color(0xFFD1E8DC), size: 18),
-          const SizedBox(width: 8),
+          Icon(icon, color: iconColor, size: 16),
+          const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFFD6E8DE),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: .84),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ),
         ],
       ),
-      const SizedBox(height: 9),
+      const SizedBox(height: 8),
       Text(
         value,
         style: TextStyle(
           color: Colors.white,
-          fontSize: large ? 34 : 24,
-          fontWeight: FontWeight.w700,
-          height: 1,
+          fontSize: large ? 32 : 24,
+          fontWeight: FontWeight.w800,
+          letterSpacing: large ? -0.6 : -0.3,
+          height: 1.05,
         ),
       ),
     ],
+  );
+}
+
+class _QuickActionsRow extends StatelessWidget {
+  const _QuickActionsRow();
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: _QuickActionTile(
+          icon: LucideIcons.truck,
+          label: 'Coleta\nem casa',
+          route: '/solicitacoes/nova?tipo=domiciliar',
+        ),
+      ),
+      SizedBox(width: 8),
+      Expanded(
+        child: _QuickActionTile(
+          icon: LucideIcons.mapPin,
+          label: 'Pontos\npróximos',
+          route: '/pontos',
+        ),
+      ),
+      SizedBox(width: 8),
+      Expanded(
+        child: _QuickActionTile(
+          icon: LucideIcons.wallet,
+          label: 'Carteira\nPix',
+          route: '/carteira',
+          useGo: true,
+        ),
+      ),
+      SizedBox(width: 8),
+      Expanded(
+        child: _QuickActionTile(
+          icon: LucideIcons.sparkles,
+          label: 'Missões',
+          route: '/perfil',
+          highlighted: true,
+        ),
+      ),
+    ],
+  );
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    required this.icon,
+    required this.label,
+    required this.route,
+    this.highlighted = false,
+    this.useGo = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String route;
+  final bool highlighted;
+  final bool useGo;
+
+  @override
+  Widget build(BuildContext context) => AppTapScale(
+    onTap: () => useGo ? context.go(route) : context.push(route),
+    scale: 0.94,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 52,
+          height: 52,
+          decoration: BoxDecoration(
+            color: highlighted ? AppColors.goldSoft : AppColors.secondary,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Icon(
+            icon,
+            size: 22,
+            color: highlighted ? AppColors.goldText : AppColors.primary,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          style: const TextStyle(
+            fontSize: 12,
+            height: 1.22,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textDark,
+          ),
+        ),
+      ],
+    ),
   );
 }
 
@@ -395,19 +451,14 @@ class _MissionCard extends StatelessWidget {
     final goal = (mission['meta'] as num?)?.toInt() ?? 1;
     final remaining = math.max(0, goal - current);
     final progress = goal <= 0 ? 0.0 : (current / goal).clamp(0, 1).toDouble();
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(25, 25, 25, 25),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(29),
-        border: Border.all(color: const Color(0xFFE1E8E4)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120E3D28),
-            blurRadius: 10,
-            offset: Offset(0, 5),
-          ),
-        ],
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.divider),
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -422,17 +473,20 @@ class _MissionCard extends StatelessWidget {
                     const Text(
                       'MISSÃO ATUAL',
                       style: TextStyle(
-                        color: _green,
-                        fontSize: 12,
+                        color: AppColors.primary,
+                        fontSize: 11,
+                        letterSpacing: 0.6,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       '${mission['titulo'] ?? 'Recicle seus aparelhos'}',
                       style: const TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 19,
+                        letterSpacing: -0.3,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
                       ),
                     ),
                   ],
@@ -440,70 +494,70 @@ class _MissionCard extends StatelessWidget {
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
+                  horizontal: 13,
+                  vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: _softGreen,
+                  color: AppColors.secondary,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: Text(
                   '$current / $goal',
                   style: const TextStyle(
-                    color: _darkGreen,
-                    fontSize: 13,
+                    color: AppColors.primaryDark,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 29),
+          const SizedBox(height: 20),
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 14,
-              backgroundColor: const Color(0xFFE7F0EB),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF398961)),
+              minHeight: 11,
+              backgroundColor: AppColors.secondary,
+              valueColor: const AlwaysStoppedAnimation(AppColors.primary),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
             remaining == 0
                 ? 'Missão concluída'
                 : 'Faltam só $remaining aparelhos para completar',
             style: const TextStyle(
-              color: _muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
+              color: AppColors.textLight,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w500,
             ),
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
-              color: _goldSoft,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFFFDF8A)),
+              color: AppColors.goldSoft,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.goldBorder),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 55,
-                  height: 55,
+                  width: 44,
+                  height: 44,
                   decoration: const BoxDecoration(
-                    color: _gold,
+                    color: AppColors.gold,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Icons.card_giftcard_outlined,
-                    color: _goldText,
-                    size: 25,
+                    LucideIcons.gift,
+                    color: AppColors.goldText,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -511,17 +565,19 @@ class _MissionCard extends StatelessWidget {
                       const Text(
                         'PRÓXIMA RECOMPENSA',
                         style: TextStyle(
-                          color: _goldText,
+                          color: AppColors.goldText,
                           fontSize: 10,
+                          letterSpacing: 0.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         '+${mission['recompensa_pontos'] ?? 0} EcoPoints ao completar',
                         style: const TextStyle(
-                          fontSize: 14,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w700,
+                          color: AppColors.textDark,
                         ),
                       ),
                     ],
@@ -530,10 +586,10 @@ class _MissionCard extends StatelessWidget {
                 const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.star, size: 14, color: _goldText),
-                    Icon(Icons.star, size: 14, color: _goldText),
-                    Icon(Icons.star, size: 14, color: _goldText),
-                    Icon(Icons.star, size: 14, color: _goldText),
+                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
+                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
+                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
+                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
                   ],
                 ),
               ],
@@ -545,149 +601,43 @@ class _MissionCard extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title, required this.trailing});
-
-  final String title;
-  final String trailing;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Text(
-          title,
-          style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
-        ),
-      ),
-      Text(
-        trailing,
-        style: const TextStyle(
-          color: _muted,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    ],
-  );
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.route,
-    this.highlighted = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String route;
-  final bool highlighted;
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(23),
-    onTap: () => context.push(route),
-    child: Container(
-      height: 162,
-      padding: const EdgeInsets.fromLTRB(7, 20, 7, 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(23),
-        border: Border.all(color: _border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x10000000),
-            blurRadius: 7,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 61,
-            height: 61,
-            decoration: BoxDecoration(
-              color: highlighted ? _gold : _softGreen,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Icon(
-              icon,
-              color: highlighted ? _goldText : _darkGreen,
-              size: 23,
-            ),
-          ),
-          const Spacer(),
-          Text(
-            title,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 9),
-          Text(
-            subtitle,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 10.5, color: Color(0xFF33383D)),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _DeliveriesHeader extends StatelessWidget {
-  const _DeliveriesHeader({required this.completed});
+class _IncentivesHeader extends StatelessWidget {
+  const _IncentivesHeader({required this.completed});
 
   final int completed;
 
   @override
   Widget build(BuildContext context) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
     children: [
       const Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'SEU IMPACTO',
-              style: TextStyle(
-                color: _green,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: 8),
-            Text(
-              'Últimas entregas',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700),
-            ),
-          ],
+        child: Text(
+          'Últimos incentivos',
+          style: TextStyle(
+            fontSize: 19,
+            letterSpacing: -0.3,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textDark,
+          ),
         ),
       ),
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          color: _softGreen,
-          borderRadius: BorderRadius.circular(18),
-        ),
+      AppTapScale(
+        onTap: () => context.push('/entregas'),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.check, size: 17, color: _darkGreen),
-            const SizedBox(width: 7),
             Text(
-              '$completed concluídas',
+              '$completed concluídos',
               style: const TextStyle(
-                color: _darkGreen,
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
+                color: AppColors.primary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
               ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(
+              LucideIcons.chevronRight,
+              size: 16,
+              color: AppColors.textMuted,
             ),
           ],
         ),
@@ -696,97 +646,73 @@ class _DeliveriesHeader extends StatelessWidget {
   );
 }
 
-class _DeliveryCard extends StatelessWidget {
-  const _DeliveryCard(this.delivery);
+class _IncentiveRow extends StatelessWidget {
+  const _IncentiveRow(this.delivery);
 
   final EntregaResumo delivery;
 
   @override
   Widget build(BuildContext context) {
-    final finished = delivery.status.toLowerCase() == 'finalizado';
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 17, 18, 17),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(color: _border),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x10000000),
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
+    final norm = delivery.status.toLowerCase();
+    final paid = norm == 'finalizado' || norm == 'pago';
+    final canceled = norm == 'cancelado';
+    final statusLabel = paid
+        ? 'Pago'
+        : canceled
+        ? 'Cancelado'
+        : 'Pendente';
+    final statusColor = paid
+        ? AppColors.textLight
+        : canceled
+        ? AppColors.errorText
+        : AppColors.goldText;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
       child: Row(
         children: [
-          Container(
-            width: 55,
-            height: 55,
-            decoration: BoxDecoration(
-              color: _softGreen,
-              borderRadius: BorderRadius.circular(19),
-            ),
-            child: Icon(
-              finished
-                  ? Icons.inventory_2_outlined
-                  : Icons.devices_other_outlined,
-              color: _darkGreen,
-              size: 26,
-            ),
+          Icon(
+            paid ? LucideIcons.packageCheck : LucideIcons.clock,
+            size: 20,
+            color: AppColors.textLight,
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Incentivo por coleta',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 3),
                 Text(
                   delivery.empresa,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    color: _muted,
-                    fontSize: 13,
+                    fontSize: 14,
                     fontWeight: FontWeight.w600,
+                    color: AppColors.textDark,
                   ),
                 ),
-                const SizedBox(height: 5),
+                const SizedBox(height: 3),
                 Text(
-                  AppFormatters.dataTexto(delivery.data),
-                  style: const TextStyle(color: _muted, fontSize: 11),
+                  '• $statusLabel · ${AppFormatters.dataTexto(delivery.data)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: statusColor,
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(width: 8),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                AppFormatters.moeda(delivery.valor),
-                style: const TextStyle(
-                  color: _green,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                delivery.status.toUpperCase(),
-                style: TextStyle(
-                  color: finished ? _green : const Color(0xFFC33D3D),
-                  fontSize: 9,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+          const SizedBox(width: 10),
+          Text(
+            '+ ${AppFormatters.moeda(delivery.valor)}',
+            style: TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+              color: paid ? AppColors.primary : AppColors.textLight,
+            ),
           ),
         ],
       ),
@@ -794,69 +720,35 @@ class _DeliveryCard extends StatelessWidget {
   }
 }
 
-class _EmptyDeliveries extends StatelessWidget {
-  const _EmptyDeliveries();
+class _EmptyIncentives extends StatelessWidget {
+  const _EmptyIncentives();
 
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(24),
+    padding: const EdgeInsets.all(22),
     decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(25),
-      border: Border.all(color: _border),
+      color: AppColors.background,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: AppColors.divider),
     ),
-    child: const Text(
-      'Você ainda não tem entregas no histórico.',
-      textAlign: TextAlign.center,
-      style: TextStyle(color: _muted),
-    ),
-  );
-}
-
-class _CitizenFooter extends StatelessWidget {
-  const _CitizenFooter();
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(25, 34, 25, 32),
-    decoration: BoxDecoration(
-      color: const Color(0xFF111416),
-      borderRadius: BorderRadius.circular(30),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    child: const Column(
       children: [
-        Image.asset(
-          'assets/images/ecotech navbar.png',
-          width: 120,
-          color: Colors.white,
-          colorBlendMode: BlendMode.srcIn,
-          semanticLabel: 'EcoTech',
-        ),
-        const SizedBox(height: 18),
-        const Text(
-          'Seu descarte transforma tecnologia antiga em impacto positivo.',
+        Icon(LucideIcons.packageOpen, size: 28, color: AppColors.textMuted),
+        SizedBox(height: 10),
+        Text(
+          'Nenhum incentivo registrado ainda',
           style: TextStyle(
-            color: Color(0xFFCED2D4),
-            fontSize: 13,
-            height: 1.75,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
           ),
         ),
-        const SizedBox(height: 17),
-        TextButton.icon(
-          onPressed: () => context.push('/entregas'),
-          style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF37A36B),
-            padding: EdgeInsets.zero,
-          ),
-          label: const Text(
-            'Ver meu histórico',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-          ),
-          iconAlignment: IconAlignment.end,
-          icon: const Icon(Icons.arrow_forward, size: 17),
+        SizedBox(height: 4),
+        Text(
+          'Toque no botão + abaixo para agendar seu primeiro descarte.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 12.5, color: AppColors.textLight),
         ),
       ],
     ),

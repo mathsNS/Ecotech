@@ -68,6 +68,9 @@ void main() {
 
     expect(find.text('Que bom te ver'), findsOneWidget);
     final context = tester.element(find.text('Que bom te ver'));
-    expect(Theme.of(context).textTheme.bodyMedium?.fontFamily, 'Lato');
+    expect(
+      Theme.of(context).textTheme.bodyMedium?.fontFamily,
+      'PlusJakartaSans',
+    );
   });
 }
