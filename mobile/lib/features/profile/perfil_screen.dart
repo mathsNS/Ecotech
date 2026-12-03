@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/profile/perfil_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_motion.dart';
 import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/legal_sheets.dart';
 import '../auth/auth_controller.dart';
@@ -410,35 +411,9 @@ class _ProgressoCidadao extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: AppColors.goldBorder),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.military_tech_outlined,
-                      size: 16,
-                      color: AppColors.goldText,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Tier ${tier['nome'] ?? 'Bronze'}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.goldText,
-                      ),
-                    ),
-                  ],
-                ),
+              TierBadgePill(
+                tier: '${tier['nome'] ?? 'Bronze'}',
+                showPrefix: true,
               ),
             ],
           ),

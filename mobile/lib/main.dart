@@ -14,6 +14,10 @@ void main() {
       'assets/fonts/Lato-LICENSE.txt',
     );
     yield LicenseEntryWithLineBreaks(['Lato'], license);
+    final jakartaLicense = await rootBundle.loadString(
+      'assets/fonts/PlusJakartaSans-LICENSE.txt',
+    );
+    yield LicenseEntryWithLineBreaks(['PlusJakartaSans'], jakartaLicense);
   });
   runApp(const ProviderScope(child: EcoTechApp()));
 }

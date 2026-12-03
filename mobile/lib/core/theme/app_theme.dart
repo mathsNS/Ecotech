@@ -7,10 +7,39 @@ import 'app_colors.dart';
 class AppRadius {
   AppRadius._();
 
-  static const sm = 8.0;
-  static const md = 12.0;
+  static const sm = 10.0;
+  static const md = 14.0;
   static const lg = 20.0;
   static const xl = 24.0;
+}
+
+/// Sombras sutis com leve tint esmeralda (sem aparência dura de Material).
+class AppShadows {
+  AppShadows._();
+
+  static const card = [
+    BoxShadow(
+      color: Color(0x12154B2D),
+      blurRadius: 18,
+      offset: Offset(0, 6),
+    ),
+  ];
+
+  static const hero = [
+    BoxShadow(
+      color: Color(0x28154B2D),
+      blurRadius: 22,
+      offset: Offset(0, 10),
+    ),
+  ];
+
+  static const nav = [
+    BoxShadow(
+      color: Color(0x0D154B2D),
+      blurRadius: 20,
+      offset: Offset(0, -4),
+    ),
+  ];
 }
 
 /// Estilos tipográficos auxiliares padronizados.
@@ -60,8 +89,10 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
-      fontFamily: 'Lato',
-      fontFamilyFallback: const ['Roboto', 'Arial', 'sans-serif'],
+      fontFamily: 'PlusJakartaSans',
+      fontFamilyFallback: const ['Lato', 'Roboto', 'Arial', 'sans-serif'],
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: Colors.transparent,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.canvas,
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -77,12 +108,14 @@ class AppTheme {
         titleLarge: TextStyle(
           color: AppColors.textDark,
           fontSize: 24,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.4,
         ),
         titleMedium: TextStyle(
           color: AppColors.textDark,
           fontSize: 18,
           fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
         ),
         bodyLarge: TextStyle(color: AppColors.textDark, fontSize: 16),
         bodyMedium: TextStyle(color: AppColors.textLight, fontSize: 14),
@@ -109,9 +142,9 @@ class AppTheme {
           elevation: 0,
           minimumSize: const Size(48, 48),
           textStyle: const TextStyle(
-            fontFamily: 'Lato',
+            fontFamily: 'PlusJakartaSans',
             fontSize: 14,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
           shape: controlShape,
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
@@ -123,7 +156,7 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size(48, 46),
           textStyle: const TextStyle(
-            fontFamily: 'Lato',
+            fontFamily: 'PlusJakartaSans',
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -137,7 +170,7 @@ class AppTheme {
           side: const BorderSide(color: AppColors.border),
           shape: controlShape,
           textStyle: const TextStyle(
-            fontFamily: 'Lato',
+            fontFamily: 'PlusJakartaSans',
             fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
@@ -172,7 +205,7 @@ class AppTheme {
           borderRadius: BorderRadius.circular(AppRadius.xl),
         ),
         titleTextStyle: const TextStyle(
-          fontFamily: 'Lato',
+          fontFamily: 'PlusJakartaSans',
           fontSize: 19,
           fontWeight: FontWeight.w800,
           color: AppColors.textDark,
