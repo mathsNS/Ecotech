@@ -31,6 +31,7 @@ import '../../features/finance/relatorios_screen.dart';
 import '../../features/profile/perfil_screen.dart';
 import '../../features/plans/plans_screen.dart';
 import '../../features/splash/splash_screen.dart';
+import '../../shared/widgets/app_shell.dart';
 
 const _rotasPublicas = {'/login', '/cadastro'};
 
@@ -138,104 +139,118 @@ bool _ehRotaAgenda(String caminho) {
 }
 
 final List<RouteBase> appRoutes = [
-    GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
-    GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-    GoRoute(
-      path: '/cadastro',
-      builder: (context, state) => const CadastroScreen(),
+  GoRoute(path: '/', builder: (context, state) => const SplashScreen()),
+  GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+  GoRoute(
+    path: '/cadastro',
+    builder: (context, state) => const CadastroScreen(),
+  ),
+  ShellRoute(
+    builder: (context, state, child) => AppShellScaffold(
+      location: state.uri.path,
+      child: child,
     ),
-    GoRoute(
-      path: '/home',
-      builder: (context, state) => const DashboardScreen(),
-    ),
-    GoRoute(path: '/perfil', builder: (context, state) => const PerfilScreen()),
-    GoRoute(path: '/planos', builder: (context, state) => const PlansScreen()),
-    GoRoute(
-      path: '/carteira',
-      builder: (context, state) => const CarteiraScreen(),
-    ),
-    GoRoute(
-      path: '/relatorios',
-      builder: (context, state) => const RelatoriosScreen(),
-    ),
-    GoRoute(path: '/pontos', builder: (context, state) => const PontosScreen()),
-    GoRoute(
-      path: '/solicitacoes',
-      builder: (context, state) => const SolicitacoesScreen(),
-    ),
-    GoRoute(
-      path: '/solicitacoes/nova',
-      builder: (context, state) => NovaSolicitacaoScreen(
-        tipoInicial: state.uri.queryParameters['tipo'],
-        pontoIdInicial: state.uri.queryParameters['pontoId'],
+    routes: [
+      GoRoute(
+        path: '/home',
+        builder: (context, state) => const DashboardScreen(),
       ),
+      GoRoute(
+        path: '/perfil',
+        builder: (context, state) => const PerfilScreen(),
+      ),
+      GoRoute(
+        path: '/planos',
+        builder: (context, state) => const PlansScreen(),
+      ),
+      GoRoute(
+        path: '/carteira',
+        builder: (context, state) => const CarteiraScreen(),
+      ),
+      GoRoute(
+        path: '/relatorios',
+        builder: (context, state) => const RelatoriosScreen(),
+      ),
+      GoRoute(
+        path: '/solicitacoes',
+        builder: (context, state) => const SolicitacoesScreen(),
+      ),
+      GoRoute(
+        path: '/conversas',
+        builder: (context, state) => const ConversasScreen(),
+      ),
+      GoRoute(
+        path: '/notificacoes',
+        builder: (context, state) => const NotificacoesScreen(),
+      ),
+      GoRoute(
+        path: '/empresa/oportunidades',
+        builder: (context, state) => const OportunidadesEmpresaScreen(),
+      ),
+      GoRoute(
+        path: '/empresa/operacoes',
+        builder: (context, state) => const OperacoesEmpresaScreen(),
+      ),
+      GoRoute(
+        path: '/empresa/pontos',
+        builder: (context, state) => const PontosEmpresaScreen(),
+      ),
+      GoRoute(
+        path: '/empresa/bases',
+        builder: (context, state) => const BasesEmpresaScreen(),
+      ),
+      GoRoute(
+        path: '/admin/usuarios',
+        builder: (context, state) => const UsuariosAdminScreen(),
+      ),
+      GoRoute(
+        path: '/admin/despacho',
+        builder: (context, state) => const DespachoAdminScreen(),
+      ),
+      GoRoute(
+        path: '/admin/overrides',
+        builder: (context, state) => const OverridesAdminScreen(),
+      ),
+      GoRoute(
+        path: '/admin/precos',
+        builder: (context, state) => const PrecosAdminScreen(),
+      ),
+    ],
+  ),
+  GoRoute(path: '/pontos', builder: (context, state) => const PontosScreen()),
+  GoRoute(
+    path: '/solicitacoes/nova',
+    builder: (context, state) => NovaSolicitacaoScreen(
+      tipoInicial: state.uri.queryParameters['tipo'],
+      pontoIdInicial: state.uri.queryParameters['pontoId'],
     ),
-    GoRoute(
-      path: '/solicitacoes/:id',
-      builder: (context, state) =>
-          SolicitacaoDetalhesScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/solicitacoes/:id/agenda',
-      builder: (context, state) =>
-          AgendaScreen(solicitacaoId: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/conversas',
-      builder: (context, state) => const ConversasScreen(),
-    ),
-    GoRoute(
-      path: '/conversas/:id',
-      builder: (context, state) =>
-          ChatScreen(solicitacaoId: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/notificacoes',
-      builder: (context, state) => const NotificacoesScreen(),
-    ),
-    GoRoute(
-      path: '/entregas',
-      builder: (context, state) => const EntregasScreen(),
-    ),
-    GoRoute(
-      path: '/empresa/oportunidades',
-      builder: (context, state) => const OportunidadesEmpresaScreen(),
-    ),
-    GoRoute(
-      path: '/empresa/operacoes',
-      builder: (context, state) => const OperacoesEmpresaScreen(),
-    ),
-    GoRoute(
-      path: '/empresa/operacoes/:id',
-      builder: (context, state) =>
-          OperacaoDetalhesScreen(id: state.pathParameters['id']!),
-    ),
-    GoRoute(
-      path: '/empresa/pontos',
-      builder: (context, state) => const PontosEmpresaScreen(),
-    ),
-    GoRoute(
-      path: '/empresa/bases',
-      builder: (context, state) => const BasesEmpresaScreen(),
-    ),
-    GoRoute(
-      path: '/empresa/cadastro-operacional',
-      builder: (context, state) => const CadastroOperacionalScreen(),
-    ),
-    GoRoute(
-      path: '/admin/usuarios',
-      builder: (context, state) => const UsuariosAdminScreen(),
-    ),
-    GoRoute(
-      path: '/admin/despacho',
-      builder: (context, state) => const DespachoAdminScreen(),
-    ),
-    GoRoute(
-      path: '/admin/overrides',
-      builder: (context, state) => const OverridesAdminScreen(),
-    ),
-    GoRoute(
-      path: '/admin/precos',
-      builder: (context, state) => const PrecosAdminScreen(),
-    ),
+  ),
+  GoRoute(
+    path: '/solicitacoes/:id',
+    builder: (context, state) =>
+        SolicitacaoDetalhesScreen(id: state.pathParameters['id']!),
+  ),
+  GoRoute(
+    path: '/solicitacoes/:id/agenda',
+    builder: (context, state) =>
+        AgendaScreen(solicitacaoId: state.pathParameters['id']!),
+  ),
+  GoRoute(
+    path: '/conversas/:id',
+    builder: (context, state) =>
+        ChatScreen(solicitacaoId: state.pathParameters['id']!),
+  ),
+  GoRoute(
+    path: '/entregas',
+    builder: (context, state) => const EntregasScreen(),
+  ),
+  GoRoute(
+    path: '/empresa/operacoes/:id',
+    builder: (context, state) =>
+        OperacaoDetalhesScreen(id: state.pathParameters['id']!),
+  ),
+  GoRoute(
+    path: '/empresa/cadastro-operacional',
+    builder: (context, state) => const CadastroOperacionalScreen(),
+  ),
 ];

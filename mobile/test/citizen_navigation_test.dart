@@ -29,13 +29,22 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Início'), findsOneWidget);
     expect(find.text('Operações'), findsOneWidget);
+    expect(find.byKey(const Key('citizen_nav_add')), findsOneWidget);
     expect(find.text('Carteira'), findsOneWidget);
-    expect(find.text('Conversas'), findsOneWidget);
     expect(find.text('Mais'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-    expect(find.text('1'), findsOneWidget);
+    // Badge combinado no Mais (2 notificacoes + 1 mensagem = 3)
+    expect(find.text('3'), findsOneWidget);
+
+    // Botao central + abre escolha entre coleta domiciliar e ponto de coleta
+    await tester.tap(find.byKey(const Key('citizen_nav_add')));
+    await tester.pumpAndSettle();
+    expect(find.text('Como você quer descartar?'), findsOneWidget);
+    expect(find.text('Coleta domiciliar'), findsOneWidget);
+    expect(find.text('Levar a um ponto de coleta'), findsOneWidget);
+    Navigator.of(tester.element(find.text('Como você quer descartar?'))).pop();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('citizen_nav_mais')));
     await tester.pumpAndSettle();
@@ -44,6 +53,12 @@ void main() {
     expect(find.text('Nova solicitação'), findsOneWidget);
     expect(find.text('Pontos de coleta'), findsOneWidget);
     expect(find.text('Minhas entregas'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Conversas'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Conversas'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
   });

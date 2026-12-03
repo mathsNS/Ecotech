@@ -1,17 +1,28 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_motion.dart';
+import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/navigation_menu_sheet.dart';
 import '../../communication/communication_controller.dart';
 
+/// Barra inferior fixa do Cidadão com 4 abas + botão central destacado "+".
 class CitizenNavigation extends ConsumerStatefulWidget {
-  const CitizenNavigation({required this.selectedIndex, super.key});
+  const CitizenNavigation({
+    required this.selectedIndex,
+    this.isShellRoot = false,
+    super.key,
+  });
 
   final int selectedIndex;
+  final bool isShellRoot;
 
   @override
   ConsumerState<CitizenNavigation> createState() => _CitizenNavigationState();
@@ -21,12 +32,18 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
   Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(
-      const Duration(seconds: 30),
-      (_) => ref.invalidate(badgesProvider),
-    );
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ativo = widget.isShellRoot || !AppShellScope.inShell(context);
+    if (ativo && _timer == null) {
+      _timer = Timer.periodic(
+        const Duration(seconds: 30),
+        (_) => ref.invalidate(badgesProvider),
+      );
+    } else if (!ativo && _timer != null) {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   @override
@@ -37,54 +54,94 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isShellRoot && AppShellScope.inShell(context)) {
+      return const SizedBox.shrink();
+    }
     final badges = ref.watch(badgesProvider).valueOrNull;
     final unreadNotifications = badges?.notificacoes ?? 0;
     final unreadMessages = badges?.mensagens ?? 0;
+    final totalMaisBadge = unreadNotifications + unreadMessages;
     final maisSelecionado =
-        widget.selectedIndex == 3 || widget.selectedIndex < 0;
+        widget.selectedIndex == 3 ||
+        widget.selectedIndex == 4 ||
+        widget.selectedIndex < 0;
+    final bottomInset = math.max(MediaQuery.paddingOf(context).bottom, 12.0);
+    final barHeight = 68.0 + MediaQuery.textScalerOf(context).scale(4);
 
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.background,
         border: Border(top: BorderSide(color: AppColors.navBorder)),
+        boxShadow: AppShadows.nav,
       ),
-      child: SafeArea(
-        top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
         child: SizedBox(
-          height: 60 + MediaQuery.textScalerOf(context).scale(12),
+          height: barHeight,
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _CitizenNavItem(
-                icon: Icons.grid_view_rounded,
-                label: 'Dashboard',
+                icon: LucideIcons.house,
+                label: 'Início',
                 selected: widget.selectedIndex == 0,
                 onTap: () => context.go('/home'),
               ),
               _CitizenNavItem(
-                icon: Icons.inventory_2_outlined,
+                icon: LucideIcons.package,
                 label: 'Operações',
                 selected: widget.selectedIndex == 1,
                 onTap: () => context.go('/solicitacoes'),
               ),
+              Expanded(
+                child: Center(
+                  child: Transform.translate(
+                    offset: const Offset(0, -10),
+                    child: AppTapScale(
+                      key: const Key('citizen_nav_add'),
+                      semanticLabel: 'Novo descarte',
+                      scale: 0.93,
+                      onTap: () => showNewDiscardModeSheet(context),
+                      child: Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppColors.primary,
+                          border: Border.all(
+                            color: AppColors.background,
+                            width: 3.5,
+                          ),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x331E6A43),
+                              blurRadius: 14,
+                              offset: Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          LucideIcons.plus,
+                          size: 26,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               _CitizenNavItem(
-                icon: Icons.account_balance_wallet_outlined,
+                icon: LucideIcons.wallet,
                 label: 'Carteira',
                 selected: widget.selectedIndex == 2,
                 onTap: () => context.go('/carteira'),
               ),
               _CitizenNavItem(
-                icon: Icons.chat_bubble_outline_rounded,
-                label: 'Conversas',
-                selected: widget.selectedIndex == 4,
-                badge: unreadMessages,
-                onTap: () => context.go('/conversas'),
-              ),
-              _CitizenNavItem(
                 key: const Key('citizen_nav_mais'),
-                icon: Icons.apps_rounded,
+                icon: LucideIcons.ellipsis,
                 label: 'Mais',
                 selected: maisSelecionado,
-                badge: unreadNotifications,
+                badge: totalMaisBadge,
                 onTap: () => _abrirMenuCompleto(
                   context,
                   unreadNotifications: unreadNotifications,
@@ -107,46 +164,46 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
     heading: 'Menu do Cidadão',
     items: [
       const NavFeatureShortcut(
-        icon: Icons.add_circle_outline_rounded,
+        icon: LucideIcons.circlePlus,
         title: 'Nova solicitação',
         subtitle: 'Agendar coleta domiciliar ou entrega em ponto',
         route: '/solicitacoes/nova',
       ),
       const NavFeatureShortcut(
-        icon: Icons.grid_view_rounded,
-        title: 'Dashboard',
+        icon: LucideIcons.house,
+        title: 'Início',
         subtitle: 'Resumo do seu impacto ambiental e pontos',
         route: '/home',
         useGo: true,
       ),
       const NavFeatureShortcut(
-        icon: Icons.inventory_2_outlined,
+        icon: LucideIcons.package,
         title: 'Minhas solicitações',
         subtitle: 'Acompanhar status, QR Code e pesagem',
         route: '/solicitacoes',
         useGo: true,
       ),
       const NavFeatureShortcut(
-        icon: Icons.location_on_outlined,
+        icon: LucideIcons.mapPin,
         title: 'Pontos de coleta',
         subtitle: 'Encontrar ecopontos disponíveis e horários',
         route: '/pontos',
       ),
       const NavFeatureShortcut(
-        icon: Icons.local_shipping_outlined,
+        icon: LucideIcons.truck,
         title: 'Minhas entregas',
         subtitle: 'Histórico completo de descartes concluídos',
         route: '/entregas',
       ),
       const NavFeatureShortcut(
-        icon: Icons.account_balance_wallet_outlined,
+        icon: LucideIcons.wallet,
         title: 'Carteira e saques Pix',
         subtitle: 'Saldo disponível, pendente, EcoPoints e Pix',
         route: '/carteira',
         useGo: true,
       ),
       NavFeatureShortcut(
-        icon: Icons.notifications_none_rounded,
+        icon: LucideIcons.bell,
         title: 'Notificações',
         subtitle: 'Atualizações de coletas, pesagens e saques',
         route: '/notificacoes',
@@ -154,7 +211,7 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         badge: unreadNotifications,
       ),
       NavFeatureShortcut(
-        icon: Icons.chat_bubble_outline_rounded,
+        icon: LucideIcons.messageCircle,
         title: 'Conversas',
         subtitle: 'Mensagens diretas com empresas parceiras',
         route: '/conversas',
@@ -162,7 +219,7 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         badge: unreadMessages,
       ),
       const NavFeatureShortcut(
-        icon: Icons.person_outline_rounded,
+        icon: LucideIcons.user,
         title: 'Meu perfil',
         subtitle: 'Dados pessoais, senha e sair da conta',
         route: '/perfil',
@@ -189,44 +246,35 @@ class _CitizenNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: InkWell(
+    child: AppTapScale(
       onTap: onTap,
+      scale: 0.94,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 36,
-              height: 30,
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.navSelectedPill
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
+            Badge.count(
+              count: badge,
+              isLabelVisible: badge > 0,
+              backgroundColor: AppColors.primary,
+              textStyle: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
               ),
-              child: Center(
-                child: Badge.count(
-                  count: badge,
-                  isLabelVisible: badge > 0,
-                  backgroundColor: AppColors.badgeRed,
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.navInactive,
-                  ),
-                ),
+              child: Icon(
+                icon,
+                size: 22,
+                color: selected ? AppColors.primary : AppColors.navInactive,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 5),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11,
                 color: selected ? AppColors.primary : AppColors.navInactive,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),

@@ -1,19 +1,29 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_motion.dart';
+import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/navigation_menu_sheet.dart';
 import '../../communication/communication_controller.dart';
 import '../company_controller.dart';
 
 /// Barra inferior fixa da Empresa com 4 destinos principais + menu expansivel.
 class CompanyNavigation extends ConsumerStatefulWidget {
-  const CompanyNavigation({required this.selectedIndex, super.key});
+  const CompanyNavigation({
+    required this.selectedIndex,
+    this.isShellRoot = false,
+    super.key,
+  });
 
   final int selectedIndex;
+  final bool isShellRoot;
 
   @override
   ConsumerState<CompanyNavigation> createState() => _CompanyNavigationState();
@@ -23,12 +33,18 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
   Timer? _timer;
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      ref.invalidate(oportunidadesEmpresaProvider);
-      ref.invalidate(badgesProvider);
-    });
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ativo = widget.isShellRoot || !AppShellScope.inShell(context);
+    if (ativo && _timer == null) {
+      _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+        ref.invalidate(oportunidadesEmpresaProvider);
+        ref.invalidate(badgesProvider);
+      });
+    } else if (!ativo && _timer != null) {
+      _timer?.cancel();
+      _timer = null;
+    }
   }
 
   @override
@@ -39,6 +55,9 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.isShellRoot && AppShellScope.inShell(context)) {
+      return const SizedBox.shrink();
+    }
     final opportunities =
         ref.watch(oportunidadesEmpresaProvider).valueOrNull?.length ?? 0;
     final badges = ref.watch(badgesProvider).valueOrNull;
@@ -47,38 +66,42 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
     final maisSelecionado =
         widget.selectedIndex == 3 || widget.selectedIndex < 0;
 
+    final bottomInset = math.max(MediaQuery.paddingOf(context).bottom, 12.0);
+    final barHeight = 68.0 + MediaQuery.textScalerOf(context).scale(4);
+
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.background,
         border: Border(top: BorderSide(color: AppColors.navBorder)),
+        boxShadow: AppShadows.nav,
       ),
-      child: SafeArea(
-        top: false,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
         child: SizedBox(
-          height: 60 + MediaQuery.textScalerOf(context).scale(12),
+          height: barHeight,
           child: Row(
             children: [
               _NavigationItem(
-                icon: Icons.grid_view_rounded,
+                icon: LucideIcons.house,
                 label: 'Dashboard',
                 selected: widget.selectedIndex == 0,
                 onTap: () => context.go('/home'),
               ),
               _NavigationItem(
-                icon: Icons.inventory_2_outlined,
+                icon: LucideIcons.package,
                 label: 'Operações',
                 selected: widget.selectedIndex == 1,
                 onTap: () => context.go('/empresa/operacoes'),
               ),
               _NavigationItem(
-                icon: Icons.campaign_outlined,
+                icon: LucideIcons.megaphone,
                 label: 'Oportunidades',
                 selected: widget.selectedIndex == 2,
                 badge: opportunities,
                 onTap: () => context.go('/empresa/oportunidades'),
               ),
               _NavigationItem(
-                icon: Icons.chat_bubble_outline_rounded,
+                icon: LucideIcons.messageCircle,
                 label: 'Conversas',
                 selected: widget.selectedIndex == 4,
                 badge: unreadMessages,
@@ -86,7 +109,7 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
               ),
               _NavigationItem(
                 key: const Key('company_nav_mais'),
-                icon: Icons.apps_rounded,
+                icon: LucideIcons.ellipsis,
                 label: 'Mais',
                 selected: maisSelecionado,
                 badge: unreadNotifications,
@@ -210,44 +233,35 @@ class _NavigationItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Expanded(
-    child: InkWell(
+    child: AppTapScale(
       onTap: onTap,
+      scale: 0.94,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 36,
-              height: 30,
-              decoration: BoxDecoration(
-                color: selected
-                    ? AppColors.navSelectedPill
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(18),
+            Badge.count(
+              count: badge,
+              isLabelVisible: badge > 0,
+              backgroundColor: AppColors.primary,
+              textStyle: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
               ),
-              child: Center(
-                child: Badge.count(
-                  count: badge,
-                  isLabelVisible: badge > 0,
-                  backgroundColor: AppColors.badgeRed,
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: selected
-                        ? AppColors.primary
-                        : AppColors.navInactive,
-                  ),
-                ),
+              child: Icon(
+                icon,
+                size: 22,
+                color: selected ? AppColors.primary : AppColors.navInactive,
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 5),
             Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 10.5,
                 color: selected ? AppColors.primary : AppColors.navInactive,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
               ),

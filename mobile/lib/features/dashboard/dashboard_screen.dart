@@ -7,8 +7,11 @@ import 'package:go_router/go_router.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/dashboard/dashboard_data.dart';
+import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/dashboard_widgets.dart';
 import '../admin/widgets/admin_navigation.dart';
+import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
 import '../company/widgets/company_navigation.dart';
 import '../communication/widgets/communication_actions.dart';
@@ -23,13 +26,17 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final estado = ref.watch(dashboardControllerProvider);
+    final authUser = ref.watch(authControllerProvider).valueOrNull;
     final dadosAtuais = estado.valueOrNull;
-    final empresa = dadosAtuais?.tipo == 'empresa';
-    final citizen = dadosAtuais?.tipo == 'cidadao';
+    final tipoAtual = dadosAtuais?.tipo ?? authUser?.tipo;
+    final nomeAtual = dadosAtuais?.usuario.nome ?? authUser?.nome ?? '';
+    final empresa = tipoAtual == 'empresa';
+    final citizen = tipoAtual == 'cidadao';
+    final noShell = AppShellScope.inShell(context);
     return Scaffold(
-      backgroundColor: empresa || citizen ? const Color(0xFFF6F7F8) : null,
+      backgroundColor: AppColors.canvas,
       appBar: empresa || citizen
-          ? EcoTechDashboardHeader(name: dadosAtuais!.usuario.nome)
+          ? EcoTechDashboardHeader(name: nomeAtual)
           : AppBar(
               title: Image.asset(
                 'assets/images/ecotech navbar.png',
@@ -45,7 +52,7 @@ class DashboardScreen extends ConsumerWidget {
               ],
             ),
       body: estado.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppDashboardSkeleton(),
         error: (erro, _) => _ErroDashboard(
           onRetry: () =>
               ref.read(dashboardControllerProvider.notifier).recarregar(),
@@ -68,27 +75,14 @@ class DashboardScreen extends ConsumerWidget {
           ),
         },
       ),
-      bottomNavigationBar: switch (estado.valueOrNull?.tipo) {
-        'cidadao' => const CitizenNavigation(selectedIndex: 0),
-        'empresa' => const CompanyNavigation(selectedIndex: 0),
-        'administrador' => const AdminNavigation(selectedIndex: 0),
-        _ => NavigationBar(
-          selectedIndex: 0,
-          onDestinationSelected: (indice) {
-            if (indice == 1) context.go('/perfil');
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              label: 'Início',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline),
-              label: 'Perfil',
-            ),
-          ],
-        ),
-      },
+      bottomNavigationBar: noShell
+          ? null
+          : switch (tipoAtual) {
+              'cidadao' => const CitizenNavigation(selectedIndex: 0),
+              'empresa' => const CompanyNavigation(selectedIndex: 0),
+              'administrador' => const AdminNavigation(selectedIndex: 0),
+              _ => null,
+            },
     );
   }
 }
