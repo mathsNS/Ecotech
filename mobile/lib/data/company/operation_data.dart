@@ -182,6 +182,7 @@ class OperacaoDetalhesData extends OperacaoResumoData {
     this.redespachosCount = 0,
     this.statusPeso = 'estimado',
     this.emDisputaPeso = false,
+    this.aguardandoAprovacaoPeso = false,
     this.podeConfirmarEntregaQr = false,
     this.confirmadoCidadao = false,
     this.mtrStatus = 'pendente',
@@ -258,6 +259,7 @@ class OperacaoDetalhesData extends OperacaoResumoData {
       redespachosCount: _int(json['redespachos_count']),
       statusPeso: json['status_peso'] as String? ?? 'estimado',
       emDisputaPeso: acoes['em_disputa_peso'] == true,
+      aguardandoAprovacaoPeso: json['aguardando_aprovacao_peso'] == true,
       podeConfirmarEntregaQr: acoes['pode_confirmar_entrega_qr'] == true,
       confirmadoCidadao: json['confirmado_cidadao'] == true,
       mtrStatus: json['mtr_status'] as String? ?? 'pendente',
@@ -298,6 +300,7 @@ class OperacaoDetalhesData extends OperacaoResumoData {
   final int redespachosCount;
   final String statusPeso;
   final bool emDisputaPeso;
+  final bool aguardandoAprovacaoPeso;
   final bool podeConfirmarEntregaQr;
   final bool confirmadoCidadao;
   final String mtrStatus;

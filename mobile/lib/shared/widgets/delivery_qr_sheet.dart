@@ -32,123 +32,187 @@ Future<void> showCitizenDeliveryQrSheet(
 );
 
 /// Sheet para a Empresa confirmar recebimento bilateral (QR/código + foto obrigatória + peso).
+/// Quando [onSubmit] é fornecido, a requisição é validada antes de fechar o sheet,
+/// mantendo erros visíveis diretamente dentro do formulário.
 Future<CompanyDeliveryConfirmResult?> showCompanyDeliveryConfirmSheet(
   BuildContext context, {
   double? estimatedWeight,
+  Future<String?> Function(CompanyDeliveryConfirmResult result)? onSubmit,
 }) => showModalBottomSheet<CompanyDeliveryConfirmResult>(
   context: context,
   isScrollControlled: true,
-  builder: (_) =>
-      _CompanyDeliveryConfirmSheet(estimatedWeight: estimatedWeight),
+  builder: (_) => _CompanyDeliveryConfirmSheet(
+    estimatedWeight: estimatedWeight,
+    onSubmit: onSubmit,
+  ),
 );
 
-class _CitizenDeliveryQrSheet extends StatelessWidget {
+class _CitizenDeliveryQrSheet extends StatefulWidget {
   const _CitizenDeliveryQrSheet({required this.comprovante});
   final ComprovanteEntregaData comprovante;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Comprovante de entrega',
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textDark,
+  State<_CitizenDeliveryQrSheet> createState() =>
+      _CitizenDeliveryQrSheetState();
+}
+
+class _CitizenDeliveryQrSheetState extends State<_CitizenDeliveryQrSheet> {
+  bool _copiado = false;
+
+  Future<void> _copiarCodigo() async {
+    await Clipboard.setData(
+      ClipboardData(text: widget.comprovante.codigoContingencia),
+    );
+    if (!mounted) return;
+    setState(() => _copiado = true);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Código copiado com sucesso!')),
+    );
+    Future<void>.delayed(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _copiado = false);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final comprovante = widget.comprovante;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Comprovante de entrega',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Apresente este QR Code ou o código de contingência ao coletor no momento da entrega.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: AppColors.textLight),
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: CustomPaint(
-              size: const Size(184, 184),
-              painter: _DeterministicQrPainter(comprovante.tokenQr),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: AppColors.secondary,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'CÓDIGO DE CONTINGÊNCIA',
-                        style: AppTextStyles.sectionEyebrow,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        comprovante.codigoContingencia,
-                        style: AppTextStyles.monoId.copyWith(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.primaryDark,
-                          letterSpacing: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: 'Copiar código',
-                  onPressed: () async {
-                    await Clipboard.setData(
-                      ClipboardData(text: comprovante.codigoContingencia),
-                    );
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Código copiado!')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                ),
-              ],
-            ),
-          ),
-          if (comprovante.validoDe != null && comprovante.validoAte != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Válido de ${AppFormatters.dataHoraTexto(comprovante.validoDe!)} '
-              'até ${AppFormatters.dataHoraTexto(comprovante.validoAte!)}',
+            const SizedBox(height: 6),
+            const Text(
+              'Apresente este QR Code ou o código de contingência ao coletor no momento da entrega.',
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: AppColors.textLight),
+              style: TextStyle(fontSize: 13, color: AppColors.textLight),
+            ),
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: CustomPaint(
+                size: const Size(184, 184),
+                painter: _DeterministicQrPainter(comprovante.tokenQr),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'CÓDIGO DE CONTINGÊNCIA',
+                          style: AppTextStyles.sectionEyebrow,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          comprovante.codigoContingencia,
+                          style: AppTextStyles.monoId.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.primaryDark,
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'Copiar código',
+                    onPressed: _copiarCodigo,
+                    icon: Icon(
+                      _copiado ? Icons.check_rounded : Icons.copy_rounded,
+                      size: 18,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: _copiado
+                  ? Container(
+                      key: const ValueKey('codigo_copiado_badge'),
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.successSoft,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle_rounded,
+                            size: 16,
+                            color: AppColors.successText,
+                          ),
+                          SizedBox(width: 6),
+                          Text(
+                            'Código copiado com sucesso!',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.successText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            if (comprovante.validoDe != null &&
+                comprovante.validoAte != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                'Válido de ${AppFormatters.dataHoraTexto(comprovante.validoDe!)} '
+                'até ${AppFormatters.dataHoraTexto(comprovante.validoAte!)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textLight,
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Fechar'),
+              ),
             ),
           ],
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Fechar'),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _DeterministicQrPainter extends CustomPainter {
@@ -211,8 +275,9 @@ class _DeterministicQrPainter extends CustomPainter {
 }
 
 class _CompanyDeliveryConfirmSheet extends StatefulWidget {
-  const _CompanyDeliveryConfirmSheet({this.estimatedWeight});
+  const _CompanyDeliveryConfirmSheet({this.estimatedWeight, this.onSubmit});
   final double? estimatedWeight;
+  final Future<String?> Function(CompanyDeliveryConfirmResult result)? onSubmit;
 
   @override
   State<_CompanyDeliveryConfirmSheet> createState() =>
@@ -226,6 +291,7 @@ class _CompanyDeliveryConfirmSheetState
   final _justificativa = TextEditingController();
   XFile? _foto;
   String? _erro;
+  bool _enviando = false;
 
   @override
   void initState() {
@@ -326,13 +392,36 @@ class _CompanyDeliveryConfirmSheetState
               ),
             ),
             if (_erro != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _erro!,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.errorText,
-                  fontWeight: FontWeight.w600,
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.errorSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: AppColors.error.withValues(alpha: .35),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: AppColors.errorText,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _erro!,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.errorText,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -341,15 +430,15 @@ class _CompanyDeliveryConfirmSheetState
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _enviando ? null : () => Navigator.pop(context),
                     child: const Text('Cancelar'),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: _confirmar,
-                    child: const Text('Validar entrega'),
+                    onPressed: _enviando ? null : _confirmar,
+                    child: Text(_enviando ? 'Validando...' : 'Validar entrega'),
                   ),
                 ),
               ],
@@ -373,7 +462,7 @@ class _CompanyDeliveryConfirmSheetState
     }
   }
 
-  void _confirmar() {
+  Future<void> _confirmar() async {
     final codigo = _codigo.text.trim();
     if (codigo.isEmpty) {
       setState(() => _erro = 'Informe o QR Code ou código de contingência.');
@@ -396,14 +485,29 @@ class _CompanyDeliveryConfirmSheetState
       );
       return;
     }
-    Navigator.pop(
-      context,
-      CompanyDeliveryConfirmResult(
-        codigo: codigo,
-        foto: _foto!,
-        pesoKg: peso,
-        justificativa: _justificativa.text.trim(),
-      ),
+    final result = CompanyDeliveryConfirmResult(
+      codigo: codigo,
+      foto: _foto!,
+      pesoKg: peso,
+      justificativa: _justificativa.text.trim(),
     );
+    if (widget.onSubmit == null) {
+      Navigator.pop(context, result);
+      return;
+    }
+    setState(() {
+      _enviando = true;
+      _erro = null;
+    });
+    final erroServidor = await widget.onSubmit!(result);
+    if (!mounted) return;
+    if (erroServidor != null && erroServidor.isNotEmpty) {
+      setState(() {
+        _enviando = false;
+        _erro = erroServidor;
+      });
+      return;
+    }
+    Navigator.pop(context, result);
   }
 }

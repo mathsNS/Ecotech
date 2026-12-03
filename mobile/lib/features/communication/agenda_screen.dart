@@ -69,7 +69,10 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
                       children: [
                         _HeroJanelaAgenda(agenda),
                         if (agenda.propostaInicio != null &&
-                            agenda.inicioConfirmado == null) ...[
+                            agenda.inicioConfirmado == null &&
+                            _AcoesSecundariasAgenda._permiteAgendamento(
+                              agenda.estado,
+                            )) ...[
                           const SizedBox(height: 14),
                           _CardPropostaPendente(
                             agenda: agenda,
@@ -400,19 +403,48 @@ class _AcoesSecundariasAgenda extends StatelessWidget {
   final VoidCallback onPropor;
   final VoidCallback onChat;
 
+  static bool _permiteAgendamento(String estado) {
+    final norm = estado.trim().toLowerCase();
+    return norm == 'solicitado' || norm == 'buscando empresa';
+  }
+
   @override
-  Widget build(BuildContext context) => AppSectionCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (agenda.podePropor) ...[
-          ElevatedButton.icon(
-            onPressed: processando ? null : onPropor,
-            icon: const Icon(Icons.edit_calendar_outlined, size: 18),
-            label: const Text('Propor novo horário'),
-          ),
-          const SizedBox(height: 10),
-        ] else if (!agenda.podeAceitar && !agenda.podeRejeitar) ...[
+  Widget build(BuildContext context) {
+    final aberta = _permiteAgendamento(agenda.estado);
+    return AppSectionCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (aberta && agenda.podePropor) ...[
+            ElevatedButton.icon(
+              onPressed: processando ? null : onPropor,
+              icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+              label: const Text('Propor novo horário'),
+            ),
+            const SizedBox(height: 10),
+          ] else if (!aberta) ...[
+            const Row(
+              children: [
+                Icon(
+                  Icons.event_available_rounded,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Coleta já recolhida ou encerrada — não é mais possível alterar o agendamento.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: AppColors.textLight,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ] else if (!agenda.podeAceitar && !agenda.podeRejeitar) ...[
           const Row(
             children: [
               Icon(
@@ -435,14 +467,15 @@ class _AcoesSecundariasAgenda extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        OutlinedButton.icon(
-          onPressed: onChat,
-          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-          label: const Text('Abrir conversa desta coleta'),
-        ),
-      ],
-    ),
-  );
+          OutlinedButton.icon(
+            onPressed: onChat,
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+            label: const Text('Abrir conversa desta coleta'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _EventoAgenda extends StatelessWidget {
@@ -651,6 +684,10 @@ class _PropostaSheetState extends State<_PropostaSheet> {
     final hora = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(base),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
     if (hora == null || !mounted) return;
     final escolhido = DateTime(

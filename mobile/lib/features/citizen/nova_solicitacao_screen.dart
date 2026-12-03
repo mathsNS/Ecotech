@@ -449,16 +449,19 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
-          onPressed: _selecionarFotos,
+          onPressed: _fotos.length >= 5 ? null : _selecionarFotos,
           style: OutlinedButton.styleFrom(
             backgroundColor: AppColors.surfaceSubtle,
             padding: const EdgeInsets.all(20),
+            splashFactory: NoSplash.splashFactory,
           ),
           icon: const Icon(Icons.add_photo_alternate_outlined),
           label: Text(
             _fotos.isEmpty
                 ? 'Adicionar fotos'
-                : 'Trocar fotos (${_fotos.length}/5)',
+                : _fotos.length >= 5
+                ? 'Limite de 5 fotos atingido (5/5)'
+                : 'Adicionar mais fotos (${_fotos.length}/5)',
           ),
         ),
         const SizedBox(height: 6),
@@ -478,6 +481,7 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                 final foto = _fotos[index];
                 return _MiniaturaFoto(
                   foto: foto,
+                  onVisualizar: () => _visualizarFoto(foto),
                   onRemover: () => setState(() => _fotos.remove(foto)),
                 );
               },
@@ -824,26 +828,79 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
   }
 
   Future<void> _selecionarFotos() async {
+    final restantes = 5 - _fotos.length;
+    if (restantes <= 0) {
+      _mensagem('Você já atingiu o limite de 5 fotos.', erro: true);
+      return;
+    }
     try {
       final selecionadas = await ImagePicker().pickMultiImage(imageQuality: 85);
       if (!mounted || selecionadas.isEmpty) return;
-      if (selecionadas.length > 5) {
-        _mensagem('Selecione no máximo 5 fotos.', erro: true);
-        return;
-      }
+      final validas = <XFile>[];
+      var excedeuTamanho = false;
       for (final foto in selecionadas) {
         if (await foto.length() > 5 * 1024 * 1024) {
-          _mensagem('Cada foto pode ter no máximo 5 MB.', erro: true);
-          return;
+          excedeuTamanho = true;
+          continue;
         }
+        validas.add(foto);
       }
-      if (mounted) setState(() => _fotos = selecionadas);
+      if (excedeuTamanho && validas.isEmpty) {
+        _mensagem('Cada foto pode ter no máximo 5 MB.', erro: true);
+        return;
+      }
+      final aproveitadas = validas.take(restantes).toList();
+      if (mounted && aproveitadas.isNotEmpty) {
+        setState(() => _fotos = [..._fotos, ...aproveitadas]);
+      }
+      if (validas.length > restantes) {
+        _mensagem(
+          'Limite de 5 fotos: foram adicionadas $restantes foto(s).',
+        );
+      } else if (excedeuTamanho) {
+        _mensagem(
+          'Algumas fotos ultrapassaram 5 MB e não foram anexadas.',
+          erro: true,
+        );
+      }
     } catch (_) {
       _mensagem(
         'Não foi possível abrir as fotos. Tente novamente.',
         erro: true,
       );
     }
+  }
+
+  Future<void> _visualizarFoto(XFile foto) async {
+    final bytes = await foto.readAsBytes();
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.black,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 4,
+              child: Center(
+                child: Image.memory(bytes, fit: BoxFit.contain),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: IconButton.filled(
+                style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                onPressed: () => Navigator.pop(dialogContext),
+                icon: const Icon(Icons.close, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _buscarCep() async {
@@ -1110,40 +1167,48 @@ class _ResumoLinha extends StatelessWidget {
 }
 
 class _MiniaturaFoto extends StatelessWidget {
-  const _MiniaturaFoto({required this.foto, required this.onRemover});
+  const _MiniaturaFoto({
+    required this.foto,
+    required this.onVisualizar,
+    required this.onRemover,
+  });
 
   final XFile foto;
+  final VoidCallback onVisualizar;
   final VoidCallback onRemover;
 
   @override
   Widget build(BuildContext context) => Stack(
     clipBehavior: Clip.none,
     children: [
-      Container(
-        width: 86,
-        height: 86,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: AppColors.canvas,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
-        ),
-        child: FutureBuilder<Uint8List>(
-          future: foto.readAsBytes(),
-          builder: (context, snapshot) => snapshot.hasData
-              ? Image.memory(
-                  snapshot.data!,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => const Center(
-                    child: Icon(
-                      Icons.image_outlined,
-                      color: AppColors.primary,
+      GestureDetector(
+        onTap: onVisualizar,
+        child: Container(
+          width: 86,
+          height: 86,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: AppColors.canvas,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: FutureBuilder<Uint8List>(
+            future: foto.readAsBytes(),
+            builder: (context, snapshot) => snapshot.hasData
+                ? Image.memory(
+                    snapshot.data!,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const Center(
+                      child: Icon(
+                        Icons.image_outlined,
+                        color: AppColors.primary,
+                      ),
                     ),
+                  )
+                : const Center(
+                    child: Icon(Icons.image_outlined, color: AppColors.primary),
                   ),
-                )
-              : const Center(
-                  child: Icon(Icons.image_outlined, color: AppColors.primary),
-                ),
+          ),
         ),
       ),
       Positioned(

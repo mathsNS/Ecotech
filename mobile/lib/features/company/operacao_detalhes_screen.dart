@@ -3,12 +3,12 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/pdf_actions.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../data/company/operation_data.dart';
 import '../../shared/widgets/app_back_button.dart';
@@ -85,14 +85,18 @@ class OperacaoDetalhesScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () => context.push('/solicitacoes/$id/agenda'),
-                      icon: const Icon(Icons.calendar_month_outlined),
-                      label: const Text('Agenda'),
+                  if (dados.estado == 'Solicitado' ||
+                      dados.estado == 'Buscando Empresa') ...[
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () =>
+                            context.push('/solicitacoes/$id/agenda'),
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: const Text('Agenda'),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: ElevatedButton.icon(
                       onPressed: () => context.push('/conversas/$id'),
@@ -499,7 +503,8 @@ class _AcoesState extends ConsumerState<_Acoes> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      if (widget.dados.emDisputaPeso) ...[
+      if (widget.dados.emDisputaPeso ||
+          widget.dados.aguardandoAprovacaoPeso) ...[
         Container(
           padding: const EdgeInsets.all(12),
           margin: const EdgeInsets.only(bottom: 10),
@@ -507,9 +512,11 @@ class _AcoesState extends ConsumerState<_Acoes> {
             color: AppColors.warningSoft,
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Text(
-            'Operação pausada por disputa de peso. Aguarde a decisão administrativa antes de finalizar.',
-            style: TextStyle(
+          child: Text(
+            widget.dados.emDisputaPeso
+                ? 'Operação pausada por disputa de peso. Aguarde a decisão administrativa antes de finalizar.'
+                : 'Divergência de peso >= 20% registrada. Aguardando aprovação ou contestação pelo cidadão antes de finalizar.',
+            style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
               color: AppColors.warningText,
@@ -565,13 +572,13 @@ class _AcoesState extends ConsumerState<_Acoes> {
         ),
         OutlinedButton.icon(
           key: const Key('btn_baixar_mtr'),
-          onPressed: _processando ? null : _compartilharMtr,
+          onPressed: _processando ? null : _abrirOpcoesMtr,
           icon: const Icon(Icons.picture_as_pdf_outlined),
           label: Text(
             widget.dados.mtrPronto ||
                     (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
-                ? 'Baixar ou compartilhar MTR'
-                : 'Baixar MTR (rascunho)',
+                ? 'Visualizar, baixar ou compartilhar MTR'
+                : 'Visualizar ou baixar MTR (rascunho)',
           ),
         ),
         if (widget.dados.podeRegistrarSinir) ...[
@@ -600,7 +607,9 @@ class _AcoesState extends ConsumerState<_Acoes> {
         const SizedBox(height: 10),
         ElevatedButton.icon(
           onPressed: _processando ||
-                  (widget.dados.exigeAvaliacao && widget.dados.emDisputaPeso)
+                  (widget.dados.exigeAvaliacao &&
+                      (widget.dados.emDisputaPeso ||
+                          widget.dados.aguardandoAprovacaoPeso))
               ? null
               : _avancar,
           icon: const Icon(Icons.arrow_forward),
@@ -688,24 +697,99 @@ class _AcoesState extends ConsumerState<_Acoes> {
     }
   }
 
-  Future<void> _compartilharMtr() async {
+  Future<void> _abrirOpcoesMtr() async {
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.dados.mtrPronto ||
+                        (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                    ? 'Documento MTR (PDF)'
+                    : 'Documento MTR — Rascunho (PDF)',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Escolha se deseja abrir o documento para conferência, baixar ou compartilhar.',
+                style: TextStyle(fontSize: 13, color: AppColors.textLight),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const Icon(
+                  Icons.visibility_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Visualizar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('Abre o MTR para conferência imediata'),
+                onTap: () => Navigator.pop(sheetCtx, 'visualizar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.download_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Baixar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('Salva o arquivo MTR no dispositivo'),
+                onTap: () => Navigator.pop(sheetCtx, 'baixar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.share_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Compartilhar',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('Envia por WhatsApp, e-mail ou outros apps'),
+                onTap: () => Navigator.pop(sheetCtx, 'compartilhar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (acao == null || !mounted) return;
     setState(() => _processando = true);
     try {
       final bytes = await ref
           .read(operationRepositoryProvider)
           .baixarMtr(widget.dados.id);
       if (!mounted) return;
+      final nomeArquivo = 'MTR-${widget.dados.id.substring(0, 8)}.pdf';
       final box = context.findRenderObject() as RenderBox?;
-      await SharePlus.instance.share(
-        ShareParams(
-          title: 'MTR EcoTech',
-          files: [XFile.fromData(bytes, mimeType: 'application/pdf')],
-          fileNameOverrides: ['MTR-${widget.dados.id.substring(0, 8)}.pdf'],
-          sharePositionOrigin: box == null
-              ? null
-              : box.localToGlobal(Offset.zero) & box.size,
-        ),
-      );
+      final origin = box == null
+          ? null
+          : box.localToGlobal(Offset.zero) & box.size;
+      switch (acao) {
+        case 'visualizar':
+          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+        case 'baixar':
+          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Download iniciado: $nomeArquivo')),
+            );
+          }
+        default:
+          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+      }
     } catch (error) {
       _erro(error);
     } finally {
@@ -744,35 +828,35 @@ class _AcoesState extends ConsumerState<_Acoes> {
     final res = await showCompanyDeliveryConfirmSheet(
       context,
       estimatedWeight: widget.dados.pesoEstimadoKg,
+      onSubmit: (dadosEntrega) async {
+        try {
+          await ref
+              .read(operationRepositoryProvider)
+              .confirmarEntregaAntifraude(
+                widget.dados.id,
+                codigo: dadosEntrega.codigo,
+                foto: dadosEntrega.foto,
+                pesoKg: dadosEntrega.pesoKg,
+                justificativa: dadosEntrega.justificativa,
+              );
+          return null;
+        } catch (error) {
+          return error is ApiException
+              ? error.mensagem
+              : 'Não foi possível validar a entrega. Confira os dados e tente novamente.';
+        }
+      },
     );
     if (res == null || !mounted) return;
-    setState(() => _processando = true);
-    try {
-      await ref
-          .read(operationRepositoryProvider)
-          .confirmarEntregaAntifraude(
-            widget.dados.id,
-            codigo: res.codigo,
-            foto: res.foto,
-            pesoKg: res.pesoKg,
-            justificativa: res.justificativa,
-          );
-      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
-      ref.invalidate(operacoesEmpresaProvider);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Entrega confirmada bilateralmente com QR Code e foto!',
-            ),
-          ),
-        );
-      }
-    } catch (error) {
-      _erro(error);
-    } finally {
-      if (mounted) setState(() => _processando = false);
-    }
+    ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
+    ref.invalidate(operacoesEmpresaProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          'Entrega confirmada bilateralmente com QR Code e foto!',
+        ),
+      ),
+    );
   }
 
   Future<void> _registrarNoShow() async {

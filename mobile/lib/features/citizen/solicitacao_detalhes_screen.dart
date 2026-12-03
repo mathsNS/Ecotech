@@ -218,18 +218,21 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
                       constraints: const BoxConstraints(maxWidth: 640),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () =>
-                                  context.push('/solicitacoes/$id/agenda'),
-                              icon: const Icon(
-                                Icons.calendar_month_outlined,
-                                size: 18,
+                          if (dados.estado == 'Solicitado' ||
+                              dados.estado == 'Buscando Empresa') ...[
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                onPressed: () =>
+                                    context.push('/solicitacoes/$id/agenda'),
+                                icon: const Icon(
+                                  Icons.calendar_month_outlined,
+                                  size: 18,
+                                ),
+                                label: const Text('Agenda'),
                               ),
-                              label: const Text('Agenda'),
                             ),
-                          ),
-                          const SizedBox(width: 10),
+                            const SizedBox(width: 10),
+                          ],
                           Expanded(
                             child: ElevatedButton.icon(
                               onPressed: dados.empresa == null
