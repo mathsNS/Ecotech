@@ -27,7 +27,7 @@ class _MemoriaTokenStorage extends TokenStorage {
   int limpezas = 0;
 
   @override
-  Future<void> salvar(String token) async {
+  Future<void> salvar(String token, {bool persistir = true}) async {
     valor = token;
   }
 
@@ -117,6 +117,12 @@ class _FakeAuthRepository implements AuthRepository {
 
   @override
   Future<void> logout() async {
+    atual = null;
+    logouts++;
+  }
+
+  @override
+  Future<void> limparSessaoLocal() async {
     atual = null;
     logouts++;
   }

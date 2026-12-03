@@ -15,10 +15,19 @@ class TokenStorage {
   String? _refreshCache;
   bool _refreshCarregado = false;
 
-  Future<void> salvar(String token) async {
+  String? get tokenEmMemoria => _tokenCache;
+
+  Future<void> salvar(String token, {bool persistir = true}) async {
     _tokenCache = token;
     _tokenCarregado = true;
-    await _storage.write(key: _chaveToken, value: token);
+    if (persistir) {
+      await _storage.write(key: _chaveToken, value: token);
+    } else {
+      _refreshCache = null;
+      _refreshCarregado = true;
+      await _storage.delete(key: _chaveToken);
+      await _storage.delete(key: _chaveRefresh);
+    }
   }
 
   Future<String?> ler() async {

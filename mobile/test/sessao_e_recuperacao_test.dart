@@ -67,15 +67,27 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Testa fluxo Esqueci minha senha -> Redefinir senha
+    // Testa fluxo Esqueci minha senha -> 6 caixinhas OTP -> Nova senha
     await tester.tap(find.text('Esqueci minha senha'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).last, 'maria@ecotech.com');
     await tester.tap(find.text('Enviar código'));
     await tester.pumpAndSettle();
     expect(repo.emailSolicitado, 'maria@ecotech.com');
-    expect(find.text('Redefinir senha'), findsOneWidget);
+    expect(find.text('Digite o código de verificação'), findsOneWidget);
+    expect(find.byKey(const ValueKey('otp_box_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('otp_box_5')), findsOneWidget);
 
+    await tester.enterText(find.byKey(const ValueKey('otp_box_0')), '482913');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Definir nova senha'), findsOneWidget);
+
+    await tester.tap(find.text('Voltar ao código'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alterar e-mail'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
 

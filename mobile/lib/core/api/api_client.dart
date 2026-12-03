@@ -45,7 +45,9 @@ class ApiClient {
                 }
               }
             }
-            await _notificarNaoAutorizado();
+            final authEnviado =
+                error.requestOptions.headers['Authorization'] as String?;
+            await _notificarNaoAutorizado(authEnviado);
             handler.next(error);
             return;
           }
@@ -88,7 +90,8 @@ class ApiClient {
         !normalizado.endsWith('/auth/logout') &&
         !normalizado.endsWith('/auth/esqueci-senha') &&
         !normalizado.endsWith('/auth/redefinir-senha') &&
-        !normalizado.endsWith('/auth/me');
+        !normalizado.endsWith('/auth/me') &&
+        !normalizado.endsWith('/perfil/excluir-conta');
   }
 
   Future<String?> _tentarRenovarToken() async {
@@ -120,8 +123,16 @@ class ApiClient {
     }
   }
 
-  Future<void> _notificarNaoAutorizado() async {
+  Future<void> _notificarNaoAutorizado([String? authHeaderEnviado]) async {
     if (_notificandoNaoAutorizado) return;
+    final tokenAtual = _tokenStorage.tokenEmMemoria;
+    if (authHeaderEnviado != null &&
+        tokenAtual != null &&
+        tokenAtual.isNotEmpty &&
+        authHeaderEnviado != 'Bearer $tokenAtual') {
+      // Ignora 401 atrasado de uma sessao anterior apos login/cadastro recente.
+      return;
+    }
     _notificandoNaoAutorizado = true;
     try {
       try {

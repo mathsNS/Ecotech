@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -63,6 +64,15 @@ class AppTheme {
       fontFamilyFallback: const ['Roboto', 'Arial', 'sans-serif'],
       colorScheme: colorScheme,
       scaffoldBackgroundColor: AppColors.canvas,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+        },
+      ),
       textTheme: const TextTheme(
         titleLarge: TextStyle(
           color: AppColors.textDark,
@@ -74,7 +84,7 @@ class AppTheme {
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
-        bodyLarge: TextStyle(color: AppColors.textDark, fontSize: 15),
+        bodyLarge: TextStyle(color: AppColors.textDark, fontSize: 16),
         bodyMedium: TextStyle(color: AppColors.textLight, fontSize: 14),
       ),
       appBarTheme: const AppBarTheme(

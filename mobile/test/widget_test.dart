@@ -47,6 +47,9 @@ class _AuthRepositorySemSessao implements AuthRepository {
 
   @override
   Future<void> logout() async {}
+
+  @override
+  Future<void> limparSessaoLocal() async {}
 }
 
 void main() {

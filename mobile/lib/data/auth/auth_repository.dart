@@ -26,7 +26,7 @@ class AuthRepository {
       'senha': senha,
       'lembrar_me': lembrarMe,
     });
-    return _salvarTokenERetornarUsuario(corpo);
+    return _salvarTokenERetornarUsuario(corpo, persistir: lembrarMe);
   }
 
   Future<Usuario> registrar({
@@ -52,8 +52,10 @@ class AuthRepository {
       'termos_versao': '2026.1',
       'privacidade_versao': '2026.1',
     });
-    return _salvarTokenERetornarUsuario(corpo);
+    return _salvarTokenERetornarUsuario(corpo, persistir: false);
   }
+
+  Future<void> limparSessaoLocal() => _tokenStorage.limpar();
 
   Future<Usuario?> usuarioAtual() async {
     final token = await _tokenStorage.ler();
@@ -130,13 +132,18 @@ class AuthRepository {
   }
 
   Future<Usuario> _salvarTokenERetornarUsuario(
-    Map<String, dynamic> corpo,
-  ) async {
-    await _tokenStorage.salvar(corpo['access_token'] as String);
+    Map<String, dynamic> corpo, {
+    bool persistir = true,
+  }) async {
     final refresh = corpo['refresh_token'] as String?;
-    if (refresh != null && refresh.isNotEmpty) {
+    final devePersistir = persistir || (refresh != null && refresh.isNotEmpty);
+    await _tokenStorage.salvar(
+      corpo['access_token'] as String,
+      persistir: devePersistir,
+    );
+    if (devePersistir && refresh != null && refresh.isNotEmpty) {
       await _tokenStorage.salvarRefresh(refresh);
-    } else {
+    } else if (devePersistir) {
       await _tokenStorage.limparRefresh();
     }
     return Usuario.fromJson(corpo['usuario'] as Map<String, dynamic>);

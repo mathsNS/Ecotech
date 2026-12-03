@@ -51,10 +51,10 @@ class AuthController extends AsyncNotifier<Usuario?> {
             lembrarMe: lembrarMe,
           ),
     );
+    state = resultado;
     if (resultado.hasValue && resultado.value != null) {
       invalidarProvidersSessao(ref);
     }
-    state = resultado;
   }
 
   Future<void> registrar({
@@ -82,10 +82,10 @@ class AuthController extends AsyncNotifier<Usuario?> {
             razaoSocial: razaoSocial,
           ),
     );
+    state = resultado;
     if (resultado.hasValue && resultado.value != null) {
       invalidarProvidersSessao(ref);
     }
-    state = resultado;
   }
 
   Future<void> logout() async {
@@ -99,7 +99,7 @@ class AuthController extends AsyncNotifier<Usuario?> {
     if (state.valueOrNull == null) return;
     _expirandoSessao = true;
     try {
-      await ref.read(authRepositoryProvider).logout();
+      await ref.read(authRepositoryProvider).limparSessaoLocal();
     } catch (_) {
       // Token ja limpo ou armazenamento indisponivel.
     } finally {
