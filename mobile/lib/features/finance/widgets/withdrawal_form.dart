@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/formatters/app_formatters.dart';
+import '../../../core/formatters/input_masks.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/finance/finance_data.dart';
+import '../../../data/finance/pix_favorites_storage.dart';
+import '../../../shared/widgets/app_controls.dart';
 import 'wallet_balance_card.dart';
 
 class WithdrawalRequest {
@@ -11,11 +17,13 @@ class WithdrawalRequest {
     required this.method,
     required this.holder,
     this.chavePix = '',
+    this.tipoChavePix = 'cpf',
   });
   final int cents;
   final MetodoSaqueData method;
   final String holder;
   final String chavePix;
+  final String tipoChavePix;
 }
 
 class WithdrawalForm extends StatefulWidget {
@@ -23,11 +31,13 @@ class WithdrawalForm extends StatefulWidget {
     required this.wallet,
     required this.onContinue,
     this.initial,
+    this.favoritesStorage,
     super.key,
   });
   final CarteiraData wallet;
   final WithdrawalRequest? initial;
   final ValueChanged<WithdrawalRequest> onContinue;
+  final PixFavoritesStorage? favoritesStorage;
 
   @override
   State<WithdrawalForm> createState() => _WithdrawalFormState();
@@ -39,12 +49,17 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
   late final TextEditingController _amount;
   late final TextEditingController _holder;
   late final TextEditingController _chavePix;
+  late final PixFavoritesStorage _favoritesStorage;
   String? _method;
+  String _tipoChavePix = 'cpf';
+  bool _salvarFavorita = false;
+  List<PixFavoriteKey> _favoritas = const [];
   int get _balance => (widget.wallet.saldo * 100).round();
 
   @override
   void initState() {
     super.initState();
+    _favoritesStorage = widget.favoritesStorage ?? PixFavoritesStorage();
     _amount = TextEditingController(
       text: _money(widget.initial?.cents ?? _balance),
     );
@@ -52,9 +67,53 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
       text: widget.initial?.holder ?? widget.wallet.titular.nome,
     );
     _chavePix = TextEditingController(text: widget.initial?.chavePix ?? '');
+    _tipoChavePix = widget.initial?.tipoChavePix ?? 'cpf';
     _method =
         widget.initial?.method.id ?? widget.wallet.metodos.firstOrNull?.id;
+    _carregarFavoritas();
   }
+
+  Future<void> _carregarFavoritas() async {
+    final lista = await _favoritesStorage.listar();
+    if (mounted) setState(() => _favoritas = lista);
+  }
+
+  Future<void> _colarChavePix() async {
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    final raw = (data?.text ?? '').trim();
+    if (!mounted) return;
+    if (raw.isEmpty) {
+      AppToast.show(context, 'Nada copiado na área de transferência.');
+      return;
+    }
+    final formatada = switch (_tipoChavePix) {
+      'cpf' => InputMasks.formatarCpf(raw),
+      'telefone' => InputMasks.formatarTelefone(raw),
+      _ => raw,
+    };
+    setState(() => _chavePix.text = formatada);
+    AppToast.show(context, 'Chave Pix colada.', type: AppToastType.success);
+  }
+
+  TextInputType get _tecladoChavePix => switch (_tipoChavePix) {
+    'cpf' => TextInputType.number,
+    'telefone' => TextInputType.phone,
+    'email' => TextInputType.emailAddress,
+    _ => TextInputType.text,
+  };
+
+  List<TextInputFormatter>? get _formatadoresChavePix => switch (_tipoChavePix) {
+    'cpf' => [cpfInputFormatter()],
+    'telefone' => [phoneInputFormatter()],
+    _ => null,
+  };
+
+  String get _hintChavePix => switch (_tipoChavePix) {
+    'cpf' => '000.000.000-00',
+    'email' => 'seuemail@exemplo.com',
+    'telefone' => '(88) 99999-9999',
+    _ => 'Cole sua chave aleatória',
+  };
 
   String _money(int cents) =>
       (cents / 100).toStringAsFixed(2).replaceAll('.', ',');
@@ -213,15 +272,130 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                             ? 'Informe o nome completo.'
                             : null,
                       ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _chavePix,
-                        decoration: const InputDecoration(
-                          labelText: 'Chave Pix (opcional no piloto)',
-                          hintText: 'CPF, e-mail, celular ou chave aleatória',
+                      const SizedBox(height: 14),
+                      if (_method == 'Pix') ...[
+                        const Text(
+                          'TIPO DA CHAVE PIX',
+                          style: AppTextStyles.sectionEyebrow,
                         ),
-                      ),
-                      const SizedBox(height: 12),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final tipo in const [
+                              ('cpf', 'CPF'),
+                              ('email', 'E-mail'),
+                              ('telefone', 'Telefone'),
+                              ('aleatoria', 'Aleatória'),
+                            ])
+                              ChoiceChip(
+                                key: Key('pix_tipo_${tipo.$1}'),
+                                label: Text(tipo.$2),
+                                selected: _tipoChavePix == tipo.$1,
+                                showCheckmark: false,
+                                selectedColor: AppColors.primary,
+                                backgroundColor: AppColors.canvas,
+                                labelStyle: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: _tipoChavePix == tipo.$1
+                                      ? Colors.white
+                                      : AppColors.textDark,
+                                ),
+                                onSelected: (_) => setState(() {
+                                  if (_tipoChavePix != tipo.$1) {
+                                    _tipoChavePix = tipo.$1;
+                                    _chavePix.clear();
+                                  }
+                                }),
+                              ),
+                          ],
+                        ),
+                        if (_favoritas.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          const Text(
+                            'CHAVES FAVORITAS',
+                            style: AppTextStyles.sectionEyebrow,
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final fav in _favoritas)
+                                InputChip(
+                                  avatar: const Icon(
+                                    LucideIcons.star,
+                                    size: 14,
+                                    color: AppColors.goldText,
+                                  ),
+                                  label: Text(
+                                    '${fav.rotuloTipo}: ${fav.chave}',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  backgroundColor: AppColors.goldSoft,
+                                  onPressed: () => setState(() {
+                                    _tipoChavePix = fav.tipo;
+                                    _chavePix.text = fav.chave;
+                                  }),
+                                  onDeleted: () async {
+                                    final atualizadas = await _favoritesStorage
+                                        .remover(fav.chave);
+                                    if (mounted) {
+                                      setState(() => _favoritas = atualizadas);
+                                    }
+                                  },
+                                ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          key: ValueKey('pix_input_$_tipoChavePix'),
+                          controller: _chavePix,
+                          keyboardType: _tecladoChavePix,
+                          inputFormatters: _formatadoresChavePix,
+                          decoration: InputDecoration(
+                            labelText: 'Chave Pix (opcional no piloto)',
+                            hintText: _hintChavePix,
+                            suffixIcon: TextButton.icon(
+                              key: const Key('pix_colar_btn'),
+                              onPressed: _colarChavePix,
+                              icon: const Icon(
+                                LucideIcons.clipboardPaste,
+                                size: 15,
+                              ),
+                              label: const Text(
+                                'Colar',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        CheckboxListTile(
+                          key: const Key('pix_salvar_favorita_check'),
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          activeColor: AppColors.primary,
+                          value: _salvarFavorita,
+                          title: const Text(
+                            'Salvar chave Pix como favorita',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          onChanged: (v) =>
+                              setState(() => _salvarFavorita = v ?? false),
+                        ),
+                      ],
+                      const SizedBox(height: 8),
                       const Text(
                         'Repasse Pix controlado pela equipe EcoTech após confirmação da empresa.',
                       ),
@@ -244,9 +418,21 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
             child: ElevatedButton(
               onPressed: _method == null || _balance <= 0
                   ? null
-                  : () {
+                  : () async {
                       if (!_form.currentState!.validate()) return;
                       FocusScope.of(context).unfocus();
+                      final chave = _chavePix.text.trim();
+                      if (_method == 'Pix' &&
+                          _salvarFavorita &&
+                          chave.isNotEmpty) {
+                        final atualizadas = await _favoritesStorage.salvar(
+                          PixFavoriteKey(tipo: _tipoChavePix, chave: chave),
+                        );
+                        if (mounted) {
+                          setState(() => _favoritas = atualizadas);
+                        }
+                      }
+                      if (!mounted) return;
                       widget.onContinue(
                         WithdrawalRequest(
                           cents: _parse(_amount.text)!,
@@ -254,7 +440,8 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                             (m) => m.id == _method,
                           ),
                           holder: _holder.text.trim(),
-                          chavePix: _chavePix.text.trim(),
+                          chavePix: _method == 'Pix' ? chave : '',
+                          tipoChavePix: _tipoChavePix,
                         ),
                       );
                     },

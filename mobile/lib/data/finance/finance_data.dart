@@ -1,3 +1,34 @@
+class ExtratoItemData {
+  const ExtratoItemData({
+    required this.solicitacaoId,
+    required this.empresa,
+    required this.valor,
+    required this.data,
+    required this.status,
+    this.tipoColeta = 'domiciliar',
+    this.descricao = '',
+  });
+
+  factory ExtratoItemData.fromJson(Map<String, dynamic> json) =>
+      ExtratoItemData(
+        solicitacaoId: json['solicitacao_id'] as String? ?? '',
+        empresa: json['empresa'] as String? ?? 'Empresa parceira',
+        valor: (json['valor'] as num?)?.toDouble() ?? 0,
+        data: json['data'] as String? ?? '',
+        status: json['status'] as String? ?? '',
+        tipoColeta: json['tipo_coleta'] as String? ?? 'domiciliar',
+        descricao: json['descricao'] as String? ?? '',
+      );
+
+  final String solicitacaoId;
+  final String empresa;
+  final double valor;
+  final String data;
+  final String status;
+  final String tipoColeta;
+  final String descricao;
+}
+
 class CarteiraData {
   const CarteiraData({
     required this.saldo,
@@ -9,6 +40,8 @@ class CarteiraData {
     this.saldoPendente = 0,
     this.saldoReservado = 0,
     this.ecopoints,
+    this.extratoPendente = const [],
+    this.extratoDisponivel = const [],
   });
 
   factory CarteiraData.fromJson(Map<String, dynamic> json) {
@@ -39,6 +72,20 @@ class CarteiraData {
                 SaqueData.fromJson(Map<String, dynamic>.from(item as Map)),
           )
           .toList(),
+      extratoPendente: (json['extrato_pendente'] as List? ?? const [])
+          .map(
+            (item) => ExtratoItemData.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
+      extratoDisponivel: (json['extrato_disponivel'] as List? ?? const [])
+          .map(
+            (item) => ExtratoItemData.fromJson(
+              Map<String, dynamic>.from(item as Map),
+            ),
+          )
+          .toList(),
     );
   }
 
@@ -51,6 +98,8 @@ class CarteiraData {
   final List<MetodoSaqueData> metodos;
   final TitularData titular;
   final List<SaqueData> saques;
+  final List<ExtratoItemData> extratoPendente;
+  final List<ExtratoItemData> extratoDisponivel;
 
   int get ecopointsTotal => ecopoints ?? pontos;
 }

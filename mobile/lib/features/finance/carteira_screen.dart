@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/finance/finance_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_motion.dart';
 import '../../shared/widgets/app_states.dart';
 import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
@@ -29,6 +33,7 @@ class CarteiraScreen extends ConsumerWidget {
     return AppBackScope(
       child: Scaffold(
         backgroundColor: AppColors.canvas,
+        extendBody: true,
         appBar: EcoTechDashboardHeader(name: nome),
         body: state.when(
           loading: () => const Center(child: CircularProgressIndicator()),
@@ -66,7 +71,7 @@ class CarteiraScreen extends ConsumerWidget {
               onRefresh: () => ref.refresh(carteiraProvider.future),
               child: SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(horizontal, 22, horizontal, 36),
+                padding: EdgeInsets.fromLTRB(horizontal, 22, horizontal, 120),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -81,11 +86,26 @@ class CarteiraScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Acompanhe seu saldo disponível, EcoPoints e pedidos de saque.',
+                    'Toque nos cards de saldo para ver os pedidos que compõem cada valor.',
                     style: TextStyle(fontSize: 13.5, color: AppColors.textLight),
                   ),
                   const SizedBox(height: 18),
-                  WalletBalanceCard(carteira),
+                  AppTapScale(
+                    key: const Key('carteira_card_saldo_disponivel'),
+                    scale: 0.985,
+                    onTap: () => _abrirDetalhamentoSaldo(
+                      context,
+                      titulo: 'Saldo disponível',
+                      subtitulo:
+                          'Créditos já liberados para saque via Pix ou transferência.',
+                      totalValor: carteira.saldo,
+                      itens: carteira.extratoDisponivel,
+                      saquesRelacionados: concluidos,
+                      vazio:
+                          'Seus créditos liberados de descartes aparecerão detalhados aqui.',
+                    ),
+                    child: WalletBalanceCard(carteira),
+                  ),
                   const SizedBox(height: 14),
                   SizedBox(
                     width: double.infinity,
@@ -106,57 +126,103 @@ class CarteiraScreen extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: _ResumoCarteiraTile(
-                          icon: Icons.check_circle_outline_rounded,
+                          key: const Key('carteira_tile_concluidos'),
+                          icon: LucideIcons.circleCheck,
                           iconBg: AppColors.successSoft,
                           iconFg: AppColors.successText,
                           label: 'Concluídos',
                           valor: '${concluidos.length}',
                           detalhe: 'Total: ${AppFormatters.moeda(totalConcluido)}',
+                          onTap: () => _abrirDetalhamentoSaldo(
+                            context,
+                            titulo: 'Créditos e saques concluídos',
+                            subtitulo:
+                                'Descartes finalizados com valor liberado e saques pagos.',
+                            totalValor: totalConcluido > 0
+                                ? totalConcluido
+                                : carteira.saldo,
+                            itens: carteira.extratoDisponivel,
+                            saquesRelacionados: concluidos,
+                            vazio:
+                                'Nenhum crédito ou saque concluído até o momento.',
+                          ),
                         ),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: _ResumoCarteiraTile(
-                          icon: Icons.schedule_outlined,
+                          key: const Key('carteira_tile_pendentes'),
+                          icon: LucideIcons.clock,
                           iconBg: AppColors.warningSoft,
                           iconFg: AppColors.warningText,
                           label: 'Pendentes',
                           valor: '${pendentes.length}',
                           detalhe: 'Total: ${AppFormatters.moeda(totalPendente)}',
+                          onTap: () => _abrirDetalhamentoSaldo(
+                            context,
+                            titulo: 'Valores pendentes',
+                            subtitulo:
+                                'Descartes aguardando repasse da empresa e saques em análise.',
+                            totalValor: carteira.saldoPendente + totalPendente,
+                            itens: carteira.extratoPendente,
+                            saquesRelacionados: pendentes,
+                            vazio:
+                                'Você não possui valores ou saques pendentes no momento.',
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
                   if (carteira.saldoPendente > 0) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+                    AppTapScale(
+                      key: const Key('carteira_banner_saldo_pendente'),
+                      scale: 0.985,
+                      onTap: () => _abrirDetalhamentoSaldo(
+                        context,
+                        titulo: 'Saldo pendente de repasse',
+                        subtitulo:
+                            'Pedidos finalizados aguardando liquidação da empresa parceira.',
+                        totalValor: carteira.saldoPendente,
+                        itens: carteira.extratoPendente,
+                        saquesRelacionados: const [],
+                        vazio: 'Nenhum repasse pendente encontrado.',
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningSoft,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.hourglass_bottom_rounded,
-                            size: 18,
-                            color: AppColors.warningText,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Saldo pendente de repasse: ${AppFormatters.moeda(carteira.saldoPendente)} (liberado após liquidação da empresa).',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: AppColors.warningText,
-                                fontWeight: FontWeight.w600,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningSoft,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: AppShadows.subtle,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              LucideIcons.hourglass,
+                              size: 18,
+                              color: AppColors.warningText,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Saldo pendente de repasse: ${AppFormatters.moeda(carteira.saldoPendente)} · toque para ver os pedidos',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.warningText,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                            const Icon(
+                              LucideIcons.chevronRight,
+                              size: 16,
+                              color: AppColors.warningText,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -243,16 +309,250 @@ class CarteiraScreen extends ConsumerWidget {
       ),
     );
   }
+  Future<void> _abrirDetalhamentoSaldo(
+    BuildContext context, {
+    required String titulo,
+    required String subtitulo,
+    required double totalValor,
+    required List<ExtratoItemData> itens,
+    required List<SaqueData> saquesRelacionados,
+    required String vazio,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.background,
+    showDragHandle: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+    ),
+    builder: (sheetCtx) => SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.78,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtitulo,
+                style: const TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textLight,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.secondary,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppShadows.subtle,
+                ),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Total neste grupo',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      AppFormatters.moeda(totalValor),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Flexible(
+                child: itens.isEmpty && saquesRelacionados.isEmpty
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(
+                          vazio,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.textLight),
+                        ),
+                      )
+                    : ListView(
+                        shrinkWrap: true,
+                        children: [
+                          if (itens.isNotEmpty) ...[
+                            const Text(
+                              'PEDIDOS DE DESCARTE',
+                              style: AppTextStyles.sectionEyebrow,
+                            ),
+                            const SizedBox(height: 8),
+                            for (final item in itens)
+                              AppTapScale(
+                                onTap: item.solicitacaoId.isEmpty
+                                    ? null
+                                    : () {
+                                        Navigator.pop(sheetCtx);
+                                        context.push(
+                                          '/solicitacoes/${item.solicitacaoId}',
+                                        );
+                                      },
+                                child: Container(
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  padding: const EdgeInsets.all(13),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.canvas,
+                                    borderRadius: BorderRadius.circular(14),
+                                    boxShadow: AppShadows.subtle,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              item.empresa,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 14,
+                                                color: AppColors.textDark,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              '${item.status} · ${AppFormatters.dataTexto(item.data)}',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: AppColors.textLight,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        '+ ${AppFormatters.moeda(item.valor)}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 14.5,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                      if (item.solicitacaoId.isNotEmpty) ...[
+                                        const SizedBox(width: 4),
+                                        const Icon(
+                                          LucideIcons.chevronRight,
+                                          size: 16,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ),
+                          ],
+                          if (saquesRelacionados.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            const Text(
+                              'SAQUES',
+                              style: AppTextStyles.sectionEyebrow,
+                            ),
+                            const SizedBox(height: 8),
+                            for (final saque in saquesRelacionados)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.all(13),
+                                decoration: BoxDecoration(
+                                  color: AppColors.canvas,
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: AppShadows.subtle,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            saque.metodo == 'Transferencia'
+                                                ? 'Transferência'
+                                                : saque.metodo,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 14,
+                                              color: AppColors.textDark,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${saque.status} · ${AppFormatters.dataHoraTexto(saque.dataHora)}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: AppColors.textLight,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      AppFormatters.moeda(saque.valor),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14.5,
+                                        color: AppColors.textDark,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(sheetCtx),
+                child: const Text('Fechar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _ResumoCarteiraTile extends StatelessWidget {
   const _ResumoCarteiraTile({
+    super.key,
     required this.icon,
     required this.iconBg,
     required this.iconFg,
     required this.label,
     required this.valor,
     required this.detalhe,
+    this.onTap,
   });
 
   final IconData icon;
@@ -261,47 +561,62 @@ class _ResumoCarteiraTile extends StatelessWidget {
   final String label;
   final String valor;
   final String detalhe;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => AppSectionCard(
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
-          child: Icon(icon, size: 18, color: iconFg),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textLight,
+  Widget build(BuildContext context) => AppTapScale(
+    onTap: onTap,
+    scale: 0.97,
+    child: AppSectionCard(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: iconBg, shape: BoxShape.circle),
+                child: Icon(icon, size: 18, color: iconFg),
+              ),
+              const Spacer(),
+              const Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: AppColors.textMuted,
+              ),
+            ],
           ),
-        ),
-        const SizedBox(height: 3),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            valor,
+          const SizedBox(height: 10),
+          Text(
+            label,
             style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: AppColors.textDark,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textLight,
             ),
           ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          detalhe,
-          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
-        ),
-      ],
+          const SizedBox(height: 3),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valor,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            detalhe,
+            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+          ),
+        ],
+      ),
     ),
   );
 }
