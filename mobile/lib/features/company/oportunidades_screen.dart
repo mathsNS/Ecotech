@@ -41,22 +41,18 @@ class OportunidadesEmpresaScreen extends ConsumerWidget {
           child: oportunidades.isEmpty
               ? ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    const OpportunitiesHeader(),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+                  children: const [
+                    OpportunitiesHeader(),
                     CompanyEmpty(
-                      message: 'Nenhuma oportunidade ativa agora. Verifique se suas bases estão ativas e atualize novamente em instantes.',
-                      action: OutlinedButton.icon(
-                        onPressed: () => context.push('/empresa/bases'),
-                        icon: const Icon(Icons.warehouse_outlined),
-                        label: const Text('Revisar bases'),
-                      ),
+                      message:
+                          'Nenhuma oportunidade ativa agora. Verifique se suas bases estão ativas e atualize novamente em instantes.',
                     ),
                   ],
                 )
               : ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                   children: [
                     const OpportunitiesHeader(),
                     ...oportunidades.map(

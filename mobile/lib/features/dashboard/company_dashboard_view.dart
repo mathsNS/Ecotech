@@ -959,7 +959,7 @@ class _CompanyFooter extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     color: AppColors.darkFooter,
-    padding: const EdgeInsets.fromLTRB(16, 34, 16, 34),
+    padding: const EdgeInsets.fromLTRB(16, 34, 16, 116),
     child: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),

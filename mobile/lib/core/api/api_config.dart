@@ -30,7 +30,8 @@ class ApiConfig {
     if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
       throw StateError('ECOTECH_API_BASE_URL inválida.');
     }
-    if (kReleaseMode && uri.scheme != 'https') {
+    final isLocalHost = uri.host == 'localhost' || uri.host == '127.0.0.1';
+    if (kReleaseMode && uri.scheme != 'https' && !isLocalHost) {
       throw StateError('Build release exige ECOTECH_API_BASE_URL com HTTPS.');
     }
   }

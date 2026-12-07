@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_motion.dart';
 
 class OpportunitiesHeader extends StatelessWidget {
   const OpportunitiesHeader({super.key});
@@ -11,19 +13,61 @@ class OpportunitiesHeader extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
+      const Text(
         'Oportunidades de coleta',
-        style: Theme.of(context).textTheme.headlineSmall,
+        style: TextStyle(
+          fontSize: 26,
+          height: 1.12,
+          letterSpacing: -0.5,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textDark,
+        ),
       ),
-      const SizedBox(height: 8),
-      const Text('Aceite coletas dentro da área atendida pelas suas bases.'),
+      const SizedBox(height: 6),
+      const Text(
+        'Aceite coletas dentro da área atendida pelas suas bases.',
+        style: TextStyle(
+          fontSize: 13.5,
+          color: AppColors.textLight,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       const SizedBox(height: 16),
-      OutlinedButton.icon(
-        onPressed: () => context.push('/empresa/bases'),
-        icon: const Icon(Icons.warehouse_outlined),
-        label: const Text('Gerenciar bases'),
+      AppTapScale(
+        onTap: () => context.push('/empresa/bases'),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: AppShadows.subtle,
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(LucideIcons.warehouse, size: 18, color: AppColors.primary),
+              SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Gerenciar bases',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryDark,
+                  ),
+                ),
+              ),
+              SizedBox(width: 6),
+              Icon(
+                LucideIcons.chevronRight,
+                size: 16,
+                color: AppColors.textMuted,
+              ),
+            ],
+          ),
+        ),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 18),
       Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -34,7 +78,7 @@ class OpportunitiesHeader extends StatelessWidget {
         child: const Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.lock_outline, color: AppColors.primary),
+            Icon(LucideIcons.lock, size: 20, color: AppColors.primary),
             SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -42,11 +86,19 @@ class OpportunitiesHeader extends StatelessWidget {
                 children: [
                   Text(
                     'Privacidade protegida',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textDark,
+                    ),
                   ),
-                  SizedBox(height: 6),
+                  SizedBox(height: 4),
                   Text(
                     'O endereço e o contato só são liberados para a empresa que aceitar a coleta.',
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: AppColors.textLight,
+                    ),
                   ),
                 ],
               ),
@@ -54,7 +106,7 @@ class OpportunitiesHeader extends StatelessWidget {
           ],
         ),
       ),
-      const SizedBox(height: 24),
+      const SizedBox(height: 22),
     ],
   );
 }
