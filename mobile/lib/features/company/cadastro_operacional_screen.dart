@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/company/company_data.dart';
 import 'company_controller.dart';
 
@@ -310,9 +311,7 @@ class _StatusMtrCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: pronto ? AppColors.successSoft : AppColors.warningSoft,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: pronto ? AppColors.primary : AppColors.warningText,
-        ),
+        boxShadow: AppShadows.subtle,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,10 +368,8 @@ class _SecaoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
-    elevation: 0,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(16),
-      side: const BorderSide(color: AppColors.border),
     ),
     child: Padding(
       padding: const EdgeInsets.all(16),

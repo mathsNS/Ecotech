@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../features/admin/widgets/admin_navigation.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/citizen/widgets/citizen_navigation.dart';
@@ -175,7 +176,7 @@ class _DiscardModeCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.canvas,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.divider),
+        boxShadow: AppShadows.subtle,
       ),
       child: Row(
         children: [

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Feedback tátil sutil (escala 0.97 + háptico) no lugar do ripple circular do Material.
 class AppTapScale extends StatefulWidget {
@@ -89,7 +90,7 @@ class TierBadgePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: style.background,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: style.border),
+        boxShadow: AppShadows.subtle,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

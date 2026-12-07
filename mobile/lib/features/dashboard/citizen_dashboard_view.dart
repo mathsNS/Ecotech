@@ -134,7 +134,9 @@ class _CitizenDashboardViewState extends State<CitizenDashboardView> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: AppColors.primaryDark,
                               backgroundColor: AppColors.background,
-                              side: const BorderSide(color: AppColors.border),
+                              elevation: 2,
+                              shadowColor: AppColors.cardShadow,
+                              side: BorderSide.none,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -457,7 +459,6 @@ class _MissionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.divider),
         boxShadow: AppShadows.card,
       ),
       child: Column(
@@ -540,7 +541,7 @@ class _MissionCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.goldSoft,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.goldBorder),
+              boxShadow: AppShadows.subtle,
             ),
             child: Row(
               children: [
@@ -730,7 +731,7 @@ class _EmptyIncentives extends StatelessWidget {
     decoration: BoxDecoration(
       color: AppColors.background,
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: AppColors.divider),
+      boxShadow: AppShadows.card,
     ),
     child: const Column(
       children: [

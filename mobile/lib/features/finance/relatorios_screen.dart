@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/finance/finance_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../auth/auth_controller.dart';
@@ -162,7 +163,9 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: operationsDark,
                             backgroundColor: Colors.white,
-                            side: const BorderSide(color: operationsBorder),
+                            elevation: 2,
+                            shadowColor: AppColors.cardShadow,
+                            side: BorderSide.none,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -386,14 +389,7 @@ class _ReportCard extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(22),
-      border: Border.all(color: const Color(0xFFF0F1F2)),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x10000000),
-          blurRadius: 2,
-          offset: Offset(0, 2),
-        ),
-      ],
+      boxShadow: AppShadows.card,
     ),
     child: child,
   );

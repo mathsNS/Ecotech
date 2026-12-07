@@ -73,7 +73,7 @@ class WithdrawalReceipt extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.canvas,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.subtle,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

@@ -93,11 +93,9 @@ class _EntregasScreenState extends ConsumerState<EntregasScreen> {
                                   showCheckmark: false,
                                   selectedColor: AppColors.primary,
                                   backgroundColor: AppColors.background,
-                                  side: BorderSide(
-                                    color: _filtro == opcao.$1
-                                        ? AppColors.primaryDark
-                                        : AppColors.border,
-                                  ),
+                                  elevation: 1.5,
+                                  shadowColor: AppColors.cardShadow,
+                                  side: BorderSide.none,
                                   labelStyle: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,

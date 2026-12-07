@@ -5,10 +5,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/dashboard/dashboard_data.dart';
 
 const _pageBackground = AppColors.canvas;
-const _cardBorder = AppColors.border;
 const _deepGreen = AppColors.primaryDark;
 const _softGreen = AppColors.navSelectedPill;
 
@@ -347,9 +347,6 @@ class _SummaryPill extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white.withValues(alpha: strong ? .20 : .14),
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: Colors.white.withValues(alpha: strong ? .32 : .20),
-      ),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -389,14 +386,7 @@ class _PerformanceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: _cardBorder),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0D000000),
-            blurRadius: 3,
-            offset: Offset(0, 2),
-          ),
-        ],
+        boxShadow: AppShadows.card,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -694,14 +684,7 @@ class _ProcessingCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: _cardBorder),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x0D000000),
-              blurRadius: 3,
-              offset: Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppShadows.card,
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -792,7 +775,7 @@ class _EmptyProcessing extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: _cardBorder),
+      boxShadow: AppShadows.card,
     ),
     child: const Text(
       'Nenhuma solicitação em processamento.',
@@ -824,14 +807,7 @@ class _QuickAction extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(19),
-      border: Border.all(color: _cardBorder),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0D000000),
-          blurRadius: 3,
-          offset: Offset(0, 2),
-        ),
-      ],
+      boxShadow: AppShadows.card,
     ),
     child: Column(
       children: [
@@ -926,14 +902,7 @@ class _WideQuickAction extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(19),
-          border: Border.all(color: _cardBorder),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.cardShadow,
-              blurRadius: 3,
-              offset: Offset(0, 2),
-            ),
-          ],
+          boxShadow: AppShadows.card,
         ),
         child: Row(
           children: [

@@ -29,14 +29,7 @@ class OperationsMetric extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: operationsBorder),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0D000000),
-          blurRadius: 3,
-          offset: Offset(0, 2),
-        ),
-      ],
+      boxShadow: AppShadows.card,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -127,9 +120,9 @@ class OperationsFilters extends StatelessWidget {
               selected: active,
               onSelected: (_) => onSelected(filter.$2),
               showCheckmark: false,
-              side: BorderSide(
-                color: active ? operationsDeepGreen : operationsBorder,
-              ),
+              elevation: 1.5,
+              shadowColor: AppColors.cardShadow,
+              side: BorderSide.none,
               backgroundColor: Colors.white,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
@@ -257,14 +250,7 @@ class OperationsCard extends StatelessWidget {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: operationsBorder),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0E000000),
-          blurRadius: 3,
-          offset: Offset(0, 2),
-        ),
-      ],
+      boxShadow: AppShadows.card,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

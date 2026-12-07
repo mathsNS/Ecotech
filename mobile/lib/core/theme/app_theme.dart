@@ -17,6 +17,14 @@ class AppRadius {
 class AppShadows {
   AppShadows._();
 
+  static const subtle = [
+    BoxShadow(
+      color: Color(0x10154B2D),
+      blurRadius: 10,
+      offset: Offset(0, 3),
+    ),
+  ];
+
   static const card = [
     BoxShadow(
       color: Color(0x12154B2D),
@@ -129,10 +137,10 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: AppColors.background,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
+        elevation: 2.5,
+        shadowColor: AppColors.cardShadow,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
-          side: const BorderSide(color: AppColors.border),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -223,7 +231,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.darkFooter,
         contentTextStyle: const TextStyle(
-          fontFamily: 'Lato',
+          fontFamily: 'PlusJakartaSans',
           color: Colors.white,
           fontSize: 13.5,
           fontWeight: FontWeight.w600,
@@ -248,12 +256,14 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: AppColors.background,
         selectedColor: AppColors.secondary,
-        side: const BorderSide(color: AppColors.border),
+        elevation: 1.5,
+        shadowColor: AppColors.cardShadow,
+        side: BorderSide.none,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
         ),
         labelStyle: const TextStyle(
-          fontFamily: 'Lato',
+          fontFamily: 'PlusJakartaSans',
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: AppColors.textDark,

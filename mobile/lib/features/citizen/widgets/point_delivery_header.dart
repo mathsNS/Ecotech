@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/citizen/citizen_data.dart';
 import 'collection_fields.dart';
 
@@ -85,9 +86,7 @@ class PointDeliveryHeader extends StatelessWidget {
       decoration: BoxDecoration(
         color: active ? AppColors.secondary : Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: active ? AppColors.primary : AppColors.border,
-        ),
+        boxShadow: active ? AppShadows.card : AppShadows.subtle,
       ),
       child: Text(
         label,

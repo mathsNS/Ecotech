@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/company/company_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
@@ -160,9 +161,7 @@ class _BaseCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: base.ativa ? AppColors.successSoft : AppColors.canvas,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: base.ativa ? AppColors.primary : AppColors.border,
-                ),
+                boxShadow: AppShadows.subtle,
               ),
               child: Text(
                 base.ativa ? 'Ativa' : 'Inativa',

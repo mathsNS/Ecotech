@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_theme.dart';
 
 class OpportunitiesHeader extends StatelessWidget {
   const OpportunitiesHeader({super.key});
@@ -28,7 +29,7 @@ class OpportunitiesHeader extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.secondary,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: AppColors.border),
+          boxShadow: AppShadows.subtle,
         ),
         child: const Row(
           crossAxisAlignment: CrossAxisAlignment.start,

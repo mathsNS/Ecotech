@@ -95,7 +95,6 @@ class AuthLayout extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: AppColors.background,
                           borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: AppColors.border),
                           boxShadow: [
                             BoxShadow(
                               color: AppColors.primary.withValues(alpha: .12),

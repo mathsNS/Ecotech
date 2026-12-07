@@ -301,7 +301,6 @@ class _HeroPerfil extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .16),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: .28)),
             ),
             child: Text(
               _rotuloTipo(perfil.usuario.tipo),
@@ -326,9 +325,6 @@ class _HeroPerfil extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: .14),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: .20),
-                      ),
                     ),
                     child: Column(
                       children: [
@@ -473,9 +469,7 @@ class _ProgressoCidadao extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: ativa ? AppColors.secondary : AppColors.canvas,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: ativa ? AppColors.primary : AppColors.border,
-                    ),
+                    boxShadow: AppShadows.subtle,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

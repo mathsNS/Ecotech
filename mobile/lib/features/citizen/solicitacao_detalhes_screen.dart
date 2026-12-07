@@ -817,11 +817,7 @@ class _PesoItem extends StatelessWidget {
     decoration: BoxDecoration(
       color: destaque ? AppColors.successSoft : AppColors.surfaceSubtle,
       borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: destaque
-            ? AppColors.primary.withValues(alpha: .35)
-            : AppColors.border,
-      ),
+      boxShadow: AppShadows.subtle,
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -918,7 +914,7 @@ class _MiniTag extends StatelessWidget {
     decoration: BoxDecoration(
       color: AppColors.canvas,
       borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: AppColors.border),
+      boxShadow: AppShadows.subtle,
     ),
     child: Text(
       texto,
@@ -992,7 +988,7 @@ class _FotoProtegida extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.canvas,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
+        boxShadow: AppShadows.subtle,
       ),
       child: snapshot.hasData
           ? InkWell(

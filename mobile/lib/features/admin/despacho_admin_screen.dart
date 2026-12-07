@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/admin/admin_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../communication/widgets/communication_actions.dart';
@@ -129,7 +130,7 @@ class _SaquesPendentesCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppColors.backgroundAlt,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                boxShadow: AppShadows.subtle,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -238,7 +239,7 @@ class _DisputasPesoCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppColors.backgroundAlt,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                boxShadow: AppShadows.subtle,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,7 +326,7 @@ class _AlertasSubfaturamentoCard extends ConsumerWidget {
               decoration: BoxDecoration(
                 color: AppColors.backgroundAlt,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.border),
+                boxShadow: AppShadows.subtle,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -437,7 +438,7 @@ class _MetricasDespacho extends StatelessWidget {
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
                     color: AppColors.backgroundAlt,
-                    border: Border.all(color: AppColors.border),
+                    boxShadow: AppShadows.subtle,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Column(

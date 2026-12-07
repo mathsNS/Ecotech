@@ -229,9 +229,6 @@ class _PlanCard extends StatelessWidget {
     label: '${plan.name}, ${AppFormatters.moeda(plan.monthlyPrice)} por mês',
     child: AppSectionCard(
       color: current ? AppColors.surfaceSubtle : AppColors.background,
-      borderColor: current || plan.highlighted
-          ? AppColors.primary
-          : AppColors.border,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,7 +310,7 @@ class _PlanCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.goldSoft,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.goldBorder),
+                    boxShadow: AppShadows.subtle,
                   ),
                   child: const Text(
                     'Recomendado',
@@ -428,9 +425,7 @@ class _EffectiveFeatures extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: emBreve ? AppColors.canvas : AppColors.secondary,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: emBreve ? AppColors.border : AppColors.primary,
-                    ),
+                    boxShadow: AppShadows.subtle,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,

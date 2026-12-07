@@ -246,7 +246,6 @@ class _HeroJanelaAgenda extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: .15),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: .24)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -313,7 +312,6 @@ class _CardPropostaPendente extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppSectionCard(
     color: AppColors.goldSoft,
-    borderColor: AppColors.goldBorder,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -535,7 +533,7 @@ class _EventoAgenda extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: AppColors.canvas,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: AppColors.border),
+                    boxShadow: AppShadows.subtle,
                   ),
                   child: Text(
                     _formatarPeriodo(evento.inicio, evento.fim),

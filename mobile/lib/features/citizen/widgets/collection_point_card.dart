@@ -19,9 +19,11 @@ class CollectionPointCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.only(bottom: 16),
+    color: selected ? AppColors.secondary : AppColors.background,
+    elevation: selected ? 5 : 2.5,
+    shadowColor: AppColors.cardShadow,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(24),
-      side: BorderSide(color: selected ? AppColors.primary : AppColors.border),
     ),
     child: Padding(
       padding: const EdgeInsets.all(20),

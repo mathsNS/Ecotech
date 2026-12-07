@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/utils/schedule_validator.dart';
 import '../../shared/widgets/legal_sheets.dart';
 import '../../data/citizen/citizen_repository.dart';
@@ -301,7 +302,7 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
           decoration: BoxDecoration(
             color: AppColors.secondary,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.subtle,
           ),
           child: const Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1087,7 +1088,6 @@ class _CardEtapa extends StatelessWidget {
     margin: EdgeInsets.zero,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(24),
-      side: const BorderSide(color: AppColors.border),
     ),
     child: Padding(
       padding: const EdgeInsets.all(20),
@@ -1190,7 +1190,7 @@ class _MiniaturaFoto extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.canvas,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.subtle,
           ),
           child: FutureBuilder<Uint8List>(
             future: foto.readAsBytes(),

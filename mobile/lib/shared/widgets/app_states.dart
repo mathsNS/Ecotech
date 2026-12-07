@@ -28,7 +28,7 @@ class AppErrorState extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.background,
             borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.card,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -99,7 +99,7 @@ class AppEmptyState extends StatelessWidget {
           decoration: BoxDecoration(
             color: AppColors.background,
             borderRadius: BorderRadius.circular(AppRadius.xl),
-            border: Border.all(color: AppColors.border),
+            boxShadow: AppShadows.card,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -151,7 +151,7 @@ class AppSectionCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.margin,
     this.color = AppColors.background,
-    this.borderColor = AppColors.border,
+    this.borderColor,
     super.key,
   });
 
@@ -159,7 +159,7 @@ class AppSectionCard extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final EdgeInsetsGeometry? margin;
   final Color color;
-  final Color borderColor;
+  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -168,14 +168,7 @@ class AppSectionCard extends StatelessWidget {
     decoration: BoxDecoration(
       color: color,
       borderRadius: BorderRadius.circular(AppRadius.lg),
-      border: Border.all(color: borderColor),
-      boxShadow: const [
-        BoxShadow(
-          color: AppColors.cardShadow,
-          blurRadius: 4,
-          offset: Offset(0, 2),
-        ),
-      ],
+      boxShadow: AppShadows.card,
     ),
     child: Material(
       type: MaterialType.transparency,

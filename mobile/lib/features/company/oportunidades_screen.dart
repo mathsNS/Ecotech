@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/company/company_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../auth/auth_controller.dart';
@@ -321,7 +322,7 @@ class _OportunidadeCardState extends ConsumerState<_OportunidadeCard> {
                   decoration: BoxDecoration(
                     color: AppColors.canvas,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.border),
+                    boxShadow: AppShadows.subtle,
                   ),
                   child: Text(
                     'Contato: ${aceite.nomeContato}\n'

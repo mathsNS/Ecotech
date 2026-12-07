@@ -69,7 +69,6 @@ class WalletBalanceCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: Colors.white.withValues(alpha: .14),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.white.withValues(alpha: .22)),
           ),
           child: Row(
             children: [

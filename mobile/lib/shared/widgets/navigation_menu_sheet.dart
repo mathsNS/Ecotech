@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 
 class NavFeatureShortcut {
   const NavFeatureShortcut({
@@ -96,29 +97,31 @@ Future<void> showAllFeaturesMenuSheet(
               separatorBuilder: (_, _) => const SizedBox(height: 8),
               itemBuilder: (_, index) {
                 final item = items[index];
-                return Material(
-                  color: AppColors.backgroundAlt,
-                  borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
+                return Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.backgroundAlt,
                     borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      if (item.useGo) {
-                        context.go(item.route);
-                      } else {
-                        context.push(item.route);
-                      }
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
+                    boxShadow: AppShadows.subtle,
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        if (item.useGo) {
+                          context.go(item.route);
+                        } else {
+                          context.push(item.route);
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        child: Row(
                         children: [
                           Container(
                             width: 40,
@@ -172,6 +175,7 @@ Future<void> showAllFeaturesMenuSheet(
                       ),
                     ),
                   ),
+                ),
                 );
               },
             ),

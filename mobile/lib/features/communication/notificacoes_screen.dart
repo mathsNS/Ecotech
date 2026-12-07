@@ -143,11 +143,9 @@ class _NotificacoesScreenState extends ConsumerState<NotificacoesScreen> {
                                   showCheckmark: false,
                                   selectedColor: AppColors.primary,
                                   backgroundColor: AppColors.background,
-                                  side: BorderSide(
-                                    color: ativo
-                                        ? AppColors.primaryDark
-                                        : AppColors.border,
-                                  ),
+                                  elevation: 1.5,
+                                  shadowColor: AppColors.cardShadow,
+                                  side: BorderSide.none,
                                   labelStyle: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -329,18 +327,7 @@ class _NotificacaoCard extends StatelessWidget {
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(AppRadius.lg),
-            border: Border.all(
-              color: notificacao.lida
-                  ? AppColors.border
-                  : AppColors.primary.withValues(alpha: 0.35),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.cardShadow,
-                blurRadius: 3,
-                offset: Offset(0, 2),
-              ),
-            ],
+            boxShadow: AppShadows.card,
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

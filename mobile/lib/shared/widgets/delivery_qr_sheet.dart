@@ -102,7 +102,7 @@ class _CitizenDeliveryQrSheetState extends State<_CitizenDeliveryQrSheet> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: AppColors.border),
+                boxShadow: AppShadows.card,
               ),
               child: CustomPaint(
                 size: const Size(184, 184),
@@ -398,9 +398,7 @@ class _CompanyDeliveryConfirmSheetState
                 decoration: BoxDecoration(
                   color: AppColors.errorSoft,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.error.withValues(alpha: .35),
-                  ),
+                  boxShadow: AppShadows.subtle,
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
