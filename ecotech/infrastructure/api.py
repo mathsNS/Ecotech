@@ -638,6 +638,21 @@ def criar_blueprint_api_v1(
             ),
             'alerta_subfaturamento': bool(raw['alerta_subfaturamento']),
             'motivo_subfaturamento': raw['motivo_subfaturamento'],
+            'avaliacao_empresa': dados.buscar_avaliacao_empresa_solicitacao(
+                solicitacao.id
+            ),
+            'pode_avaliar_empresa': bool(
+                solicitacao.estado.obter_nome() in estados_finais
+                and (
+                    raw['empresa_responsavel_id']
+                    or (
+                        raw['id_ponto_coleta']
+                        and dados.buscar_ponto_coleta(raw['id_ponto_coleta'])
+                    )
+                )
+                and dados.buscar_avaliacao_empresa_solicitacao(solicitacao.id)
+                is None
+            ),
             'valor_proposta_aceita_reais': (
                 round(int(raw['valor_proposta_aceita_centavos']) / 100.0, 2)
                 if raw['valor_proposta_aceita_centavos'] is not None else None
@@ -874,6 +889,7 @@ def criar_blueprint_api_v1(
             0.0,
         )
         ledger = dados.obter_resumo_ledger_cidadao(usuario_id)
+        extrato = dados.listar_extrato_carteira_cidadao(usuario_id)
         def data_hora_iso(item):
             if item.get('criado_em'):
                 return item['criado_em']
@@ -906,6 +922,8 @@ def criar_blueprint_api_v1(
                 'cpf': cidadao['cpf'] if cidadao else '',
                 'email': usuario['email'] if usuario else '',
             },
+            'extrato_pendente': extrato['extrato_pendente'],
+            'extrato_disponivel': extrato['extrato_disponivel'],
             'saques': [
                 {
                     'id': item['id'],
@@ -1861,6 +1879,85 @@ def criar_blueprint_api_v1(
         ):
             return jsonify({'erro': 'Acesso nao autorizado'}), 403
         return jsonify(_detalhes_operacao(solicitacao))
+
+    @bp.route('/solicitacoes/<solicitacao_id>/avaliacao', methods=['GET', 'POST'])
+    @requer_autenticacao_api
+    def avaliacao_solicitacao_api(solicitacao_id):
+        solicitacao = servico_descarte.obter_solicitacao(solicitacao_id)
+        if solicitacao is None:
+            return jsonify({'erro': 'Solicitação não encontrada'}), 404
+        if not usuario_pode_visualizar_solicitacao(
+            _usuario_token_dict(), solicitacao, dados
+        ):
+            return jsonify({'erro': 'Acesso não autorizado'}), 403
+        raw = dados.buscar_solicitacao(solicitacao.id)
+        empresa_id_aval = raw['empresa_responsavel_id'] if raw else None
+        if not empresa_id_aval and raw and raw['id_ponto_coleta']:
+            ponto_aval = dados.buscar_ponto_coleta(raw['id_ponto_coleta'])
+            empresa_id_aval = ponto_aval['id_empresa'] if ponto_aval else None
+        existente = dados.buscar_avaliacao_empresa_solicitacao(solicitacao.id)
+        estado_nome = solicitacao.estado.obter_nome()
+        pode_avaliar = bool(
+            request.usuario_token['tipo'] == 'cidadao'
+            and solicitacao.usuario.id == request.usuario_token['sub']
+            and estado_nome in estados_finais
+            and empresa_id_aval
+            and existente is None
+        )
+        if request.method == 'GET':
+            return jsonify({
+                'avaliacao': existente,
+                'pode_avaliar': pode_avaliar,
+                'tipo_coleta': (
+                    raw['tipo_coleta'] if raw and raw['tipo_coleta'] else 'domiciliar'
+                ),
+            })
+
+        if (
+            request.usuario_token['tipo'] != 'cidadao'
+            or solicitacao.usuario.id != request.usuario_token['sub']
+        ):
+            return jsonify({
+                'erro': 'Apenas o cidadão solicitante pode avaliar o atendimento'
+            }), 403
+        if estado_nome not in estados_finais:
+            return jsonify({
+                'erro': 'A avaliação é liberada após a finalização da solicitação'
+            }), 400
+        if not empresa_id_aval:
+            return jsonify({
+                'erro': 'Nenhuma empresa vinculada para avaliação'
+            }), 400
+        if existente is not None:
+            return jsonify({'erro': 'Esta solicitação já foi avaliada'}), 409
+
+        payload = request.get_json(silent=True) or {}
+        try:
+            nota = int(payload.get('nota'))
+        except (TypeError, ValueError):
+            return jsonify({'erro': 'Informe uma nota entre 1 e 5'}), 400
+        criterios = payload.get('criterios')
+        if criterios is not None and not isinstance(criterios, dict):
+            criterios = {}
+        comentario = str(payload.get('comentario') or '')
+        tipo_coleta = (
+            raw['tipo_coleta'] if raw and raw['tipo_coleta'] else 'domiciliar'
+        )
+        try:
+            avaliacao = dados.registrar_avaliacao_empresa(
+                solicitacao_id=solicitacao.id,
+                cidadao_id=request.usuario_token['sub'],
+                empresa_id=empresa_id_aval,
+                tipo_coleta=tipo_coleta,
+                nota=nota,
+                criterios=criterios,
+                comentario=comentario,
+            )
+            return jsonify({'avaliacao': avaliacao}), 201
+        except FileExistsError as exc:
+            return jsonify({'erro': str(exc)}), 409
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
 
     @bp.route('/solicitacoes/<solicitacao_id>/cancelar', methods=['POST'])
     @requer_autenticacao_api
@@ -3197,6 +3294,8 @@ def criar_blueprint_api_v1(
         status = str(request.args.get('status') or '').strip() or None
         rows = dados.listar_saques_admin(status=status)
         return jsonify({
+            'extrato_pendente': extrato['extrato_pendente'],
+            'extrato_disponivel': extrato['extrato_disponivel'],
             'saques': [
                 {
                     'id': r['id'],
