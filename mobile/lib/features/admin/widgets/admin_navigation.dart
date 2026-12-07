@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../shared/widgets/app_shell.dart';
+import '../../../shared/widgets/floating_nav_bar.dart';
 
 class AdminNavigation extends StatelessWidget {
   const AdminNavigation({
@@ -18,40 +20,37 @@ class AdminNavigation extends StatelessWidget {
     if (!isShellRoot && AppShellScope.inShell(context)) {
       return const SizedBox.shrink();
     }
-    return NavigationBar(
-      selectedIndex: selectedIndex,
-      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-      onDestinationSelected: (index) {
-        const caminhos = [
-          '/home',
-          '/admin/usuarios',
-          '/admin/despacho',
-          '/admin/overrides',
-          '/admin/precos',
-        ];
-        context.go(caminhos[index]);
-      },
-      destinations: const [
-        NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Início'),
-        NavigationDestination(
-          icon: Icon(Icons.people_outline),
-          selectedIcon: Icon(Icons.people),
+    return FloatingCurvedNavBar(
+      items: [
+        FloatingNavItem(
+          icon: LucideIcons.house,
+          label: 'Início',
+          selected: selectedIndex == 0,
+          onTap: () => context.go('/home'),
+        ),
+        FloatingNavItem(
+          icon: LucideIcons.users,
           label: 'Usuários',
+          selected: selectedIndex == 1,
+          onTap: () => context.go('/admin/usuarios'),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.route_outlined),
-          selectedIcon: Icon(Icons.route),
+        FloatingNavItem(
+          icon: LucideIcons.route,
           label: 'Despacho',
+          selected: selectedIndex == 2,
+          onTap: () => context.go('/admin/despacho'),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.rule_outlined),
-          selectedIcon: Icon(Icons.rule),
+        FloatingNavItem(
+          icon: LucideIcons.slidersHorizontal,
           label: 'Overrides',
+          selected: selectedIndex == 3,
+          onTap: () => context.go('/admin/overrides'),
         ),
-        NavigationDestination(
-          icon: Icon(Icons.price_change_outlined),
-          selectedIcon: Icon(Icons.price_change),
+        FloatingNavItem(
+          icon: LucideIcons.badgeDollarSign,
           label: 'Preços',
+          selected: selectedIndex == 4,
+          onTap: () => context.go('/admin/precos'),
         ),
       ],
     );

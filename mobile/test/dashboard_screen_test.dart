@@ -178,8 +178,8 @@ void main() {
     expect(find.text('Coleta\nem casa'), findsOneWidget);
     expect(find.text('Pontos\npróximos'), findsOneWidget);
     expect(find.text('MISSÃO ATUAL'), findsOneWidget);
-    expect(find.text('Início'), findsOneWidget);
-    expect(find.text('Operações'), findsOneWidget);
+    expect(find.byTooltip('Início'), findsOneWidget);
+    expect(find.byTooltip('Operações'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Últimos incentivos'),
@@ -198,8 +198,8 @@ void main() {
     expect(find.text('Desempenho e impacto'), findsOneWidget);
     expect(find.text('Peso processado por mês'), findsOneWidget);
     expect(find.text('EM PROCESSAMENTO'), findsNWidgets(2));
-    expect(find.text('Dashboard'), findsOneWidget);
-    expect(find.text('Operações'), findsOneWidget);
+    expect(find.byTooltip('Dashboard'), findsOneWidget);
+    expect(find.byTooltip('Operações'), findsOneWidget);
     expect(
       tester.getTopLeft(find.text('Ações rápidas')).dy,
       lessThan(tester.getTopLeft(find.text('Desempenho e impacto')).dy),

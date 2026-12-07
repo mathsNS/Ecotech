@@ -58,6 +58,7 @@ class AppShellScaffold extends ConsumerWidget {
     return AppShellScope(
       child: Scaffold(
         backgroundColor: AppColors.canvas,
+        extendBody: true,
         body: child,
         bottomNavigationBar: bottomBar,
       ),

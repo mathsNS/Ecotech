@@ -35,6 +35,7 @@ class DashboardScreen extends ConsumerWidget {
     final noShell = AppShellScope.inShell(context);
     return Scaffold(
       backgroundColor: AppColors.canvas,
+      extendBody: true,
       appBar: empresa || citizen
           ? EcoTechDashboardHeader(name: nomeAtual)
           : AppBar(
@@ -99,7 +100,7 @@ class _ConteudoDashboard extends StatelessWidget {
         final largura = math.min(constraints.maxWidth, 1100.0);
         return ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 22, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 112),
           children: [
             Center(
               child: SizedBox(

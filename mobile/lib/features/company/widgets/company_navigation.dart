@@ -1,15 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_shell.dart';
+import '../../../shared/widgets/floating_nav_bar.dart';
 import '../../../shared/widgets/navigation_menu_sheet.dart';
 import '../../communication/communication_controller.dart';
 import '../company_controller.dart';
@@ -66,64 +63,48 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
     final maisSelecionado =
         widget.selectedIndex == 3 || widget.selectedIndex < 0;
 
-    final bottomInset = math.max(MediaQuery.paddingOf(context).bottom, 12.0);
-    final barHeight = 68.0 + MediaQuery.textScalerOf(context).scale(4);
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.navBorder)),
-        boxShadow: AppShadows.nav,
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: SizedBox(
-          height: barHeight,
-          child: Row(
-            children: [
-              _NavigationItem(
-                icon: LucideIcons.house,
-                label: 'Dashboard',
-                selected: widget.selectedIndex == 0,
-                onTap: () => context.go('/home'),
-              ),
-              _NavigationItem(
-                icon: LucideIcons.package,
-                label: 'Operações',
-                selected: widget.selectedIndex == 1,
-                onTap: () => context.go('/empresa/operacoes'),
-              ),
-              _NavigationItem(
-                icon: LucideIcons.megaphone,
-                label: 'Oportunidades',
-                selected: widget.selectedIndex == 2,
-                badge: opportunities,
-                onTap: () => context.go('/empresa/oportunidades'),
-              ),
-              _NavigationItem(
-                icon: LucideIcons.messageCircle,
-                label: 'Conversas',
-                selected: widget.selectedIndex == 4,
-                badge: unreadMessages,
-                onTap: () => context.go('/conversas'),
-              ),
-              _NavigationItem(
-                key: const Key('company_nav_mais'),
-                icon: LucideIcons.ellipsis,
-                label: 'Mais',
-                selected: maisSelecionado,
-                badge: unreadNotifications,
-                onTap: () => _abrirMenuCompleto(
-                  context,
-                  opportunities: opportunities,
-                  unreadMessages: unreadMessages,
-                  unreadNotifications: unreadNotifications,
-                ),
-              ),
-            ],
+    return FloatingCurvedNavBar(
+      items: [
+        FloatingNavItem(
+          icon: LucideIcons.house,
+          label: 'Dashboard',
+          selected: widget.selectedIndex == 0,
+          onTap: () => context.go('/home'),
+        ),
+        FloatingNavItem(
+          icon: LucideIcons.package,
+          label: 'Operações',
+          selected: widget.selectedIndex == 1,
+          onTap: () => context.go('/empresa/operacoes'),
+        ),
+        FloatingNavItem(
+          icon: LucideIcons.megaphone,
+          label: 'Oportunidades',
+          selected: widget.selectedIndex == 2,
+          badge: opportunities,
+          onTap: () => context.go('/empresa/oportunidades'),
+        ),
+        FloatingNavItem(
+          icon: LucideIcons.messageCircle,
+          label: 'Conversas',
+          selected: widget.selectedIndex == 4,
+          badge: unreadMessages,
+          onTap: () => context.go('/conversas'),
+        ),
+        FloatingNavItem(
+          key: const Key('company_nav_mais'),
+          icon: LucideIcons.ellipsis,
+          label: 'Mais',
+          selected: maisSelecionado,
+          badge: unreadNotifications,
+          onTap: () => _abrirMenuCompleto(
+            context,
+            opportunities: opportunities,
+            unreadMessages: unreadMessages,
+            unreadNotifications: unreadNotifications,
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -212,63 +193,5 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
         route: '/perfil',
       ),
     ],
-  );
-}
-
-class _NavigationItem extends StatelessWidget {
-  const _NavigationItem({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.badge = 0,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: AppTapScale(
-      onTap: onTap,
-      scale: 0.94,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Badge.count(
-              count: badge,
-              isLabelVisible: badge > 0,
-              backgroundColor: AppColors.primary,
-              textStyle: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-              child: Icon(
-                icon,
-                size: 22,
-                color: selected ? AppColors.primary : AppColors.navInactive,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: selected ? AppColors.primary : AppColors.navInactive,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
   );
 }

@@ -48,7 +48,7 @@ class _CitizenDashboardViewState extends State<CitizenDashboardView> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 40),
+                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 120),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

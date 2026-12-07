@@ -29,11 +29,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Início'), findsOneWidget);
-    expect(find.text('Operações'), findsOneWidget);
+    expect(find.byTooltip('Início'), findsOneWidget);
+    expect(find.byTooltip('Operações'), findsOneWidget);
     expect(find.byKey(const Key('citizen_nav_add')), findsOneWidget);
-    expect(find.text('Carteira'), findsOneWidget);
-    expect(find.text('Mais'), findsOneWidget);
+    expect(find.byTooltip('Carteira'), findsOneWidget);
+    expect(find.byTooltip('Mais'), findsOneWidget);
     // Badge combinado no Mais (2 notificacoes + 1 mensagem = 3)
     expect(find.text('3'), findsOneWidget);
 

@@ -53,11 +53,11 @@ void main() {
     expect(find.text('3'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
-    expect(find.text('Dashboard'), findsOneWidget);
-    expect(find.text('Operações'), findsOneWidget);
-    expect(find.text('Oportunidades'), findsOneWidget);
-    expect(find.text('Conversas'), findsOneWidget);
-    expect(find.text('Mais'), findsOneWidget);
+    expect(find.byTooltip('Dashboard'), findsOneWidget);
+    expect(find.byTooltip('Operações'), findsOneWidget);
+    expect(find.byTooltip('Oportunidades'), findsOneWidget);
+    expect(find.byTooltip('Conversas'), findsOneWidget);
+    expect(find.byTooltip('Mais'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('company_nav_mais')));
     await tester.pumpAndSettle();

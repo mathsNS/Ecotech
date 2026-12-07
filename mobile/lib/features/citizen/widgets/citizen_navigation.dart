@@ -1,15 +1,12 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
-import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/app_shell.dart';
+import '../../../shared/widgets/floating_nav_bar.dart';
 import '../../../shared/widgets/navigation_menu_sheet.dart';
 import '../../communication/communication_controller.dart';
 
@@ -65,93 +62,45 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         widget.selectedIndex == 3 ||
         widget.selectedIndex == 4 ||
         widget.selectedIndex < 0;
-    final bottomInset = math.max(MediaQuery.paddingOf(context).bottom, 12.0);
-    final barHeight = 68.0 + MediaQuery.textScalerOf(context).scale(4);
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.background,
-        border: Border(top: BorderSide(color: AppColors.navBorder)),
-        boxShadow: AppShadows.nav,
+    return FloatingCurvedNavBar(
+      centerAction: FloatingNavCenterAction(
+        key: const Key('citizen_nav_add'),
+        icon: LucideIcons.plus,
+        label: 'Novo descarte',
+        onTap: () => showNewDiscardModeSheet(context),
       ),
-      child: Padding(
-        padding: EdgeInsets.only(bottom: bottomInset),
-        child: SizedBox(
-          height: barHeight,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _CitizenNavItem(
-                icon: LucideIcons.house,
-                label: 'Início',
-                selected: widget.selectedIndex == 0,
-                onTap: () => context.go('/home'),
-              ),
-              _CitizenNavItem(
-                icon: LucideIcons.package,
-                label: 'Operações',
-                selected: widget.selectedIndex == 1,
-                onTap: () => context.go('/solicitacoes'),
-              ),
-              Expanded(
-                child: Center(
-                  child: Transform.translate(
-                    offset: const Offset(0, -10),
-                    child: AppTapScale(
-                      key: const Key('citizen_nav_add'),
-                      semanticLabel: 'Novo descarte',
-                      scale: 0.93,
-                      onTap: () => showNewDiscardModeSheet(context),
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.primary,
-                          border: Border.all(
-                            color: AppColors.background,
-                            width: 3.5,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x331E6A43),
-                              blurRadius: 14,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          LucideIcons.plus,
-                          size: 26,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              _CitizenNavItem(
-                icon: LucideIcons.wallet,
-                label: 'Carteira',
-                selected: widget.selectedIndex == 2,
-                onTap: () => context.go('/carteira'),
-              ),
-              _CitizenNavItem(
-                key: const Key('citizen_nav_mais'),
-                icon: LucideIcons.ellipsis,
-                label: 'Mais',
-                selected: maisSelecionado,
-                badge: totalMaisBadge,
-                onTap: () => _abrirMenuCompleto(
-                  context,
-                  unreadNotifications: unreadNotifications,
-                  unreadMessages: unreadMessages,
-                ),
-              ),
-            ],
+      items: [
+        FloatingNavItem(
+          icon: LucideIcons.house,
+          label: 'Início',
+          selected: widget.selectedIndex == 0,
+          onTap: () => context.go('/home'),
+        ),
+        FloatingNavItem(
+          icon: LucideIcons.package,
+          label: 'Operações',
+          selected: widget.selectedIndex == 1,
+          onTap: () => context.go('/solicitacoes'),
+        ),
+        FloatingNavItem(
+          icon: LucideIcons.wallet,
+          label: 'Carteira',
+          selected: widget.selectedIndex == 2,
+          onTap: () => context.go('/carteira'),
+        ),
+        FloatingNavItem(
+          key: const Key('citizen_nav_mais'),
+          icon: LucideIcons.ellipsis,
+          label: 'Mais',
+          selected: maisSelecionado,
+          badge: totalMaisBadge,
+          onTap: () => _abrirMenuCompleto(
+            context,
+            unreadNotifications: unreadNotifications,
+            unreadMessages: unreadMessages,
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -225,63 +174,5 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         route: '/perfil',
       ),
     ],
-  );
-}
-
-class _CitizenNavItem extends StatelessWidget {
-  const _CitizenNavItem({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.badge = 0,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final int badge;
-
-  @override
-  Widget build(BuildContext context) => Expanded(
-    child: AppTapScale(
-      onTap: onTap,
-      scale: 0.94,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Badge.count(
-              count: badge,
-              isLabelVisible: badge > 0,
-              backgroundColor: AppColors.primary,
-              textStyle: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-              child: Icon(
-                icon,
-                size: 22,
-                color: selected ? AppColors.primary : AppColors.navInactive,
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: selected ? AppColors.primary : AppColors.navInactive,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
   );
 }
