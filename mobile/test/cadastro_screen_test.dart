@@ -11,7 +11,42 @@ Future<void> fillField(WidgetTester tester, String label, String value) async {
   await tester.enterText(field, value);
 }
 
+Future<void> acceptLgpd(WidgetTester tester) async {
+  final termos = find.byKey(const Key('cadastro_aceite_termos_check'));
+  final privacidade = find.byKey(
+    const Key('cadastro_aceite_privacidade_check'),
+  );
+  await tester.ensureVisible(termos);
+  await tester.tap(termos);
+  await tester.ensureVisible(privacidade);
+  await tester.tap(privacidade);
+  await tester.pump();
+}
+
 void main() {
+  testWidgets('cadastro exige aceite explicito dos checkboxes LGPD', (
+    tester,
+  ) async {
+    final repository = PendingAuthRepository();
+    await pumpAuth(tester, repository, route: '/cadastro');
+    await fillField(tester, 'Nome completo', 'Ana');
+    await fillField(tester, 'CPF', '12345678901');
+    await fillField(tester, 'E-mail', 'ana@example.com');
+    await fillField(tester, 'Senha', 'senha-segura');
+    await fillField(tester, 'Confirmar senha', 'senha-segura');
+    final submit = find.widgetWithText(ElevatedButton, 'Criar conta');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Aceite os Termos de Uso e a Política de Privacidade para continuar.',
+      ),
+      findsOneWidget,
+    );
+    expect(repository.requests, isEmpty);
+  });
+
   testWidgets(
     'cadastro valida senhas antes de enviar e conserva dados após erro',
     (tester) async {
@@ -31,6 +66,7 @@ void main() {
       expect(repository.requests, isEmpty);
       await fillField(tester, 'Senha', 'senha-segura');
       await fillField(tester, 'Confirmar senha', 'senha-segura');
+      await acceptLgpd(tester);
       await tester.ensureVisible(submit);
       await tester.tap(submit);
       await tester.pump();
@@ -68,7 +104,7 @@ void main() {
             .widget<TextFormField>(find.byKey(const ValueKey('CPF')))
             .controller!
             .text,
-        '12345678901',
+        '123.456.789-01',
       );
       await tester.tap(find.text('Empresa'));
       await tester.pumpAndSettle();
@@ -77,11 +113,12 @@ void main() {
             .widget<TextFormField>(find.byKey(const ValueKey('CNPJ')))
             .controller!
             .text,
-        '12345678000199',
+        '12.345.678/0001-99',
       );
       await fillField(tester, 'E-mail', 'contato@example.com');
       await fillField(tester, 'Senha', 'senha-segura');
       await fillField(tester, 'Confirmar senha', 'senha-segura');
+      await acceptLgpd(tester);
       final submit = find.widgetWithText(ElevatedButton, 'Criar conta');
       await tester.ensureVisible(submit);
       await tester.tap(submit);
@@ -114,6 +151,7 @@ void main() {
     await fillField(tester, 'E-mail', ' ana@example.com ');
     await fillField(tester, 'Senha', 'senha-segura');
     await fillField(tester, 'Confirmar senha', 'senha-segura');
+    await acceptLgpd(tester);
     final submit = find.widgetWithText(ElevatedButton, 'Criar conta');
     await tester.ensureVisible(submit);
     await tester.tap(submit);

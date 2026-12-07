@@ -10,16 +10,31 @@ class AuthField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasStar = label.endsWith(' *');
+    final baseLabel = hasStar ? label.substring(0, label.length - 2) : label;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ExcludeSemantics(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textDark,
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
+          child: Text.rich(
+            TextSpan(
+              text: baseLabel,
+              style: const TextStyle(
+                color: AppColors.textDark,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+              children: hasStar
+                  ? const [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ]
+                  : const [],
             ),
           ),
         ),
