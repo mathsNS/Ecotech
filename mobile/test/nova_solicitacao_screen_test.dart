@@ -11,9 +11,26 @@ import 'dart:async';
 
 import 'package:ecotech_mobile/data/citizen/citizen_data.dart';
 import 'package:ecotech_mobile/data/citizen/citizen_repository.dart';
+import 'package:ecotech_mobile/data/citizen/solicitation_draft_storage.dart';
 import 'package:ecotech_mobile/features/citizen/citizen_controller.dart';
 
+class _MemoryDraftStorage extends SolicitationDraftStorage {
+  SolicitationDraft? _draft;
+
+  @override
+  Future<SolicitationDraft?> carregar() async => _draft;
+
+  @override
+  Future<void> salvar(SolicitationDraft draft) async => _draft = draft;
+
+  @override
+  Future<void> limpar() async => _draft = null;
+}
+
 class CollectionRepository extends CitizenRepository {
+  CollectionRepository({this.holdAddress = false});
+
+  final bool holdAddress;
   final address = Completer<EnderecoCepData>();
   final points = Completer<List<PontoColetaData>>();
   List<PontoColetaData>? updatedPoints;
@@ -29,7 +46,9 @@ class CollectionRepository extends CitizenRepository {
   }
 
   @override
-  Future<EnderecoCepData> consultarCep(String cep) => address.future;
+  Future<EnderecoCepData> consultarCep(String cep) => holdAddress
+      ? address.future
+      : Future.error(ApiException('CEP não encontrado'));
 }
 
 Future<void> pumpCollection(
@@ -37,12 +56,16 @@ Future<void> pumpCollection(
   double scale = 1,
   Size size = const Size(390, 844),
   bool atPoint = false,
+  bool exibirPopupLgpd = false,
   CollectionRepository? repository,
+  SolicitationDraftStorage? draftStorage,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
+  final storage = draftStorage ?? _MemoryDraftStorage();
+  final repo = repository ?? CollectionRepository();
   final router = GoRouter(
     initialLocation: '/nova',
     routes: [
@@ -51,6 +74,7 @@ Future<void> pumpCollection(
         builder: (_, _) => NovaSolicitacaoScreen(
           tipoInicial: atPoint ? 'entrega_ponto' : 'domiciliar',
           pontoIdInicial: atPoint ? 'ponto-1' : null,
+          exibirPopupLgpd: exibirPopupLgpd,
         ),
       ),
       GoRoute(
@@ -68,8 +92,8 @@ Future<void> pumpCollection(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        if (repository != null)
-          citizenRepositoryProvider.overrideWithValue(repository),
+        solicitationDraftStorageProvider.overrideWithValue(storage),
+        citizenRepositoryProvider.overrideWithValue(repo),
       ],
       child: MaterialApp.router(
         theme: AppTheme.light(),
@@ -160,7 +184,7 @@ void main() {
         tester.element(find.byType(NovaSolicitacaoScreen)),
       ).invalidate(pontosColetaProvider);
       await tester.pumpAndSettle();
-      await tapVisible(tester, find.text('Solicitar entrega'));
+      await tapVisible(tester, find.text('Confirmar agendamento no ponto'));
       expect(repository.requests, isEmpty);
       expect(field('Modelo ou nome'), findsOneWidget);
       expect(
@@ -194,7 +218,10 @@ void main() {
     await tester.enterText(field('Modelo ou nome'), 'Monitor');
     await tester.enterText(field('Nome para contato'), 'Maria');
     await tapVisible(tester, find.text('Próximo'));
-    expect(find.text('Solicitar entrega').hitTestable(), findsOneWidget);
+    expect(
+      find.text('Confirmar agendamento no ponto').hitTestable(),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -260,7 +287,7 @@ void main() {
     await tapVisible(tester, find.text('Próximo'));
     expect(find.text('2 · Horário'), findsOneWidget);
     await chooseSchedule(tester);
-    await tester.tap(find.text('Solicitar entrega'));
+    await tester.tap(find.text('Confirmar agendamento no ponto'));
     await tester.pump();
     expect(repository.requests.single.campos['ponto_id'], 'ponto-1');
     expect(repository.requests.single.campos.containsKey('cep'), isFalse);
@@ -359,7 +386,7 @@ void main() {
   testWidgets('consulta CEP sem substituir um CEP editado durante a busca', (
     tester,
   ) async {
-    final repository = CollectionRepository();
+    final repository = CollectionRepository(holdAddress: true);
     await pumpCollection(tester, repository: repository);
     await tester.enterText(field('Modelo ou nome'), 'Celular');
     await tapVisible(tester, find.text('Próximo'));
@@ -446,6 +473,8 @@ void main() {
     expect(find.text('Etapa 1 de 3 · Dispositivo'), findsOneWidget);
     expect(find.text('Celular de teste'), findsOneWidget);
     await tapVisible(tester, find.text('Cancelar'));
+    expect(find.text('Seus dados ficarão salvos'), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('rascunho_sair_btn')));
     expect(find.text('Início'), findsOneWidget);
   });
 
@@ -459,5 +488,61 @@ void main() {
     expect(find.text('Campo obrigatório.'), findsOneWidget);
     expect(field('Modelo ou nome'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pop-up LGPD de limpeza de dados aparece ao abrir a tela', (
+    tester,
+  ) async {
+    await pumpCollection(tester, exibirPopupLgpd: true);
+    expect(find.text('Proteja seus dados antes do descarte'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('popup_lgpd_entendi_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('Proteja seus dados antes do descarte'), findsNothing);
+    expect(field('Modelo ou nome'), findsOneWidget);
+  });
+
+  testWidgets('rascunho automatico salva ao sair e oferece continuar na reabertura', (
+    tester,
+  ) async {
+    final storage = _MemoryDraftStorage();
+    await pumpCollection(tester, draftStorage: storage);
+    await tester.enterText(field('Modelo ou nome'), 'Notebook Dell Inspiron');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tapVisible(tester, find.text('Cancelar'));
+    expect(find.text('Seus dados ficarão salvos'), findsOneWidget);
+    await tapVisible(tester, find.byKey(const Key('rascunho_sair_btn')));
+
+    await pumpCollection(tester, draftStorage: storage);
+    expect(find.text('Continuar de onde parou?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rascunho_continuar_btn')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(field('Modelo ou nome')).controller!.text,
+      'Notebook Dell Inspiron',
+    );
+  });
+
+  testWidgets('seletor de UF e resumo de peso funcionam sem atrito', (
+    tester,
+  ) async {
+    await pumpCollection(tester);
+    await tester.enterText(field('Modelo ou nome'), 'iPhone 12');
+    await tapVisible(tester, find.text('Próximo'));
+    await tapVisible(tester, find.byKey(const Key('btn_selecionar_uf')));
+    expect(find.text('Selecionar estado (UF)'), findsOneWidget);
+    await tapVisible(tester, find.text('CE · Ceará'));
+    expect(tester.widget<TextField>(field('UF')).controller!.text, 'CE');
+    await tester.enterText(field('Nome para contato'), 'João');
+    await tester.enterText(field('CEP'), '63024030');
+    expect(
+      tester.widget<TextField>(field('CEP')).controller!.text,
+      '63024-030',
+    );
+    await tester.enterText(field('Número'), '42');
+    await tester.enterText(field('Endereço'), 'Rua Principal');
+    await tester.enterText(field('Cidade'), 'Juazeiro do Norte');
+    await tester.enterText(field('Bairro'), 'Lagoa Seca');
+    await tapVisible(tester, find.text('Próximo'));
+    expect(find.text('Será aferido na entrega pela empresa'), findsOneWidget);
   });
 }

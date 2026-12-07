@@ -1,36 +1,45 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/data/br_locations.dart';
 import '../../core/formatters/app_formatters.dart';
+import '../../core/formatters/input_masks.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/schedule_validator.dart';
-import '../../shared/widgets/legal_sheets.dart';
-import '../../data/citizen/citizen_repository.dart';
 import '../../data/citizen/citizen_data.dart';
+import '../../data/citizen/citizen_repository.dart';
+import '../../data/citizen/solicitation_draft_storage.dart';
+import '../../shared/widgets/app_controls.dart';
+import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/legal_sheets.dart';
 import '../dashboard/dashboard_controller.dart';
 import 'citizen_controller.dart';
 import 'pontos_screen.dart';
-import 'widgets/point_delivery_header.dart';
 import 'widgets/citizen_states.dart';
-import 'widgets/collection_progress.dart';
 import 'widgets/collection_fields.dart';
+import 'widgets/collection_progress.dart';
 import 'widgets/collection_tips.dart';
+import 'widgets/point_delivery_header.dart';
 
 class NovaSolicitacaoScreen extends ConsumerStatefulWidget {
   const NovaSolicitacaoScreen({
     this.tipoInicial,
     this.pontoIdInicial,
+    this.exibirPopupLgpd = true,
     super.key,
   });
 
   final String? tipoInicial;
   final String? pontoIdInicial;
+  final bool exibirPopupLgpd;
 
   @override
   ConsumerState<NovaSolicitacaoScreen> createState() =>
@@ -69,7 +78,12 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
   TimeOfDay? _fim;
   List<XFile> _fotos = [];
   bool _consultandoCep = false;
+  bool _carregandoCidades = false;
   bool _enviando = false;
+  bool _inicializacaoConcluida = false;
+  String _ultimoCepConsultado = '';
+  Timer? _draftDebounce;
+  Timer? _cepDebounce;
 
   static const _subcategorias = <String, List<(String, String)>>{
     'celular': [
@@ -108,26 +122,203 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
         ? 'entrega_ponto'
         : 'domiciliar';
     _pontoId = widget.pontoIdInicial;
+    for (final c in _todosControllers) {
+      c.addListener(_agendarSalvarRascunho);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _inicializarFluxo());
+  }
+
+  List<TextEditingController> get _todosControllers => [
+    _nome,
+    _quantidadeInput,
+    _peso,
+    _observacoes,
+    _cep,
+    _logradouro,
+    _numero,
+    _complemento,
+    _bairro,
+    _cidade,
+    _uf,
+    _referencia,
+    _contato,
+  ];
+
+  bool get _temDadosPreenchidos =>
+      _nome.text.trim().isNotEmpty ||
+      _observacoes.text.trim().isNotEmpty ||
+      (!_pesoDesconhecido && _peso.text.trim().isNotEmpty) ||
+      _cep.text.trim().isNotEmpty ||
+      _logradouro.text.trim().isNotEmpty ||
+      _contato.text.trim().isNotEmpty ||
+      _fotos.isNotEmpty;
+
+  Future<void> _inicializarFluxo() async {
+    if (!mounted || _inicializacaoConcluida) return;
+    _inicializacaoConcluida = true;
+    final storage = ref.read(solicitationDraftStorageProvider);
+    final draft = await storage.carregar();
+    if (!mounted) return;
+    var restaurou = false;
+    if (draft != null && draft.temConteudoUtil) {
+      final continuar = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(LucideIcons.fileClock, color: AppColors.primary, size: 22),
+              SizedBox(width: 10),
+              Expanded(child: Text('Continuar de onde parou?')),
+            ],
+          ),
+          content: const Text(
+            'Encontramos um rascunho salvo da sua última solicitação. Deseja retomar o preenchimento ou iniciar do zero?',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('rascunho_descartar_btn'),
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Iniciar do zero'),
+            ),
+            ElevatedButton(
+              key: const Key('rascunho_continuar_btn'),
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Continuar rascunho'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (continuar == true) {
+        _aplicarRascunho(draft);
+        restaurou = true;
+      } else {
+        await storage.limpar();
+      }
+    }
+    if (!mounted || restaurou || !widget.exibirPopupLgpd) return;
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(LucideIcons.shieldAlert, color: AppColors.primary, size: 22),
+            SizedBox(width: 10),
+            Expanded(child: Text('Proteja seus dados antes do descarte')),
+          ],
+        ),
+        content: const Text(
+          avisoLimpezaDadosDispositivo,
+          style: TextStyle(height: 1.45),
+        ),
+        actions: [
+          ElevatedButton(
+            key: const Key('popup_lgpd_entendi_btn'),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Entendi, continuar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _aplicarRascunho(SolicitationDraft draft) {
+    setState(() {
+      if (!_entregaPresencial) {
+        _tipoColeta = draft.tipoColeta;
+        _pontoId = draft.pontoId;
+      }
+      _etapa = draft.etapa.clamp(0, 2);
+      if (_subcategorias.containsKey(draft.tipoDispositivo)) {
+        _tipoDispositivo = draft.tipoDispositivo;
+        final validas = _subcategorias[_tipoDispositivo]!.map((e) => e.$1);
+        _subcategoria = validas.contains(draft.subcategoria)
+            ? draft.subcategoria
+            : _subcategorias[_tipoDispositivo]!.first.$1;
+      }
+      _ano = draft.ano;
+      _pesoDesconhecido = draft.pesoDesconhecido;
+      _nome.text = draft.nome;
+      _quantidadeInput.text = draft.quantidade.isEmpty ? '1' : draft.quantidade;
+      _peso.text = draft.peso;
+      _observacoes.text = draft.observacoes;
+      _cep.text = draft.cep;
+      _ultimoCepConsultado = InputMasks.apenasDigitos(draft.cep);
+      _logradouro.text = draft.logradouro;
+      _numero.text = draft.numero;
+      _complemento.text = draft.complemento;
+      _bairro.text = draft.bairro;
+      _cidade.text = draft.cidade;
+      _uf.text = draft.uf;
+      _referencia.text = draft.referencia;
+      _contato.text = draft.contato;
+      _data = draft.dataIso != null ? DateTime.tryParse(draft.dataIso!) : null;
+      _inicio = _parseHora(draft.horarioInicio);
+      _fim = _parseHora(draft.horarioFim);
+    });
+  }
+
+  static TimeOfDay? _parseHora(String? raw) {
+    if (raw == null || !raw.contains(':')) return null;
+    final parts = raw.split(':');
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null) return null;
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  SolicitationDraft _montarRascunho() {
+    String? fmtHora(TimeOfDay? v) => v == null
+        ? null
+        : '${v.hour.toString().padLeft(2, '0')}:${v.minute.toString().padLeft(2, '0')}';
+    return SolicitationDraft(
+      tipoColeta: _tipoColeta,
+      pontoId: _pontoId,
+      etapa: _etapa,
+      tipoDispositivo: _tipoDispositivo,
+      subcategoria: _subcategoria,
+      nome: _nome.text,
+      ano: _ano,
+      quantidade: _quantidadeInput.text,
+      pesoDesconhecido: _pesoDesconhecido,
+      peso: _peso.text,
+      observacoes: _observacoes.text,
+      cep: _cep.text,
+      logradouro: _logradouro.text,
+      numero: _numero.text,
+      complemento: _complemento.text,
+      bairro: _bairro.text,
+      cidade: _cidade.text,
+      uf: _uf.text,
+      referencia: _referencia.text,
+      contato: _contato.text,
+      dataIso: _data?.toIso8601String(),
+      horarioInicio: fmtHora(_inicio),
+      horarioFim: fmtHora(_fim),
+    );
+  }
+
+  void _agendarSalvarRascunho() {
+    if (_enviando) return;
+    _draftDebounce?.cancel();
+    _draftDebounce = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted || _enviando) return;
+      final draft = _montarRascunho();
+      if (draft.temConteudoUtil) {
+        ref.read(solicitationDraftStorageProvider).salvar(draft);
+      }
+    });
   }
 
   @override
   void dispose() {
+    _draftDebounce?.cancel();
+    _cepDebounce?.cancel();
     _scroll.dispose();
-    for (final controller in [
-      _nome,
-      _quantidadeInput,
-      _peso,
-      _observacoes,
-      _cep,
-      _logradouro,
-      _numero,
-      _complemento,
-      _bairro,
-      _cidade,
-      _uf,
-      _referencia,
-      _contato,
-    ]) {
+    for (final controller in _todosControllers) {
+      controller.removeListener(_agendarSalvarRascunho);
       controller.dispose();
     }
     super.dispose();
@@ -135,9 +326,9 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: _etapa == 0 && !_enviando,
+    canPop: _etapa == 0 && !_enviando && !_temDadosPreenchidos,
     onPopInvokedWithResult: (didPop, result) {
-      if (!didPop && !_enviando && _etapa > 0) _voltar();
+      if (!didPop && !_enviando) _voltar();
     },
     child: Scaffold(
       appBar: AppBar(
@@ -264,7 +455,7 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                   : Text(
                       _etapa == 2
                           ? (_entregaPresencial
-                                ? 'Solicitar entrega'
+                                ? 'Confirmar agendamento no ponto'
                                 : 'Criar solicitação')
                           : 'Próximo',
                       textAlign: TextAlign.center,
@@ -328,6 +519,7 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
         ),
         CollectionField(
           'Tipo de dispositivo',
+          required: true,
           child: DropdownButtonFormField<String>(
             isExpanded: true,
             initialValue: _tipoDispositivo,
@@ -342,15 +534,19 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                 child: Text('Eletrodoméstico'),
               ),
             ],
-            onChanged: (value) => setState(() {
-              _tipoDispositivo = value!;
-              _subcategoria = _subcategorias[value]!.first.$1;
-            }),
+            onChanged: (value) {
+              setState(() {
+                _tipoDispositivo = value!;
+                _subcategoria = _subcategorias[value]!.first.$1;
+              });
+              _agendarSalvarRascunho();
+            },
           ),
         ),
         const SizedBox(height: 16),
         CollectionField(
           'Categoria específica',
+          required: true,
           child: DropdownButtonFormField<String>(
             key: ValueKey(_tipoDispositivo),
             isExpanded: true,
@@ -363,12 +559,16 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                   ),
                 )
                 .toList(),
-            onChanged: (value) => _subcategoria = value!,
+            onChanged: (value) {
+              _subcategoria = value!;
+              _agendarSalvarRascunho();
+            },
           ),
         ),
         const SizedBox(height: 16),
         CollectionField(
           'Modelo ou nome',
+          required: true,
           child: TextFormField(
             controller: _nome,
             textCapitalization: TextCapitalization.sentences,
@@ -379,44 +579,109 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _pesoDesconhecido,
-          title: const Text('Não sei informar o peso'),
-          subtitle: const Text('A empresa fará a pesagem no recebimento.'),
-          onChanged: (value) => setState(() {
-            _pesoDesconhecido = value ?? true;
-            if (_pesoDesconhecido) _peso.clear();
-          }),
-        ),
-        if (!_pesoDesconhecido) ...[
-          CollectionField(
-            'Peso aproximado por unidade (kg)',
-            child: TextFormField(
-              controller: _peso,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+        CollectionField(
+          'Peso aproximado por unidade (kg)',
+          required: !_pesoDesconhecido,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextFormField(
+                controller: _peso,
+                enabled: !_pesoDesconhecido,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  hintText: _pesoDesconhecido
+                      ? 'Será aferido na entrega pela empresa'
+                      : 'Ex.: 0,5',
+                  suffixText: _pesoDesconhecido ? null : 'kg',
+                  fillColor: _pesoDesconhecido
+                      ? AppColors.canvas
+                      : AppColors.background,
+                ),
+                validator: (value) {
+                  if (_pesoDesconhecido) return null;
+                  final peso = double.tryParse(
+                    (value ?? '').replaceAll(',', '.'),
+                  );
+                  return peso == null || !peso.isFinite || peso <= 0
+                      ? 'Informe um peso válido.'
+                      : null;
+                },
               ),
-              decoration: const InputDecoration(
-                hintText: 'Ex.: 0,5',
-                suffixText: 'kg',
+              const SizedBox(height: 10),
+              AppTapScale(
+                key: const Key('btn_nao_sei_peso'),
+                onTap: () {
+                  setState(() {
+                    _pesoDesconhecido = !_pesoDesconhecido;
+                    if (_pesoDesconhecido) _peso.clear();
+                  });
+                  _agendarSalvarRascunho();
+                },
+                scale: 0.97,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _pesoDesconhecido
+                        ? AppColors.secondary
+                        : AppColors.canvas,
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: AppShadows.subtle,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        _pesoDesconhecido
+                            ? LucideIcons.circleCheck
+                            : LucideIcons.scale,
+                        size: 18,
+                        color: _pesoDesconhecido
+                            ? AppColors.primary
+                            : AppColors.textLight,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Não sei o peso',
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: _pesoDesconhecido
+                                    ? AppColors.primaryDark
+                                    : AppColors.textDark,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            const Text(
+                              'A empresa fará a aferição exata no recebimento.',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: AppColors.textLight,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              validator: (value) {
-                final peso = double.tryParse(
-                  (value ?? '').replaceAll(',', '.'),
-                );
-                return peso == null || !peso.isFinite || peso <= 0
-                    ? 'Informe um peso válido.'
-                    : null;
-              },
-            ),
+            ],
           ),
-          const SizedBox(height: 16),
-        ],
+        ),
+        const SizedBox(height: 16),
         CollectionPair(
           first: CollectionField(
             'Ano de fabricação',
+            required: true,
             child: DropdownButtonFormField<int>(
               isExpanded: true,
               initialValue: _ano,
@@ -424,11 +689,15 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                 for (var ano = DateTime.now().year; ano >= 1990; ano--)
                   DropdownMenuItem(value: ano, child: Text('$ano')),
               ],
-              onChanged: (value) => _ano = value!,
+              onChanged: (value) {
+                _ano = value!;
+                _agendarSalvarRascunho();
+              },
             ),
           ),
           second: CollectionField(
             'Quantidade',
+            required: true,
             child: TextFormField(
               controller: _quantidadeInput,
               keyboardType: TextInputType.number,
@@ -500,45 +769,50 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
   Widget _entrega() => _CardEtapa(
     key: const ValueKey(1),
     titulo: _tipoColeta == 'domiciliar'
-        ? 'Endereço da coleta'
-        : 'Local de entrega',
+        ? 'Contato e endereço da coleta'
+        : 'Contato e local de entrega',
     icon: _tipoColeta == 'domiciliar'
-        ? Icons.home_outlined
-        : Icons.location_on_outlined,
+        ? LucideIcons.house
+        : LucideIcons.mapPin,
     child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(
+        AppPillSegment<String>(
+          options: const [
+            AppSegmentOption(
               value: 'domiciliar',
-              label: Text('Em casa'),
-              icon: Icon(Icons.home_outlined),
+              label: 'Em casa',
+              icon: LucideIcons.house,
             ),
-            ButtonSegment(
+            AppSegmentOption(
               value: 'entrega_ponto',
-              label: Text('No ponto'),
-              icon: Icon(Icons.location_on_outlined),
+              label: 'No ponto',
+              icon: LucideIcons.mapPin,
             ),
           ],
-          selected: {_tipoColeta},
-          onSelectionChanged: (value) =>
-              setState(() => _tipoColeta = value.first),
+          selected: _tipoColeta,
+          onChanged: (value) {
+            setState(() => _tipoColeta = value);
+            _agendarSalvarRascunho();
+          },
         ),
-        const SizedBox(height: 16),
-        if (_tipoColeta == 'entrega_ponto') _selecaoPonto() else _endereco(),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         _campoContato(),
+        const SizedBox(height: 18),
+        if (_tipoColeta == 'entrega_ponto') _selecaoPonto() else _endereco(),
       ],
     ),
   );
 
   Widget _campoContato() => CollectionField(
     'Nome para contato',
+    required: true,
     child: TextFormField(
       controller: _contato,
       textCapitalization: TextCapitalization.words,
       decoration: const InputDecoration(
         hintText: 'Quem acompanhará a entrega ou coleta?',
+        prefixIcon: Icon(LucideIcons.user, size: 18),
       ),
       validator: _obrigatorio,
     ),
@@ -617,9 +891,26 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
       CollectionPair(
         first: CollectionField(
           'CEP',
+          required: true,
           child: TextFormField(
             controller: _cep,
             keyboardType: TextInputType.number,
+            inputFormatters: [cepInputFormatter()],
+            onChanged: (value) {
+              _cepDebounce?.cancel();
+              final digitos = InputMasks.apenasDigitos(value);
+              if (digitos.length == 8 &&
+                  digitos != _ultimoCepConsultado &&
+                  !_consultandoCep) {
+                _cepDebounce = Timer(const Duration(milliseconds: 350), () {
+                  if (!mounted) return;
+                  if (InputMasks.apenasDigitos(_cep.text) == digitos &&
+                      !_consultandoCep) {
+                    _buscarCep(silencioso: true);
+                  }
+                });
+              }
+            },
             decoration: InputDecoration(
               hintText: '00000-000',
               suffixIcon: IconButton(
@@ -631,28 +922,30 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                         height: 18,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.search),
+                    : const Icon(LucideIcons.search, size: 18),
               ),
             ),
             validator: (value) =>
-                (value ?? '').replaceAll(RegExp(r'\D'), '').length != 8
+                InputMasks.apenasDigitos(value ?? '').length != 8
                 ? 'CEP inválido.'
                 : null,
           ),
         ),
         second: CollectionField(
           'Número',
+          required: true,
           child: TextFormField(controller: _numero, validator: _obrigatorio),
         ),
       ),
       const SizedBox(height: 8),
       Text(
-        'Busque pelo CEP ou preencha o endereço manualmente.',
+        'Digite os 8 números do CEP para preenchimento automático ou informe manualmente.',
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: 16),
       CollectionField(
         'Endereço',
+        required: true,
         child: TextFormField(
           controller: _logradouro,
           validator: _obrigatorio,
@@ -673,37 +966,61 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
       const SizedBox(height: 16),
       CollectionPair(
         first: CollectionField(
-          'Bairro',
+          'UF',
+          required: true,
           child: TextFormField(
-            controller: _bairro,
-            validator: _obrigatorio,
-            textCapitalization: TextCapitalization.words,
+            controller: _uf,
+            maxLength: 2,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              hintText: 'Ex.: CE',
+              counterText: '',
+              suffixIcon: IconButton(
+                key: const Key('btn_selecionar_uf'),
+                tooltip: 'Selecionar estado',
+                onPressed: _selecionarUf,
+                icon: const Icon(LucideIcons.chevronDown, size: 18),
+              ),
+            ),
+            validator: (value) =>
+                RegExp(r'^[a-zA-Z]{2}$').hasMatch((value ?? '').trim())
+                ? null
+                : 'Informe a sigla do estado.',
           ),
         ),
         second: CollectionField(
           'Cidade',
+          required: true,
           child: TextFormField(
             controller: _cidade,
             validator: _obrigatorio,
             textCapitalization: TextCapitalization.words,
+            decoration: InputDecoration(
+              hintText: 'Selecione ou digite',
+              suffixIcon: IconButton(
+                key: const Key('btn_selecionar_cidade'),
+                tooltip: 'Selecionar cidade',
+                onPressed: _carregandoCidades ? null : _selecionarCidade,
+                icon: _carregandoCidades
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(LucideIcons.chevronDown, size: 18),
+              ),
+            ),
           ),
         ),
       ),
       const SizedBox(height: 16),
       CollectionField(
-        'UF',
+        'Bairro',
+        required: true,
         child: TextFormField(
-          controller: _uf,
-          maxLength: 2,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
-            hintText: 'Ex.: CE',
-            counterText: '',
-          ),
-          validator: (value) =>
-              RegExp(r'^[a-zA-Z]{2}$').hasMatch((value ?? '').trim())
-              ? null
-              : 'Informe a sigla do estado.',
+          controller: _bairro,
+          validator: _obrigatorio,
+          textCapitalization: TextCapitalization.words,
         ),
       ),
       const SizedBox(height: 16),
@@ -717,6 +1034,60 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
     ],
   );
 
+  Future<void> _selecionarUf() async {
+    FocusScope.of(context).unfocus();
+    final atual = _uf.text.trim().toUpperCase();
+    final escolhida = await AppSelectSheet.show<String>(
+      context,
+      title: 'Selecionar estado (UF)',
+      searchable: true,
+      searchHint: 'Buscar estado ou sigla...',
+      selected: atual.length == 2 ? atual : null,
+      options: estadosBrasil
+          .map(
+            (e) => AppSelectOption<String>(
+              value: e.$1,
+              label: '${e.$1} · ${e.$2}',
+            ),
+          )
+          .toList(),
+    );
+    if (!mounted || escolhida == null) return;
+    if (escolhida != atual) {
+      _uf.text = escolhida;
+      _cidade.clear();
+    }
+  }
+
+  Future<void> _selecionarCidade() async {
+    FocusScope.of(context).unfocus();
+    final uf = _uf.text.trim().toUpperCase();
+    if (uf.length != 2) {
+      await _selecionarUf();
+      if (!mounted || _uf.text.trim().length != 2) return;
+    }
+    setState(() => _carregandoCidades = true);
+    final cidades = await BrLocationsService.listarCidades(_uf.text);
+    if (!mounted) return;
+    setState(() => _carregandoCidades = false);
+    if (cidades.isEmpty) {
+      _mensagem('Digite o nome da cidade manualmente.');
+      return;
+    }
+    final escolhida = await AppSelectSheet.show<String>(
+      context,
+      title: 'Cidades de ${_uf.text.trim().toUpperCase()}',
+      searchable: true,
+      searchHint: 'Buscar cidade...',
+      selected: _cidade.text.trim().isEmpty ? null : _cidade.text.trim(),
+      options: cidades
+          .map((nome) => AppSelectOption<String>(value: nome, label: nome))
+          .toList(),
+    );
+    if (!mounted || escolhida == null) return;
+    _cidade.text = escolhida;
+  }
+
   Widget _agenda() => _CardEtapa(
     key: const ValueKey(2),
     titulo: _entregaPresencial
@@ -726,6 +1097,55 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_tipoColeta == 'entrega_ponto' &&
+            _pontoSelecionado != null &&
+            _pontoSelecionado!.horarioResumo.isNotEmpty) ...[
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              color: AppColors.secondary,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: AppShadows.subtle,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(
+                  LucideIcons.clock,
+                  size: 18,
+                  color: AppColors.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Horário de funcionamento do ponto',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        _pontoSelecionado!.horarioResumo,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: AppColors.textDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.calendar_today_outlined),
@@ -772,7 +1192,7 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
         _ResumoLinha(
           'Peso',
           _pesoDesconhecido
-              ? 'Estimado pelo sistema'
+              ? 'Será aferido na entrega pela empresa'
               : '${_peso.text} kg por unidade',
         ),
         _ResumoLinha(
@@ -817,11 +1237,40 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
-  void _voltar() {
+  Future<void> _voltar() async {
     if (_enviando) return;
     if (_etapa > 0) {
       _mudarEtapa(_entregaPresencial ? 0 : _etapa - 1);
-    } else if (context.canPop()) {
+      return;
+    }
+    if (_temDadosPreenchidos) {
+      await ref
+          .read(solicitationDraftStorageProvider)
+          .salvar(_montarRascunho());
+      if (!mounted) return;
+      final sair = await showDialog<bool>(
+        context: context,
+        builder: (dialogCtx) => AlertDialog(
+          title: const Text('Seus dados ficarão salvos'),
+          content: const Text(
+            'Salvamos seu preenchimento em rascunho automaticamente para você continuar depois de onde parou.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogCtx, false),
+              child: const Text('Continuar editando'),
+            ),
+            ElevatedButton(
+              key: const Key('rascunho_sair_btn'),
+              onPressed: () => Navigator.pop(dialogCtx, true),
+              child: const Text('Sair e manter rascunho'),
+            ),
+          ],
+        ),
+      );
+      if (sair != true || !mounted) return;
+    }
+    if (context.canPop()) {
       context.pop();
     } else {
       context.go('/home');
@@ -904,30 +1353,38 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
     );
   }
 
-  Future<void> _buscarCep() async {
+  Future<void> _buscarCep({bool silencioso = false}) async {
+    _cepDebounce?.cancel();
     if (_consultandoCep) return;
-    final cepConsultado = _cep.text;
-    if ((_cep.text.replaceAll(RegExp(r'\D'), '')).length != 8) {
-      _mensagem('Informe um CEP válido.', erro: true);
+    final cepDigitado = _cep.text;
+    final digitosConsultados = InputMasks.apenasDigitos(cepDigitado);
+    if (digitosConsultados.length != 8) {
+      if (!silencioso) _mensagem('Informe um CEP válido.', erro: true);
       return;
     }
+    _ultimoCepConsultado = digitosConsultados;
     setState(() => _consultandoCep = true);
     try {
       final endereco = await ref
           .read(citizenRepositoryProvider)
-          .consultarCep(cepConsultado);
-      if (!mounted || _cep.text != cepConsultado) return;
+          .consultarCep(digitosConsultados);
+      if (!mounted ||
+          InputMasks.apenasDigitos(_cep.text) != digitosConsultados) {
+        return;
+      }
       _logradouro.text = endereco.logradouro;
       _bairro.text = endereco.bairro;
       _cidade.text = endereco.cidade;
       _uf.text = endereco.uf;
     } catch (error) {
-      _mensagem(
-        error is ApiException
-            ? error.mensagem
-            : 'Não foi possível consultar o CEP.',
-        erro: true,
-      );
+      if (!silencioso) {
+        _mensagem(
+          error is ApiException
+              ? error.mensagem
+              : 'Não foi possível consultar o CEP.',
+          erro: true,
+        );
+      }
     } finally {
       if (mounted) setState(() => _consultandoCep = false);
     }
@@ -1017,7 +1474,7 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                 'tipo_coleta': _tipoColeta,
                 if (_tipoColeta == 'entrega_ponto') 'ponto_id': _pontoId,
                 if (_tipoColeta == 'domiciliar') ...{
-                  'cep': _cep.text,
+                  'cep': InputMasks.apenasDigitos(_cep.text),
                   'logradouro': _logradouro.text,
                   'numero': _numero.text,
                   'complemento': _complemento.text,
@@ -1034,6 +1491,8 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
               fotos: _fotos,
             ),
           );
+      if (!mounted) return;
+      await ref.read(solicitationDraftStorageProvider).limpar();
       if (!mounted) return;
       ref.invalidate(solicitacoesProvider);
       ref.invalidate(dashboardControllerProvider);

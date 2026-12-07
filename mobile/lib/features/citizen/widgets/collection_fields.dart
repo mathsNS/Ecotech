@@ -3,10 +3,16 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 
 class CollectionField extends StatelessWidget {
-  const CollectionField(this.label, {required this.child, super.key});
+  const CollectionField(
+    this.label, {
+    required this.child,
+    this.required = false,
+    super.key,
+  });
 
   final String label;
   final Widget child;
+  final bool required;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -15,12 +21,25 @@ class CollectionField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ExcludeSemantics(
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: AppColors.textDark,
+          child: Text.rich(
+            TextSpan(
+              text: label,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textDark,
+              ),
+              children: required
+                  ? const [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ]
+                  : const [],
             ),
           ),
         ),
