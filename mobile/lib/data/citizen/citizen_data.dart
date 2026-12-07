@@ -235,6 +235,8 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
     this.pesoContestacaoMotivo,
     this.confirmadoCidadao = false,
     this.podeGerarQr = false,
+    this.avaliacaoEmpresa,
+    this.podeAvaliarEmpresa = false,
   });
 
   factory SolicitacaoDetalhesData.fromJson(Map<String, dynamic> json) {
@@ -281,6 +283,12 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
       pesoContestacaoMotivo: json['peso_contestacao_motivo'] as String?,
       confirmadoCidadao: json['confirmado_cidadao'] == true,
       podeGerarQr: acoes['pode_gerar_qr'] == true,
+      avaliacaoEmpresa: json['avaliacao_empresa'] == null
+          ? null
+          : AvaliacaoEmpresaData.fromJson(
+              Map<String, dynamic>.from(json['avaliacao_empresa'] as Map),
+            ),
+      podeAvaliarEmpresa: json['pode_avaliar_empresa'] == true,
     );
   }
 
@@ -306,6 +314,38 @@ class SolicitacaoDetalhesData extends SolicitacaoData {
   final String? pesoContestacaoMotivo;
   final bool confirmadoCidadao;
   final bool podeGerarQr;
+  final AvaliacaoEmpresaData? avaliacaoEmpresa;
+  final bool podeAvaliarEmpresa;
+}
+
+class AvaliacaoEmpresaData {
+  const AvaliacaoEmpresaData({
+    required this.id,
+    required this.tipoColeta,
+    required this.nota,
+    this.criterios = const {},
+    this.comentario = '',
+    this.criadoEm = '',
+  });
+
+  factory AvaliacaoEmpresaData.fromJson(Map<String, dynamic> json) =>
+      AvaliacaoEmpresaData(
+        id: json['id'] as String? ?? '',
+        tipoColeta: json['tipo_coleta'] as String? ?? 'domiciliar',
+        nota: _int(json['nota']),
+        criterios: (json['criterios'] as Map? ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), _int(v)),
+        ),
+        comentario: json['comentario'] as String? ?? '',
+        criadoEm: json['criado_em'] as String? ?? '',
+      );
+
+  final String id;
+  final String tipoColeta;
+  final int nota;
+  final Map<String, int> criterios;
+  final String comentario;
+  final String criadoEm;
 }
 
 class ComprovanteEntregaData {

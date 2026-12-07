@@ -10,11 +10,13 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_controls.dart';
 import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/delivery_qr_sheet.dart';
 import '../../shared/widgets/reason_action_sheet.dart';
 import '../operations/operations_widgets.dart';
 import 'citizen_controller.dart';
+import 'widgets/company_rating_sheet.dart';
 
 class SolicitacaoDetalhesScreen extends ConsumerWidget {
   const SolicitacaoDetalhesScreen({required this.id, super.key});
@@ -64,6 +66,11 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
                           child: Column(
                             children: [
                               _CabecalhoStatus(dados),
+                              if (dados.podeAvaliarEmpresa ||
+                                  dados.avaliacaoEmpresa != null) ...[
+                                const SizedBox(height: 14),
+                                _BlocoAvaliacaoEmpresa(dados: dados),
+                              ],
                               if (dados.podeGerarQr ||
                                   dados.confirmadoCidadao) ...[
                                 const SizedBox(height: 14),
@@ -261,6 +268,59 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
   String _tipoColeta(String? tipo) => tipo == 'entrega_ponto'
       ? 'Entrega em ponto de coleta'
       : 'Coleta domiciliar';
+}
+
+class _BlocoAvaliacaoEmpresa extends ConsumerStatefulWidget {
+  const _BlocoAvaliacaoEmpresa({required this.dados});
+  final SolicitacaoDetalhesData dados;
+
+  @override
+  ConsumerState<_BlocoAvaliacaoEmpresa> createState() =>
+      _BlocoAvaliacaoEmpresaState();
+}
+
+class _BlocoAvaliacaoEmpresaState
+    extends ConsumerState<_BlocoAvaliacaoEmpresa> {
+  bool _enviando = false;
+
+  Future<void> _avaliar() async {
+    final resultado = await showCompanyRatingSheet(
+      context,
+      empresaNome: widget.dados.empresa ?? 'Empresa parceira',
+      tipoColeta: widget.dados.tipoColeta,
+    );
+    if (resultado == null || !mounted) return;
+    setState(() => _enviando = true);
+    try {
+      await ref
+          .read(citizenRepositoryProvider)
+          .avaliarEmpresa(
+            widget.dados.id,
+            nota: resultado.nota,
+            criterios: resultado.criterios,
+            comentario: resultado.comentario,
+          );
+      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
+      if (!mounted) return;
+      AppToast.show(
+        context,
+        'Obrigado pela sua avaliação!',
+        type: AppToastType.success,
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      AppToast.show(context, e.mensagem, type: AppToastType.error);
+    } finally {
+      if (mounted) setState(() => _enviando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => CompanyRatingCard(
+    dados: widget.dados,
+    enviando: _enviando,
+    onAvaliar: _avaliar,
+  );
 }
 
 class _ComprovanteEntregaCard extends ConsumerStatefulWidget {

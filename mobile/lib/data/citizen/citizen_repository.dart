@@ -101,6 +101,30 @@ class CitizenRepository {
     }
   }
 
+  Future<AvaliacaoEmpresaData> avaliarEmpresa(
+    String id, {
+    required int nota,
+    required Map<String, int> criterios,
+    String comentario = '',
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/api/v1/solicitacoes/$id/avaliacao',
+        data: {
+          'nota': nota,
+          'criterios': criterios,
+          'comentario': comentario,
+        },
+      );
+      final body = Map<String, dynamic>.from(response.data as Map);
+      return AvaliacaoEmpresaData.fromJson(
+        Map<String, dynamic>.from(body['avaliacao'] as Map),
+      );
+    } on DioException catch (error) {
+      throw _apiException(error, 'Não foi possível enviar sua avaliação.');
+    }
+  }
+
   Future<List<EntregaData>> listarEntregas() async {
     final json = await _get('/api/v1/entregas');
     return (json['entregas'] as List? ?? const [])

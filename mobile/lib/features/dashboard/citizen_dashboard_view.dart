@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -9,8 +10,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/dashboard/dashboard_data.dart';
 import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/reward_celebration_dialog.dart';
 
-class CitizenDashboardView extends StatefulWidget {
+class CitizenDashboardView extends ConsumerStatefulWidget {
   const CitizenDashboardView({
     required this.data,
     required this.onRefresh,
@@ -21,11 +23,37 @@ class CitizenDashboardView extends StatefulWidget {
   final Future<void> Function() onRefresh;
 
   @override
-  State<CitizenDashboardView> createState() => _CitizenDashboardViewState();
+  ConsumerState<CitizenDashboardView> createState() =>
+      _CitizenDashboardViewState();
 }
 
-class _CitizenDashboardViewState extends State<CitizenDashboardView> {
+class _CitizenDashboardViewState extends ConsumerState<CitizenDashboardView> {
   bool _showAll = false;
+  bool _checouCelebracao = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _verificarRecompensa());
+  }
+
+  Future<void> _verificarRecompensa() async {
+    if (!mounted || _checouCelebracao) return;
+    _checouCelebracao = true;
+    final candidatas = widget.data.entregas
+        .where(entregaElegivelParaCelebracao)
+        .toList();
+    if (candidatas.isEmpty) return;
+    final storage = ref.read(rewardCelebrationStorageProvider);
+    final celebradas = await storage.listarCelebradas();
+    final nova = candidatas
+        .where((e) => !celebradas.contains(e.id))
+        .firstOrNull;
+    if (nova == null || !mounted) return;
+    await storage.marcarCelebrada(nova.id);
+    if (!mounted) return;
+    await showRewardCelebrationDialog(context, entrega: nova);
+  }
 
   @override
   Widget build(BuildContext context) {
