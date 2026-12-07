@@ -93,7 +93,7 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
         ),
         FloatingNavItem(
           key: const Key('company_nav_mais'),
-          icon: LucideIcons.ellipsis,
+          icon: LucideIcons.layoutGrid,
           label: 'Mais',
           selected: maisSelecionado,
           badge: unreadNotifications,

@@ -78,7 +78,7 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         ),
         FloatingNavItem(
           icon: LucideIcons.package,
-          label: 'Operações',
+          label: 'Pedidos',
           selected: widget.selectedIndex == 1,
           onTap: () => context.go('/solicitacoes'),
         ),
@@ -90,7 +90,7 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         ),
         FloatingNavItem(
           key: const Key('citizen_nav_mais'),
-          icon: LucideIcons.ellipsis,
+          icon: LucideIcons.layoutGrid,
           label: 'Mais',
           selected: maisSelecionado,
           badge: totalMaisBadge,

@@ -30,7 +30,6 @@ class FloatingNavCenterAction {
     required this.icon,
     required this.label,
     required this.onTap,
-    this.selected = false,
     this.key,
   });
 
@@ -38,12 +37,10 @@ class FloatingNavCenterAction {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
-  final bool selected;
 }
 
 /// Barra de navegação flutuante em formato pílula com sombra macia,
-/// recorte côncavo central orgânico (quando há [centerAction]) e
-/// indicador minimalista de ponto verde sob o item ativo.
+/// recorte côncavo central orgânico, pill suave no item ativo e rótulos curtos.
 class FloatingCurvedNavBar extends StatelessWidget {
   const FloatingCurvedNavBar({
     required this.items,
@@ -54,11 +51,11 @@ class FloatingCurvedNavBar extends StatelessWidget {
   final List<FloatingNavItem> items;
   final FloatingNavCenterAction? centerAction;
 
-  static const double _barHeight = 64;
-  static const double _barRadius = 28;
-  static const double _fabSize = 56;
-  static const double _topOverflow = 24;
-  static const Color _inactiveIcon = Color(0xFFB0B8B3);
+  static const double _barHeight = 68;
+  static const double _barRadius = 26;
+  static const double _fabSize = 54;
+  static const double _topOverflow = 20;
+  static const Color _inactiveColor = Color(0xFF7D8781);
 
   @override
   Widget build(BuildContext context) {
@@ -66,18 +63,20 @@ class FloatingCurvedNavBar extends StatelessWidget {
     final bottomPadding = math.max(MediaQuery.paddingOf(context).bottom, 14.0);
     final leftCount = hasCenter ? (items.length / 2).floor() : items.length;
     final leftItems = items.take(leftCount).toList();
-    final rightItems = hasCenter ? items.skip(leftCount).toList() : const <FloatingNavItem>[];
+    final rightItems = hasCenter
+        ? items.skip(leftCount).toList()
+        : const <FloatingNavItem>[];
     final totalHeight = _barHeight + (hasCenter ? _topOverflow : 0);
 
     return SafeArea(
       top: false,
       bottom: false,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
+        padding: EdgeInsets.fromLTRB(14, 0, 14, bottomPadding),
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: SizedBox(
               height: totalHeight,
               child: Stack(
@@ -95,24 +94,14 @@ class FloatingCurvedNavBar extends StatelessWidget {
                         radius: _barRadius,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
                           children: [
-                            for (final item in leftItems) _NavIconTile(item: item),
-                            if (hasCenter)
-                              Expanded(
-                                flex: 2,
-                                child: Align(
-                                  alignment: Alignment.bottomCenter,
-                                  child: Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: _ActiveDot(
-                                      visible: centerAction!.selected,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            for (final item in rightItems) _NavIconTile(item: item),
+                            for (final item in leftItems)
+                              _NavIconTile(item: item),
+                            if (hasCenter) const SizedBox(width: 72),
+                            for (final item in rightItems)
+                              _NavIconTile(item: item),
                           ],
                         ),
                       ),
@@ -138,12 +127,12 @@ class FloatingCurvedNavBar extends StatelessWidget {
                                 end: Alignment.bottomRight,
                                 colors: [
                                   AppColors.gradientStart,
-                                  AppColors.primary,
+                                  AppColors.primaryDark,
                                 ],
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Color(0x361E6A43),
+                                  color: Color(0x421E6A43),
                                   blurRadius: 16,
                                   offset: Offset(0, 6),
                                 ),
@@ -151,7 +140,7 @@ class FloatingCurvedNavBar extends StatelessWidget {
                             ),
                             child: Icon(
                               centerAction!.icon,
-                              size: 26,
+                              size: 25,
                               color: Colors.white,
                             ),
                           ),
@@ -174,77 +163,78 @@ class _NavIconTile extends StatelessWidget {
   final FloatingNavItem item;
 
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Tooltip(
-      message: item.label,
-      child: Semantics(
-        button: true,
-        selected: item.selected,
-        label: item.label,
-        child: AppTapScale(
-          key: item.key,
-          onTap: item.onTap,
-          scale: 0.90,
-          child: SizedBox(
-            height: FloatingCurvedNavBar._barHeight,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Badge.count(
-                  count: item.badge,
-                  isLabelVisible: item.badge > 0,
-                  backgroundColor: AppColors.primary,
-                  textStyle: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    child: Icon(
-                      item.icon,
-                      key: ValueKey('${item.label}_${item.selected}'),
-                      size: 22.5,
+  Widget build(BuildContext context) {
+    final activeColor = item.selected
+        ? AppColors.primary
+        : FloatingCurvedNavBar._inactiveColor;
+    return Expanded(
+      child: Tooltip(
+        message: item.label,
+        child: Semantics(
+          button: true,
+          selected: item.selected,
+          label: item.label,
+          child: AppTapScale(
+            key: item.key,
+            onTap: item.onTap,
+            scale: 0.93,
+            child: SizedBox(
+              height: FloatingCurvedNavBar._barHeight,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    width: item.selected ? 46 : 36,
+                    height: 30,
+                    decoration: BoxDecoration(
                       color: item.selected
-                          ? AppColors.primary
-                          : FloatingCurvedNavBar._inactiveIcon,
+                          ? AppColors.secondary
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                    child: Center(
+                      child: Badge.count(
+                        count: item.badge,
+                        isLabelVisible: item.badge > 0,
+                        offset: const Offset(6, -5),
+                        backgroundColor: AppColors.primary,
+                        textStyle: const TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        child: Icon(
+                          item.icon,
+                          size: 20,
+                          color: activeColor,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 5),
-                _ActiveDot(visible: item.selected),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    item.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.1,
+                      letterSpacing: -0.1,
+                      color: activeColor,
+                      fontWeight: item.selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
-    ),
-  );
-}
-
-class _ActiveDot extends StatelessWidget {
-  const _ActiveDot({required this.visible});
-
-  final bool visible;
-
-  @override
-  Widget build(BuildContext context) => AnimatedOpacity(
-    duration: const Duration(milliseconds: 200),
-    curve: Curves.easeOutCubic,
-    opacity: visible ? 1 : 0,
-    child: AnimatedScale(
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOutCubic,
-      scale: visible ? 1 : 0.3,
-      child: Container(
-        width: 5.5,
-        height: 5.5,
-        decoration: const BoxDecoration(
-          color: AppColors.primary,
-          shape: BoxShape.circle,
-        ),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _FloatingBarPainter extends CustomPainter {
@@ -260,17 +250,17 @@ class _FloatingBarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = _buildPath(size);
 
-    // Sombra ampla e macia com leve tint esmeralda (sem bordas duras).
+    // Sombra ampla e macia com tint esmeralda sutil.
     final outerShadow = Paint()
-      ..color = const Color(0x18154B2D)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
+      ..color = const Color(0x1C154B2D)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 20);
     canvas.save();
     canvas.translate(0, 8);
     canvas.drawPath(path, outerShadow);
     canvas.restore();
 
     final contactShadow = Paint()
-      ..color = const Color(0x0C154B2D)
+      ..color = const Color(0x0E154B2D)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
     canvas.save();
     canvas.translate(0, 2);
@@ -299,24 +289,24 @@ class _FloatingBarPainter extends CustomPainter {
     }
 
     final cx = w / 2;
-    const halfSpan = 56.0;
-    const depth = 38.0;
+    const halfSpan = 50.0;
+    const depth = 36.0;
 
     return Path()
       ..moveTo(r, 0)
       ..lineTo(cx - halfSpan, 0)
       ..cubicTo(
-        cx - 38,
+        cx - 35,
         0,
-        cx - 34,
+        cx - 31,
         depth,
         cx,
         depth,
       )
       ..cubicTo(
-        cx + 34,
+        cx + 31,
         depth,
-        cx + 38,
+        cx + 35,
         0,
         cx + halfSpan,
         0,

@@ -178,8 +178,8 @@ void main() {
     expect(find.text('Coleta\nem casa'), findsOneWidget);
     expect(find.text('Pontos\npróximos'), findsOneWidget);
     expect(find.text('MISSÃO ATUAL'), findsOneWidget);
-    expect(find.byTooltip('Início'), findsOneWidget);
-    expect(find.byTooltip('Operações'), findsOneWidget);
+    expect(find.text('Início'), findsOneWidget);
+    expect(find.text('Pedidos'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Últimos incentivos'),
