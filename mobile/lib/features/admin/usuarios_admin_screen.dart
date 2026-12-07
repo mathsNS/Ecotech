@@ -2,12 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/admin/admin_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_controls.dart';
+import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/app_states.dart';
 import '../communication/widgets/communication_actions.dart';
 import '../company/widgets/company_states.dart';
 import 'admin_controller.dart';
@@ -45,90 +50,147 @@ class _UsuariosAdminScreenState extends ConsumerState<UsuariosAdminScreen> {
     final state = ref.watch(usuariosAdminProvider(_filtro));
     return AppBackScope(
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
+        extendBody: true,
         appBar: AppBar(
-          title: const Text('Gestão de usuários'),
-          actions: const [CommunicationActions()],
+          backgroundColor: AppColors.canvas,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(
+            'Gestão de usuários',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19),
+          ),
+          actions: [
+            const CommunicationActions(),
+            Padding(
+              padding: const EdgeInsets.only(right: 12, left: 4),
+              child: AppTapScale(
+                onTap: _cadastrar,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: AppShadows.subtle,
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(LucideIcons.userPlus, size: 15, color: Colors.white),
+                      SizedBox(width: 6),
+                      Text(
+                        'Cadastrar',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
-      bottomNavigationBar: const AdminNavigation(selectedIndex: 1),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _cadastrar,
-        icon: const Icon(Icons.person_add_outlined),
-        label: const Text('Cadastrar'),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        bottomNavigationBar: const AdminNavigation(selectedIndex: 1),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
             child: Column(
               children: [
-                TextField(
-                  controller: _busca,
-                  decoration: const InputDecoration(
-                    hintText: 'Buscar por nome, e-mail ou documento',
-                    prefixIcon: Icon(Icons.search),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                  child: Column(
+                    children: [
+                      Container(
+                        decoration: BoxDecoration(
+                          color: AppColors.background,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: AppShadows.subtle,
+                        ),
+                        child: TextField(
+                          controller: _busca,
+                          decoration: const InputDecoration(
+                            hintText: 'Buscar por nome, e-mail ou documento',
+                            prefixIcon: Icon(LucideIcons.search, size: 18),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                          ),
+                          onChanged: _buscar,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      AppPillSegment<String>(
+                        options: const [
+                          AppSegmentOption(value: 'todos', label: 'Todos'),
+                          AppSegmentOption(value: 'cidadao', label: 'Cidadãos'),
+                          AppSegmentOption(value: 'empresa', label: 'Empresas'),
+                        ],
+                        selected: _tipo,
+                        onChanged: (valor) => setState(() {
+                          _tipo = valor;
+                          _pagina = 1;
+                        }),
+                      ),
+                    ],
                   ),
-                  onChanged: _buscar,
                 ),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'todos', label: Text('Todos')),
-                    ButtonSegment(value: 'cidadao', label: Text('Cidadãos')),
-                    ButtonSegment(value: 'empresa', label: Text('Empresas')),
-                  ],
-                  selected: {_tipo},
-                  onSelectionChanged: (valor) => setState(() {
-                    _tipo = valor.first;
-                    _pagina = 1;
-                  }),
+                Expanded(
+                  child: state.when(
+                    loading: () =>
+                        const Center(child: CircularProgressIndicator()),
+                    error: (error, _) => CompanyError(
+                      error: error,
+                      onRetry: () =>
+                          ref.invalidate(usuariosAdminProvider(_filtro)),
+                    ),
+                    data: (dados) => RefreshIndicator(
+                      onRefresh: () =>
+                          ref.refresh(usuariosAdminProvider(_filtro).future),
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 6, 16, 124),
+                        children: [
+                          _MetricasUsuarios(dados.metricas),
+                          const SizedBox(height: 14),
+                          if (dados.usuarios.isEmpty)
+                            const CompanyEmpty(
+                              message: 'Nenhum usuário encontrado.',
+                            )
+                          else
+                            ...dados.usuarios.map(
+                              (usuario) => _UsuarioCard(
+                                usuario,
+                                onDesativar: usuario.ativo
+                                    ? () => _desativar(usuario)
+                                    : null,
+                              ),
+                            ),
+                          if (dados.totalPaginas > 1)
+                            _Paginacao(
+                              pagina: dados.pagina,
+                              total: dados.totalPaginas,
+                              onAnterior: dados.pagina > 1
+                                  ? () => setState(() => _pagina--)
+                                  : null,
+                              onProxima: dados.pagina < dados.totalPaginas
+                                  ? () => setState(() => _pagina++)
+                                  : null,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-          Expanded(
-            child: state.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => CompanyError(
-                error: error,
-                onRetry: () => ref.invalidate(usuariosAdminProvider(_filtro)),
-              ),
-              data: (dados) => RefreshIndicator(
-                onRefresh: () => ref.refresh(usuariosAdminProvider(_filtro).future),
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 100),
-                  children: [
-                    _MetricasUsuarios(dados.metricas),
-                    const SizedBox(height: 12),
-                    if (dados.usuarios.isEmpty)
-                      const CompanyEmpty(message: 'Nenhum usuário encontrado.')
-                    else
-                      ...dados.usuarios.map(
-                        (usuario) => _UsuarioCard(
-                          usuario,
-                          onDesativar: usuario.ativo
-                              ? () => _desativar(usuario)
-                              : null,
-                        ),
-                      ),
-                    if (dados.totalPaginas > 1)
-                      _Paginacao(
-                        pagina: dados.pagina,
-                        total: dados.totalPaginas,
-                        onAnterior: dados.pagina > 1
-                            ? () => setState(() => _pagina--)
-                            : null,
-                        onProxima: dados.pagina < dados.totalPaginas
-                            ? () => setState(() => _pagina++)
-                            : null,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
       ),
     );
   }
@@ -154,8 +216,10 @@ class _UsuariosAdminScreenState extends ConsumerState<UsuariosAdminScreen> {
       await ref.read(adminRepositoryProvider).cadastrarUsuario(dados);
       ref.invalidate(usuariosAdminProvider);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Usuário cadastrado com sucesso.')),
+        AppToast.show(
+          context,
+          'Usuário cadastrado com sucesso.',
+          type: AppToastType.success,
         );
       }
     } catch (error) {
@@ -188,12 +252,12 @@ class _UsuariosAdminScreenState extends ConsumerState<UsuariosAdminScreen> {
 
   void _erro(Object error) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          error is ApiException ? error.mensagem : 'Não foi possível concluir a operação.',
-        ),
-      ),
+    AppToast.show(
+      context,
+      error is ApiException
+          ? error.mensagem
+          : 'Não foi possível concluir a operação.',
+      type: AppToastType.error,
     );
   }
 }
@@ -203,42 +267,85 @@ class _MetricasUsuarios extends StatelessWidget {
   final AdminMetricasUsuariosData metricas;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      _Metrica('Total', metricas.total, Icons.groups_outlined),
-      _Metrica('Cidadãos', metricas.cidadaos, Icons.person_outline),
-      _Metrica('Empresas', metricas.empresas, Icons.business_outlined),
-      _Metrica('Inativos', metricas.inativos, Icons.person_off_outlined),
-    ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final largura = (constraints.maxWidth - 10) / 2;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          _Metrica('Total', metricas.total, LucideIcons.users, largura),
+          _Metrica('Cidadãos', metricas.cidadaos, LucideIcons.user, largura),
+          _Metrica(
+            'Empresas',
+            metricas.empresas,
+            LucideIcons.building2,
+            largura,
+          ),
+          _Metrica(
+            'Inativos',
+            metricas.inativos,
+            LucideIcons.userX,
+            largura,
+          ),
+        ],
+      );
+    },
   );
 }
 
 class _Metrica extends StatelessWidget {
-  const _Metrica(this.rotulo, this.valor, this.icone);
+  const _Metrica(this.rotulo, this.valor, this.icone, this.largura);
   final String rotulo;
   final int valor;
   final IconData icone;
+  final double largura;
 
   @override
   Widget build(BuildContext context) => Container(
-    width: (MediaQuery.sizeOf(context).width - 48) / 2,
-    padding: const EdgeInsets.all(13),
+    width: largura,
+    padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
-      color: AppColors.secondary,
-      borderRadius: BorderRadius.circular(12),
+      color: AppColors.background,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: AppShadows.card,
     ),
     child: Row(
       children: [
-        Icon(icone, color: AppColors.primary),
-        const SizedBox(width: 9),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('$valor', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-            Text(rotulo, style: const TextStyle(fontSize: 11)),
-          ],
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.secondary,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icone, color: AppColors.primary, size: 19),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$valor',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 19,
+                  color: AppColors.textDark,
+                ),
+              ),
+              Text(
+                rotulo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textLight,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     ),
@@ -251,54 +358,93 @@ class _UsuarioCard extends StatelessWidget {
   final VoidCallback? onDesativar;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: const EdgeInsets.only(bottom: 9),
-    child: Padding(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          CircleAvatar(
-            backgroundColor: usuario.ativo ? AppColors.secondary : AppColors.backgroundAlt,
-            child: Icon(
-              usuario.tipo == 'empresa' ? Icons.business_outlined : Icons.person_outline,
-              color: usuario.ativo ? AppColors.primary : AppColors.textLight,
+  Widget build(BuildContext context) => AppSectionCard(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(15),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: usuario.ativo ? AppColors.secondary : AppColors.canvas,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Icon(
+            usuario.tipo == 'empresa'
+                ? LucideIcons.building2
+                : LucideIcons.user,
+            size: 20,
+            color: usuario.ativo ? AppColors.primary : AppColors.textLight,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      usuario.nome,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _AtivoBadge(usuario.ativo),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                usuario.email,
+                style: const TextStyle(fontSize: 13, color: AppColors.textDark),
+              ),
+              Text(
+                usuario.documento,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textLight,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                usuario.tipo == 'empresa'
+                    ? '${usuario.plano ?? 'free'} · ${AppFormatters.numero(usuario.descartadoMesKg)} kg no mês'
+                    : '${usuario.pontos ?? 0} pontos',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Cadastro: ${AppFormatters.dataHoraTexto(usuario.dataCadastro)}',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (onDesativar != null)
+          IconButton(
+            tooltip: 'Desativar',
+            onPressed: onDesativar,
+            icon: const Icon(
+              LucideIcons.userX,
+              size: 19,
+              color: AppColors.errorText,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: Text(usuario.nome, style: const TextStyle(fontWeight: FontWeight.w700))),
-                    _AtivoBadge(usuario.ativo),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(usuario.email),
-                Text(usuario.documento),
-                Text(
-                  usuario.tipo == 'empresa'
-                      ? '${usuario.plano ?? 'free'} · ${AppFormatters.numero(usuario.descartadoMesKg)} kg no mês'
-                      : '${usuario.pontos ?? 0} pontos',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                Text(
-                  'Cadastro: ${AppFormatters.dataHoraTexto(usuario.dataCadastro)}',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ],
-            ),
-          ),
-          if (onDesativar != null)
-            IconButton(
-              tooltip: 'Desativar',
-              onPressed: onDesativar,
-              icon: const Icon(Icons.person_off_outlined, color: AppColors.error),
-            ),
-        ],
-      ),
+      ],
     ),
   );
 }
@@ -381,13 +527,13 @@ class _CadastroUsuarioDialogState extends State<_CadastroUsuarioDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'cidadao', label: Text('Cidadão')),
-                ButtonSegment(value: 'empresa', label: Text('Empresa')),
+            AppPillSegment<String>(
+              options: const [
+                AppSegmentOption(value: 'cidadao', label: 'Cidadão'),
+                AppSegmentOption(value: 'empresa', label: 'Empresa'),
               ],
-              selected: {_tipo},
-              onSelectionChanged: (valor) => setState(() => _tipo = valor.first),
+              selected: _tipo,
+              onChanged: (valor) => setState(() => _tipo = valor),
             ),
             const SizedBox(height: 12),
             TextFormField(controller: _nome, decoration: const InputDecoration(labelText: 'Nome'), validator: _obrigatorio),

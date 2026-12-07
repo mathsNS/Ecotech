@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
@@ -7,6 +8,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/admin/admin_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_controls.dart';
+import '../../shared/widgets/app_states.dart';
 import '../communication/widgets/communication_actions.dart';
 import '../company/widgets/company_states.dart';
 import 'admin_controller.dart';
@@ -20,8 +23,16 @@ class DespachoAdminScreen extends ConsumerWidget {
     final state = ref.watch(despachoAdminProvider);
     return AppBackScope(
       child: Scaffold(
+        backgroundColor: AppColors.canvas,
+        extendBody: true,
         appBar: AppBar(
-          title: const Text('Central de governança e despacho'),
+          backgroundColor: AppColors.canvas,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          title: const Text(
+            'Central de governança e despacho',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+          ),
           actions: const [CommunicationActions()],
         ),
         bottomNavigationBar: const AdminNavigation(selectedIndex: 2),
@@ -35,33 +46,48 @@ class DespachoAdminScreen extends ConsumerWidget {
             onRefresh: () => ref.refresh(despachoAdminProvider.future),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 124),
               children: [
-                _ResumoGovernanca(dados.inconsistencias),
-                if (dados.inconsistencias.saquesPendentes.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _SaquesPendentesCard(dados.inconsistencias.saquesPendentes),
-                ],
-                if (dados.inconsistencias.disputasPeso.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _DisputasPesoCard(dados.inconsistencias.disputasPeso),
-                ],
-                if (dados.inconsistencias.alertasSubfaturamento.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  _AlertasSubfaturamentoCard(
-                    dados.inconsistencias.alertasSubfaturamento,
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 680),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ResumoGovernanca(dados.inconsistencias),
+                        if (dados.inconsistencias.saquesPendentes.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _SaquesPendentesCard(
+                            dados.inconsistencias.saquesPendentes,
+                          ),
+                        ],
+                        if (dados.inconsistencias.disputasPeso.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _DisputasPesoCard(dados.inconsistencias.disputasPeso),
+                        ],
+                        if (dados
+                            .inconsistencias
+                            .alertasSubfaturamento
+                            .isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          _AlertasSubfaturamentoCard(
+                            dados.inconsistencias.alertasSubfaturamento,
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        _MetricasDespacho(dados.metricas),
+                        const SizedBox(height: 16),
+                        _ResumoStatus(dados.resumo),
+                        const SizedBox(height: 12),
+                        _Pendentes(dados.pendentes),
+                        const SizedBox(height: 12),
+                        _Destinatarios(dados.destinatarios),
+                        const SizedBox(height: 12),
+                        _Atribuicoes(dados.atribuicoes),
+                      ],
+                    ),
                   ),
-                ],
-                const SizedBox(height: 12),
-                _MetricasDespacho(dados.metricas),
-                const SizedBox(height: 16),
-                _ResumoStatus(dados.resumo),
-                const SizedBox(height: 12),
-                _Pendentes(dados.pendentes),
-                const SizedBox(height: 12),
-                _Destinatarios(dados.destinatarios),
-                const SizedBox(height: 12),
-                _Atribuicoes(dados.atribuicoes),
+                ),
               ],
             ),
           ),
@@ -79,22 +105,30 @@ class _ResumoGovernanca extends StatelessWidget {
   Widget build(BuildContext context) {
     final temPendencias = dados.totalPendencias > 0;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: temPendencias ? AppColors.warningSoft : AppColors.successSoft,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: AppShadows.subtle,
       ),
       child: Row(
         children: [
-          Icon(
-            temPendencias
-                ? Icons.gavel_outlined
-                : Icons.verified_outlined,
-            color: temPendencias
-                ? AppColors.warningText
-                : AppColors.successText,
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: .65),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              temPendencias ? LucideIcons.scale : LucideIcons.shieldCheck,
+              size: 20,
+              color: temPendencias
+                  ? AppColors.warningText
+                  : AppColors.successText,
+            ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Text(
               temPendencias
@@ -102,6 +136,8 @@ class _ResumoGovernanca extends StatelessWidget {
                   : 'Central operacional em dia: nenhuma pendência crítica aberta.',
               style: TextStyle(
                 fontWeight: FontWeight.w700,
+                fontSize: 13.5,
+                height: 1.35,
                 color: temPendencias
                     ? AppColors.warningText
                     : AppColors.successText,
@@ -395,15 +431,12 @@ class _AlertasSubfaturamentoCard extends ConsumerWidget {
 
 void _mostrarErro(BuildContext context, Object error) {
   if (!context.mounted) return;
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        error is ApiException
-            ? error.mensagem
-            : 'Não foi possível concluir a ação administrativa.',
-      ),
-      backgroundColor: AppColors.error,
-    ),
+  AppToast.show(
+    context,
+    error is ApiException
+        ? error.mensagem
+        : 'Não foi possível concluir a ação administrativa.',
+    type: AppToastType.error,
   );
 }
 
@@ -435,18 +468,32 @@ class _MetricasDespacho extends StatelessWidget {
               .map(
                 (item) => Container(
                   width: largura,
-                  padding: const EdgeInsets.all(13),
+                  padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppColors.backgroundAlt,
-                    boxShadow: AppShadows.subtle,
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.background,
+                    boxShadow: AppShadows.card,
+                    borderRadius: BorderRadius.circular(16),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${item.$2}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                      Text(
+                        '${item.$2}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 20,
+                          color: AppColors.textDark,
+                        ),
+                      ),
                       const SizedBox(height: 3),
-                      Text(item.$1, style: const TextStyle(fontSize: 11, color: AppColors.textLight)),
+                      Text(
+                        item.$1,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: AppColors.textLight,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -578,18 +625,23 @@ class _Secao extends StatelessWidget {
   final String titulo;
   final Widget child;
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(titulo, style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 10),
-          child,
-        ],
-      ),
+  Widget build(BuildContext context) => AppSectionCard(
+    padding: const EdgeInsets.all(18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          titulo,
+          style: const TextStyle(
+            fontSize: 16.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+            color: AppColors.textDark,
+          ),
+        ),
+        const SizedBox(height: 12),
+        child,
+      ],
     ),
   );
 }
