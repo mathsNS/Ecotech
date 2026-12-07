@@ -3294,8 +3294,6 @@ def criar_blueprint_api_v1(
         status = str(request.args.get('status') or '').strip() or None
         rows = dados.listar_saques_admin(status=status)
         return jsonify({
-            'extrato_pendente': extrato['extrato_pendente'],
-            'extrato_disponivel': extrato['extrato_disponivel'],
             'saques': [
                 {
                     'id': r['id'],
