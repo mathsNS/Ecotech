@@ -107,6 +107,7 @@ class BaseEmpresaData {
     required this.nome,
     required this.endereco,
     required this.raioAtendimentoKm,
+    this.raioColetaDomiciliarKm,
     required this.capacidadeKg,
     required this.ocupacaoKg,
     required this.capacidadeDisponivelKg,
@@ -124,6 +125,9 @@ class BaseEmpresaData {
         nome: json['nome'] as String? ?? '',
         endereco: json['endereco'] as String? ?? '',
         raioAtendimentoKm: _double(json['raio_atendimento_km']),
+        raioColetaDomiciliarKm: json['raio_coleta_domiciliar_km'] == null
+            ? null
+            : _double(json['raio_coleta_domiciliar_km']),
         capacidadeKg: _double(json['capacidade_kg']),
         ocupacaoKg: _double(json['ocupacao_kg']),
         capacidadeDisponivelKg: _double(json['capacidade_disponivel_kg']),
@@ -148,6 +152,7 @@ class BaseEmpresaData {
   final String nome;
   final String endereco;
   final double raioAtendimentoKm;
+  final double? raioColetaDomiciliarKm;
   final double capacidadeKg;
   final double ocupacaoKg;
   final double capacidadeDisponivelKg;

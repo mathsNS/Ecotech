@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/company/company_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_states.dart';
@@ -23,6 +25,7 @@ class PontosEmpresaScreen extends ConsumerWidget {
     return AppBackScope(
       child: Scaffold(
         backgroundColor: AppColors.canvas,
+        extendBody: true,
         appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(
@@ -41,8 +44,10 @@ class PontosEmpresaScreen extends ConsumerWidget {
           onRefresh: () => ref.refresh(pontosEmpresaProvider.future),
           child: pontos.isEmpty
               ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                   children: [
-                    const SizedBox(height: 110),
+                    const _ExplicacaoPontosCard(),
+                    const SizedBox(height: 60),
                     CompanyEmpty(
                       message: 'Sua empresa ainda não possui pontos de coleta.',
                       action: ElevatedButton.icon(
@@ -55,9 +60,14 @@ class PontosEmpresaScreen extends ConsumerWidget {
                 )
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-                  itemCount: pontos.length,
-                  itemBuilder: (context, index) => _PontoCard(pontos[index]),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
+                  itemCount: pontos.length + 1,
+                  itemBuilder: (context, index) => index == 0
+                      ? const Padding(
+                          padding: EdgeInsets.only(bottom: 14),
+                          child: _ExplicacaoPontosCard(),
+                        )
+                      : _PontoCard(pontos[index - 1]),
                 ),
         ),
       ),
@@ -96,6 +106,62 @@ class PontosEmpresaScreen extends ConsumerWidget {
     );
     if (saved == true) ref.invalidate(pontosEmpresaProvider);
   }
+}
+
+class _ExplicacaoPontosCard extends StatelessWidget {
+  const _ExplicacaoPontosCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('pontos_explicacao_card'),
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: AppColors.secondary,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: AppShadows.subtle,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(LucideIcons.mapPin, size: 18, color: AppColors.primaryDark),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Pontos de Coleta: recebimento presencial',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Estes locais ficam visíveis para cidadãos levarem equipamentos até sua empresa. Para configurar veículos e raio de coleta domiciliar, gerencie suas Bases Operacionais.',
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.4,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () => context.push('/empresa/bases'),
+          icon: const Icon(LucideIcons.warehouse, size: 15),
+          label: const Text('Ir para Bases Operacionais'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PontoCard extends ConsumerWidget {

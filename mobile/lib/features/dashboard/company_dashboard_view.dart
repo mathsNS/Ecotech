@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
@@ -62,7 +63,9 @@ class CompanyDashboardView extends StatelessWidget {
                       ),
                       const SizedBox(height: 21),
                       _MonthlySummary(data),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 18),
+                      _PnrsHighlightCard(data),
+                      const SizedBox(height: 26),
                       const Text('Ações rápidas', style: _SectionStyles.title),
                       const SizedBox(height: 14),
                       const Row(
@@ -135,6 +138,148 @@ abstract final class _SectionStyles {
     fontSize: 13.5,
     height: 1.55,
     color: Color(0xFF5D6268),
+  );
+}
+
+class _PnrsHighlightCard extends StatelessWidget {
+  const _PnrsHighlightCard(this.data);
+  final DashboardData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final weight =
+        (data.metricas['peso_processado_kg'] as num?)?.toDouble() ?? 0;
+    final finished = (data.metricas['finalizadas'] as num?)?.toInt() ?? 0;
+    final co2Evitado = weight * 1.44;
+    return Container(
+      key: const Key('dashboard_empresa_pnrs_card'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: AppShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: _softGreen,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  LucideIcons.fileText,
+                  color: _deepGreen,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CONFORMIDADE PNRS & ESG',
+                      style: AppTextStyles.sectionEyebrow,
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Relatórios e rastreabilidade',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _PnrsStatTile(
+                  label: 'Destinação',
+                  value: '${weight.toStringAsFixed(1)} kg',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PnrsStatTile(
+                  label: 'MTRs / Concluídas',
+                  value: '$finished',
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _PnrsStatTile(
+                  label: 'CO₂ evitado',
+                  value: '${co2Evitado.toStringAsFixed(1)} kg',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              key: const Key('dashboard_empresa_btn_relatorios'),
+              onPressed: () => context.push('/relatorios'),
+              icon: const Icon(LucideIcons.chartColumn, size: 18),
+              label: const Text('Abrir relatórios PNRS'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PnrsStatTile extends StatelessWidget {
+  const _PnrsStatTile({required this.label, required this.value});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    decoration: BoxDecoration(
+      color: AppColors.canvas,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            color: _deepGreen,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 10.5,
+            color: AppColors.textLight,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
   );
 }
 

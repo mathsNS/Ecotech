@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
@@ -11,6 +12,7 @@ import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_motion.dart';
 import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/legal_sheets.dart';
+import '../../shared/widgets/onboarding_help_sheets.dart';
 import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
 import '../company/widgets/company_navigation.dart';
@@ -32,6 +34,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
     return AppBackScope(
       child: Scaffold(
         backgroundColor: AppColors.canvas,
+        extendBody: tipo == 'cidadao' || tipo == 'empresa',
         appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(
@@ -53,7 +56,12 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                 ref.read(perfilControllerProvider.notifier).recarregar(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 36),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                20,
+                16,
+                tipo == 'cidadao' || tipo == 'empresa' ? 120 : 36,
+              ),
               children: [
                 Center(
                   child: ConstrainedBox(
@@ -71,6 +79,55 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                           const SizedBox(height: 16),
                         ],
                         _DadosCadastrais(perfil),
+                        if (perfil.usuario.tipo == 'cidadao' ||
+                            perfil.usuario.tipo == 'empresa') ...[
+                          const SizedBox(height: 16),
+                          AppSectionCard(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const Text(
+                                  'AJUDA E SUPORTE',
+                                  style: AppTextStyles.sectionEyebrow,
+                                ),
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        key: const Key('perfil_duvidas_btn'),
+                                        onPressed: () => showQuickFaqSheet(
+                                          context,
+                                          tipo: perfil.usuario.tipo,
+                                        ),
+                                        icon: const Icon(
+                                          LucideIcons.circleHelp,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Dúvidas rápidas'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        key: const Key('perfil_tutorial_btn'),
+                                        onPressed: () => showOnboardingSheet(
+                                          context,
+                                          tipo: perfil.usuario.tipo,
+                                        ),
+                                        icon: const Icon(
+                                          LucideIcons.sparkles,
+                                          size: 17,
+                                        ),
+                                        label: const Text('Ver tutorial'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 18),
                         SizedBox(
                           width: double.infinity,

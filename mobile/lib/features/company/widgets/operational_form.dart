@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/api/api_exception.dart';
 import '../../../core/theme/app_colors.dart';
@@ -16,6 +17,7 @@ class OperationalForm extends ConsumerStatefulWidget {
     this.currentAddress,
     this.initialCapacity = 1000,
     this.initialRadius,
+    this.initialHomeCollectionRadius,
     this.initialHomeCollection = true,
     this.initialCategories = const ['*'],
     this.initialSchedule = const [],
@@ -27,6 +29,7 @@ class OperationalForm extends ConsumerStatefulWidget {
   final String? currentAddress;
   final double initialCapacity;
   final double? initialRadius;
+  final double? initialHomeCollectionRadius;
   final bool initialHomeCollection;
   final List<String> initialCategories;
   final List<JanelaFuncionamento> initialSchedule;
@@ -48,6 +51,7 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
   final _state = TextEditingController();
   late final TextEditingController _capacity;
   TextEditingController? _radius;
+  TextEditingController? _homeRadius;
   late bool _homeCollection;
   late Set<String> _categorias;
   late String _presetHorario;
@@ -67,6 +71,10 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
     if (widget.initialRadius != null) {
       _radius = TextEditingController(
         text: widget.initialRadius!.toStringAsFixed(1),
+      );
+      _homeRadius = TextEditingController(
+        text: (widget.initialHomeCollectionRadius ?? widget.initialRadius!)
+            .toStringAsFixed(1),
       );
     }
     _homeCollection = widget.initialHomeCollection;
@@ -102,6 +110,7 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
       _state,
       _capacity,
       ?_radius,
+      ?_homeRadius,
     ]) {
       controller.dispose();
     }
@@ -133,6 +142,42 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
                       constraints: const BoxConstraints(maxWidth: 600),
                       child: Column(
                         children: [
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            margin: const EdgeInsets.only(bottom: 14),
+                            decoration: BoxDecoration(
+                              color: AppColors.secondary,
+                              borderRadius: BorderRadius.circular(16),
+                              boxShadow: AppShadows.subtle,
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  _radius != null
+                                      ? LucideIcons.warehouse
+                                      : LucideIcons.mapPin,
+                                  size: 18,
+                                  color: AppColors.primaryDark,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _radius != null
+                                        ? 'Base Operacional: unidade interna/galpão de onde sua equipe despacha veículos para coleta domiciliar e triagem. Não aparece como ponto público de entrega.'
+                                        : 'Ponto de Coleta: endereço público exibido no mapa para o cidadão levar e entregar os equipamentos pessoalmente.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.4,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primaryDark,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                           AppSectionCard(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -330,6 +375,9 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
                                 if (_radius != null) ...[
                                   const SizedBox(height: 12),
                                   TextFormField(
+                                    key: const Key(
+                                      'base_raio_atendimento_input',
+                                    ),
                                     controller: _radius,
                                     enabled: !_saving,
                                     keyboardType:
@@ -337,19 +385,25 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
                                           decimal: true,
                                         ),
                                     decoration: const InputDecoration(
-                                      labelText: 'Raio de atendimento (km)',
+                                      labelText:
+                                          'Raio de atendimento da base (km)',
+                                      helperText:
+                                          'Área geral de cobertura operacional desta base.',
                                       suffixText: 'km',
                                     ),
                                     validator: _positiveNumber,
                                   ),
                                   const SizedBox(height: 8),
                                   SwitchListTile(
+                                    key: const Key(
+                                      'base_coleta_domiciliar_switch',
+                                    ),
                                     contentPadding: EdgeInsets.zero,
                                     title: const Text(
                                       'Realiza coleta domiciliar',
                                     ),
                                     subtitle: const Text(
-                                      'A base poderá receber oportunidades dentro do raio configurado.',
+                                      'Habilita o recebimento de oportunidades de retirada na casa do cidadão.',
                                     ),
                                     value: _homeCollection,
                                     onChanged: _saving
@@ -358,6 +412,29 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
                                             () => _homeCollection = value,
                                           ),
                                   ),
+                                  if (_homeCollection &&
+                                      _homeRadius != null) ...[
+                                    const SizedBox(height: 8),
+                                    TextFormField(
+                                      key: const Key(
+                                        'base_raio_domiciliar_input',
+                                      ),
+                                      controller: _homeRadius,
+                                      enabled: !_saving,
+                                      keyboardType:
+                                          const TextInputType.numberWithOptions(
+                                            decimal: true,
+                                          ),
+                                      decoration: const InputDecoration(
+                                        labelText:
+                                            'Raio de coleta domiciliar (km)',
+                                        helperText:
+                                            'Distância máxima que o veículo percorre para buscar equipamentos em casa.',
+                                        suffixText: 'km',
+                                      ),
+                                      validator: _positiveNumber,
+                                    ),
+                                  ],
                                 ],
                               ],
                             ),
@@ -373,6 +450,7 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
                                 ),
                                 const SizedBox(height: 12),
                                 DropdownButtonFormField<String>(
+                                  isExpanded: true,
                                   initialValue: _presetHorario,
                                   decoration: const InputDecoration(
                                     labelText: 'Horário de funcionamento',
@@ -534,6 +612,9 @@ class _OperationalFormState extends ConsumerState<OperationalForm> {
         if (_radius != null) ...{
           'raio_atendimento_km': _numberValue(_radius!.text),
           'realiza_coleta_domiciliar': _homeCollection,
+          'raio_coleta_domiciliar_km': _homeCollection && _homeRadius != null
+              ? _numberValue(_homeRadius!.text)
+              : null,
           'categorias_atendidas': cats,
           'disponibilidade': janelasJson,
         } else ...{

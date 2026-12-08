@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/floating_nav_bar.dart';
 import '../../../shared/widgets/navigation_menu_sheet.dart';
+import '../../../shared/widgets/onboarding_help_sheets.dart';
 import '../../communication/communication_controller.dart';
 import '../company_controller.dart';
 
@@ -191,6 +192,12 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
         title: 'Perfil da empresa',
         subtitle: 'Dados cadastrais e configurações da conta',
         route: '/perfil',
+      ),
+      NavFeatureShortcut(
+        icon: LucideIcons.circleHelp,
+        title: 'Dúvidas rápidas e tutorial',
+        subtitle: 'Guia inicial, Bases vs Pontos, QR Code e MTR',
+        onTap: () => showQuickFaqSheet(context, tipo: 'empresa'),
       ),
     ],
   );

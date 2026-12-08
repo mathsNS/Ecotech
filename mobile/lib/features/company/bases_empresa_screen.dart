@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
@@ -22,6 +24,7 @@ class BasesEmpresaScreen extends ConsumerWidget {
     return AppBackScope(
       child: Scaffold(
         backgroundColor: AppColors.canvas,
+        extendBody: true,
         appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(
@@ -40,10 +43,13 @@ class BasesEmpresaScreen extends ConsumerWidget {
           onRefresh: () => ref.refresh(basesEmpresaProvider.future),
           child: bases.isEmpty
               ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
                   children: [
-                    const SizedBox(height: 110),
+                    _ExplicacaoBasesCard(),
+                    const SizedBox(height: 60),
                     CompanyEmpty(
-                      message: 'Cadastre uma base para começar a receber oportunidades de coleta domiciliar.',
+                      message:
+                          'Cadastre uma base para começar a receber oportunidades de coleta domiciliar.',
                       action: ElevatedButton.icon(
                         onPressed: () => _abrirFormulario(context, ref),
                         icon: const Icon(Icons.add),
@@ -54,9 +60,14 @@ class BasesEmpresaScreen extends ConsumerWidget {
                 )
               : ListView.builder(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-                  itemCount: bases.length,
-                  itemBuilder: (context, index) => _BaseCard(bases[index]),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 130),
+                  itemCount: bases.length + 1,
+                  itemBuilder: (context, index) => index == 0
+                      ? const Padding(
+                          padding: EdgeInsets.only(bottom: 14),
+                          child: _ExplicacaoBasesCard(),
+                        )
+                      : _BaseCard(bases[index - 1]),
                 ),
         ),
       ),
@@ -86,6 +97,8 @@ class BasesEmpresaScreen extends ConsumerWidget {
           currentAddress: base?.endereco,
           initialCapacity: base?.capacidadeKg ?? 1000,
           initialRadius: base?.raioAtendimentoKm ?? 25,
+          initialHomeCollectionRadius:
+              base?.raioColetaDomiciliarKm ?? base?.raioAtendimentoKm ?? 25,
           initialHomeCollection: base?.realizaColetaDomiciliar ?? true,
           initialCategories: base?.categoriasAtendidas ?? const ['*'],
           initialSchedule: base?.disponibilidade ?? const [],
@@ -100,6 +113,62 @@ class BasesEmpresaScreen extends ConsumerWidget {
       ref.invalidate(oportunidadesEmpresaProvider);
     }
   }
+}
+
+class _ExplicacaoBasesCard extends StatelessWidget {
+  const _ExplicacaoBasesCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const Key('bases_explicacao_card'),
+    padding: const EdgeInsets.all(15),
+    decoration: BoxDecoration(
+      color: AppColors.secondary,
+      borderRadius: BorderRadius.circular(18),
+      boxShadow: AppShadows.subtle,
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Row(
+          children: [
+            Icon(LucideIcons.warehouse, size: 18, color: AppColors.primaryDark),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Base Operacional ≠ Ponto de Coleta',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.primaryDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Bases são seus centros internos de despacho e logística (incluindo coleta domiciliar). Já os Pontos de Coleta são endereços públicos onde o cidadão entrega os eletrônicos presencialmente.',
+          style: TextStyle(
+            fontSize: 12.5,
+            height: 1.4,
+            color: AppColors.primaryDark,
+          ),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 30),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          onPressed: () => context.push('/empresa/pontos'),
+          icon: const Icon(LucideIcons.mapPin, size: 15),
+          label: const Text('Ir para Pontos de Coleta'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _BaseCard extends ConsumerWidget {
@@ -181,7 +250,7 @@ class _BaseCard extends ConsumerWidget {
           children: [
             Expanded(
               child: _Metrica(
-                label: 'Raio',
+                label: 'Raio base',
                 value: '${AppFormatters.numero(base.raioAtendimentoKm)} km',
               ),
             ),
@@ -196,8 +265,10 @@ class _BaseCard extends ConsumerWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _Metrica(
-                label: 'Coleta em casa',
-                value: base.realizaColetaDomiciliar ? 'Sim' : 'Não',
+                label: 'Domiciliar',
+                value: base.realizaColetaDomiciliar
+                    ? '${AppFormatters.numero(base.raioColetaDomiciliarKm ?? base.raioAtendimentoKm)} km'
+                    : 'Não',
               ),
             ),
           ],

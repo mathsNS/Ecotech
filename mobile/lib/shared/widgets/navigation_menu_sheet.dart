@@ -9,9 +9,10 @@ class NavFeatureShortcut {
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.route,
+    this.route = '',
     this.useGo = false,
     this.badge = 0,
+    this.onTap,
   });
 
   final IconData icon;
@@ -20,6 +21,7 @@ class NavFeatureShortcut {
   final String route;
   final bool useGo;
   final int badge;
+  final VoidCallback? onTap;
 }
 
 Future<void> showAllFeaturesMenuSheet(
@@ -110,7 +112,9 @@ Future<void> showAllFeaturesMenuSheet(
                       borderRadius: BorderRadius.circular(14),
                       onTap: () {
                         Navigator.pop(sheetContext);
-                        if (item.useGo) {
+                        if (item.onTap != null) {
+                          item.onTap!();
+                        } else if (item.useGo) {
                           context.go(item.route);
                         } else {
                           context.push(item.route);

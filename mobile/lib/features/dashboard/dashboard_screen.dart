@@ -10,6 +10,7 @@ import '../../data/dashboard/dashboard_data.dart';
 import '../../shared/widgets/app_motion.dart';
 import '../../shared/widgets/app_shell.dart';
 import '../../shared/widgets/dashboard_widgets.dart';
+import '../../shared/widgets/onboarding_help_sheets.dart';
 import '../admin/widgets/admin_navigation.dart';
 import '../auth/auth_controller.dart';
 import '../citizen/widgets/citizen_navigation.dart';
@@ -20,14 +21,40 @@ import 'company_dashboard_view.dart';
 import 'dashboard_header.dart';
 import 'dashboard_controller.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  String? _onboardingVerificadoPara;
+
+  Future<void> _verificarOnboarding(DashboardData dados) async {
+    if (dados.tipo != 'cidadao' && dados.tipo != 'empresa') return;
+    final chave = '${dados.tipo}:${dados.usuario.id}';
+    if (_onboardingVerificadoPara == chave) return;
+    _onboardingVerificadoPara = chave;
+    final storage = ref.read(onboardingStorageProvider);
+    final jaViu = await storage.jaViu(dados.tipo, dados.usuario.id);
+    if (jaViu || !mounted) return;
+    await storage.marcarVisto(dados.tipo, dados.usuario.id);
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showOnboardingSheet(context, tipo: dados.tipo);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final estado = ref.watch(dashboardControllerProvider);
     final authUser = ref.watch(authControllerProvider).valueOrNull;
     final dadosAtuais = estado.valueOrNull;
+    if (dadosAtuais != null) {
+      _verificarOnboarding(dadosAtuais);
+    }
     final tipoAtual = dadosAtuais?.tipo ?? authUser?.tipo;
     final nomeAtual = dadosAtuais?.usuario.nome ?? authUser?.nome ?? '';
     final empresa = tipoAtual == 'empresa';

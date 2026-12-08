@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../shared/widgets/app_shell.dart';
 import '../../../shared/widgets/floating_nav_bar.dart';
 import '../../../shared/widgets/navigation_menu_sheet.dart';
+import '../../../shared/widgets/onboarding_help_sheets.dart';
 import '../../communication/communication_controller.dart';
 
 /// Barra inferior fixa do Cidadão com 4 abas + botão central destacado "+".
@@ -172,6 +173,12 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         title: 'Meu perfil',
         subtitle: 'Dados pessoais, senha e sair da conta',
         route: '/perfil',
+      ),
+      NavFeatureShortcut(
+        icon: LucideIcons.circleHelp,
+        title: 'Dúvidas rápidas e tutorial',
+        subtitle: 'Guia inicial e perguntas frequentes do cidadão',
+        onTap: () => showQuickFaqSheet(context, tipo: 'cidadao'),
       ),
     ],
   );
