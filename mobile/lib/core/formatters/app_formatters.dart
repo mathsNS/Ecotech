@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 class AppFormatters {
   AppFormatters._();
 
@@ -26,22 +28,31 @@ class AppFormatters {
     return curta ? '$dia/$mes' : '$dia/$mes/${valor.year}';
   }
 
+  static String hora(TimeOfDay? valor) {
+    if (valor == null) return 'Selecionar';
+    final h = valor.hour.toString().padLeft(2, '0');
+    final m = valor.minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
   static String dataTexto(String valor) {
-    final iso = DateTime.tryParse(valor);
+    final limpo = valor.trim();
+    final iso = DateTime.tryParse(limpo);
     if (iso != null) return data(iso);
     final brasileira = RegExp(
       r'^(\d{2}/\d{2}/\d{4})(?:[ T](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$',
-    ).firstMatch(valor);
+    ).firstMatch(limpo);
     if (brasileira != null) return brasileira.group(1)!;
-    if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(valor)) {
-      final partes = valor.split('-');
-      return '${partes[2]}/${partes[1]}/${partes[0]}';
+    final isoData = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(limpo);
+    if (isoData != null) {
+      return '${isoData.group(3)}/${isoData.group(2)}/${isoData.group(1)}';
     }
-    return valor;
+    return limpo;
   }
 
   static String dataHoraTexto(String valor) {
-    final iso = DateTime.tryParse(valor);
+    final limpo = valor.trim();
+    final iso = DateTime.tryParse(limpo);
     if (iso != null) {
       final hora = iso.hour.toString().padLeft(2, '0');
       final minuto = iso.minute.toString().padLeft(2, '0');
@@ -49,14 +60,22 @@ class AppFormatters {
     }
     final brasileira = RegExp(
       r'^(\d{2}/\d{2}/\d{4})(?:[ T](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$',
-    ).firstMatch(valor);
+    ).firstMatch(limpo);
     if (brasileira != null) {
       final hora = brasileira.group(2);
       return hora == null
           ? brasileira.group(1)!
           : '${brasileira.group(1)} $hora';
     }
-    return valor;
+    final isoParcial = RegExp(
+      r'^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?)?$',
+    ).firstMatch(limpo);
+    if (isoParcial != null) {
+      final d = '${isoParcial.group(3)}/${isoParcial.group(2)}/${isoParcial.group(1)}';
+      final h = isoParcial.group(4);
+      return h == null ? d : '$d $h';
+    }
+    return limpo;
   }
 
   static String documento(String? valor, String tipo) {

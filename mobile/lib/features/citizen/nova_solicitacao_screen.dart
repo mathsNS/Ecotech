@@ -1421,6 +1421,10 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
       initialTime: inicio
           ? _inicio ?? const TimeOfDay(hour: 9, minute: 0)
           : _fim ?? const TimeOfDay(hour: 11, minute: 0),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
     if (mounted && horario != null) {
       setState(() => inicio ? _inicio = horario : _fim = horario);
@@ -1595,7 +1599,7 @@ class _Horario extends StatelessWidget {
         decoration: const InputDecoration(
           suffixIcon: Icon(Icons.schedule, size: 20),
         ),
-        child: Text(value?.format(context) ?? 'Selecionar'),
+        child: Text(AppFormatters.hora(value)),
       ),
     ),
   );
