@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
+import 'qr_scanner_screen.dart';
 
 class CompanyDeliveryConfirmResult {
   const CompanyDeliveryConfirmResult({
@@ -38,12 +41,19 @@ Future<CompanyDeliveryConfirmResult?> showCompanyDeliveryConfirmSheet(
   BuildContext context, {
   double? estimatedWeight,
   Future<String?> Function(CompanyDeliveryConfirmResult result)? onSubmit,
+  Future<String?> Function()? onScanQr,
 }) => showModalBottomSheet<CompanyDeliveryConfirmResult>(
   context: context,
   isScrollControlled: true,
+  backgroundColor: AppColors.background,
+  showDragHandle: true,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+  ),
   builder: (_) => _CompanyDeliveryConfirmSheet(
     estimatedWeight: estimatedWeight,
     onSubmit: onSubmit,
+    onScanQr: onScanQr,
   ),
 );
 
@@ -104,9 +114,22 @@ class _CitizenDeliveryQrSheetState extends State<_CitizenDeliveryQrSheet> {
                 borderRadius: BorderRadius.circular(18),
                 boxShadow: AppShadows.card,
               ),
-              child: CustomPaint(
-                size: const Size(184, 184),
-                painter: _DeterministicQrPainter(comprovante.tokenQr),
+              child: QrImageView(
+                key: const Key('citizen_delivery_qr_image'),
+                data: comprovante.tokenQr.isEmpty
+                    ? comprovante.codigoContingencia
+                    : comprovante.tokenQr,
+                version: QrVersions.auto,
+                size: 196,
+                backgroundColor: Colors.white,
+                eyeStyle: const QrEyeStyle(
+                  eyeShape: QrEyeShape.square,
+                  color: AppColors.primaryDark,
+                ),
+                dataModuleStyle: const QrDataModuleStyle(
+                  dataModuleShape: QrDataModuleShape.square,
+                  color: AppColors.textDark,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -215,69 +238,15 @@ class _CitizenDeliveryQrSheetState extends State<_CitizenDeliveryQrSheet> {
   }
 }
 
-class _DeterministicQrPainter extends CustomPainter {
-  const _DeterministicQrPainter(this.payload);
-  final String payload;
-
-  static const int _grid = 21;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = AppColors.textDark;
-    final cell = size.width / _grid;
-
-    void drawFinder(int ox, int oy) {
-      for (var y = 0; y < 7; y++) {
-        for (var x = 0; x < 7; x++) {
-          final border = x == 0 || y == 0 || x == 6 || y == 6;
-          final inner = x >= 2 && x <= 4 && y >= 2 && y <= 4;
-          if (border || inner) {
-            canvas.drawRect(
-              Rect.fromLTWH((ox + x) * cell, (oy + y) * cell, cell, cell),
-              paint,
-            );
-          }
-        }
-      }
-    }
-
-    drawFinder(0, 0);
-    drawFinder(_grid - 7, 0);
-    drawFinder(0, _grid - 7);
-
-    var seed = 2166136261;
-    for (final unit in payload.codeUnits) {
-      seed = ((seed ^ unit) * 16777619) & 0x7fffffff;
-    }
-
-    bool inFinder(int x, int y) =>
-        (x < 8 && y < 8) ||
-        (x >= _grid - 8 && y < 8) ||
-        (x < 8 && y >= _grid - 8);
-
-    for (var y = 0; y < _grid; y++) {
-      for (var x = 0; x < _grid; x++) {
-        if (inFinder(x, y)) continue;
-        seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-        if ((seed >> 16) % 2 == 0) {
-          canvas.drawRect(
-            Rect.fromLTWH(x * cell, y * cell, cell, cell),
-            paint,
-          );
-        }
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DeterministicQrPainter oldDelegate) =>
-      oldDelegate.payload != payload;
-}
-
 class _CompanyDeliveryConfirmSheet extends StatefulWidget {
-  const _CompanyDeliveryConfirmSheet({this.estimatedWeight, this.onSubmit});
+  const _CompanyDeliveryConfirmSheet({
+    this.estimatedWeight,
+    this.onSubmit,
+    this.onScanQr,
+  });
   final double? estimatedWeight;
   final Future<String?> Function(CompanyDeliveryConfirmResult result)? onSubmit;
+  final Future<String?> Function()? onScanQr;
 
   @override
   State<_CompanyDeliveryConfirmSheet> createState() =>
@@ -292,6 +261,7 @@ class _CompanyDeliveryConfirmSheetState
   XFile? _foto;
   String? _erro;
   bool _enviando = false;
+  bool _qrLido = false;
 
   @override
   void initState() {
@@ -342,11 +312,53 @@ class _CompanyDeliveryConfirmSheetState
             ),
             const SizedBox(height: 6),
             const Text(
-              'Informe o código do cidadão, fotografe o equipamento no ato da entrega e confirme o peso.',
+              'Escaneie o QR Code do cidadão pela câmera ou digite o código curto ECO-XXXXXX, fotografe o equipamento e confirme o peso.',
               style: TextStyle(fontSize: 13, color: AppColors.textLight),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              key: const Key('btn_escanear_qr_camera'),
+              onPressed: _enviando ? null : _escanearQr,
+              icon: const Icon(LucideIcons.scanLine, size: 18),
+              label: const Text('Escanear QR Code pela câmera'),
+            ),
+            if (_qrLido) ...[
+              const SizedBox(height: 8),
+              Container(
+                key: const Key('qr_lido_badge'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.successSoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(
+                      LucideIcons.circleCheck,
+                      size: 16,
+                      color: AppColors.successText,
+                    ),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'QR Code lido com sucesso pela câmera!',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.successText,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 12),
             TextField(
+              key: const Key('confirmacao_codigo_input'),
               controller: _codigo,
               textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(
@@ -445,6 +457,20 @@ class _CompanyDeliveryConfirmSheetState
         ),
       ),
     );
+  }
+
+  Future<void> _escanearQr() async {
+    final lido = widget.onScanQr != null
+        ? await widget.onScanQr!()
+        : await Navigator.of(context).push<String>(
+            MaterialPageRoute<String>(builder: (_) => const QrScannerScreen()),
+          );
+    if (!mounted || lido == null || lido.trim().isEmpty) return;
+    setState(() {
+      _codigo.text = lido.trim();
+      _qrLido = true;
+      _erro = null;
+    });
   }
 
   Future<void> _selecionarFoto() async {
