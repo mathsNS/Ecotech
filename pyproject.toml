@@ -14,7 +14,8 @@ packages = [{include = "ecotech"}]
 python = "^3.10"
 flask = "^3.0.0"
 python-dotenv = "^1.0.0"
-fpdf = "^1.7.2"
+fpdf2 = "^2.8.0"
+segno = "^1.6.1"
 pyjwt = "^2.8.0"
 gunicorn = "^23.0.0"
 

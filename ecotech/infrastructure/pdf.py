@@ -1,29 +1,167 @@
-"""
-Geração de PDF para MTR - Manifesto de Transporte de Resíduos.
-Utilizado para registrar formalmente o descarte de resíduos eletrônicos
-conforme a Política Nacional de Resíduos Sólidos (PNRS).
+"""Geração de documentos PDF corporativos da EcoTech.
+
+Contempla:
+- MTR (Manifesto de Transporte de Resíduos) — Lei nº 12.305/2010 (PNRS)
+- CDF (Certificado de Destinação Final) — comprovação ambiental para cidadão e empresa
+- Relatório Ambiental PNRS & ESG consolidado por período
 """
 
-from fpdf import FPDF
+from __future__ import annotations
+
 from datetime import datetime
+from typing import Iterable
+
+from .pdf_base import (
+    COR_BORDA,
+    COR_FUNDO,
+    COR_TEXTO,
+    COR_TEXTO_MUTED,
+    COR_VERDE,
+    COR_VERDE_ESCURO,
+    COR_VERDE_SUAVE,
+    EcoTechPdf,
+    classificar_residuo_ibama,
+    fmt_data_br,
+    fmt_doc,
+    fmt_num,
+    gerar_hash_integridade,
+)
 
 
-# --------------------------------------------------------------------------
-# Cores EcoTech
-# --------------------------------------------------------------------------
-COR_VERDE   = (29, 133, 77)    # #1D854D
-COR_CINZA   = (71, 85, 105)    # cinza texto
-COR_CLARO   = (241, 245, 249)  # fundo linhas alternadas
-COR_BORDER  = (203, 213, 225)  # bordas
-COR_ALERTA  = (180, 83, 9)     # ambar rascunho
-COR_ALERTA_BG = (254, 243, 199)
-PRETO       = (15, 23, 42)
+def _obter_metodo_tratamento(sol) -> str:
+    if getattr(sol, "metodo_tratamento", None):
+        return sol.metodo_tratamento.obter_nome()
+    if getattr(sol, "metodo_tratamento_str", None):
+        return str(sol.metodo_tratamento_str)
+    return "A definir"
 
 
-def _txt(valor) -> str:
-    """Garante string segura para codificação latin-1 do FPDF Helvetica."""
-    texto = str(valor if valor is not None else '')
-    return texto.encode('latin-1', 'replace').decode('latin-1')
+def _descricao_metodo(metodo: str) -> str:
+    norm = (metodo or "").lower()
+    if "recicl" in norm:
+        return (
+            "Desmontagem técnica e separação de frações metálicas, poliméricas e "
+            "placas eletrônicas para reinserção como matéria-prima secundária."
+        )
+    if "reuso" in norm or "reutil" in norm:
+        return (
+            "Triagem funcional, higienização segura de dados e recondicionamento "
+            "para extensão de vida útil e economia circular."
+        )
+    if "descarte" in norm or "controlado" in norm:
+        return (
+            "Encaminhamento de componentes inservíveis ou perigosos para unidade "
+            "licenciada com controle ambiental de metais pesados."
+        )
+    return "Destinação ambientalmente adequada conforme diretrizes da PNRS (Lei nº 12.305/2010)."
+
+
+def _desenhar_tabela_residuos(pdf: EcoTechPdf, sol) -> None:
+    larguras = [54, 24, 38, 14, 25, 27]  # soma = 182 mm
+    cabecalhos = [
+        "Equipamento / Resíduo",
+        "Cód. IBAMA",
+        "Classe NBR 10004",
+        "Qtd.",
+        "Peso unit.",
+        "Peso total",
+    ]
+    alinhamentos = ["L", "C", "L", "C", "R", "R"]
+
+    pdf.set_fill_color(*COR_VERDE_ESCURO)
+    pdf.set_text_color(255, 255, 255)
+    pdf.fonte("B", 7.2)
+    for w, titulo, align in zip(larguras, cabecalhos, alinhamentos):
+        pdf.cell(w, 6.0, titulo, align=align, fill=True)
+    pdf.ln()
+
+    pdf.set_text_color(*COR_TEXTO)
+    itens = list(getattr(sol, "itens", None) or [])
+    if not itens:
+        pdf.set_fill_color(*COR_FUNDO)
+        pdf.fonte("", 8.0)
+        pdf.cell(182, 7.0, "Nenhum equipamento listado.", align="C", fill=True)
+        pdf.ln()
+    else:
+        for idx, item in enumerate(itens):
+            if pdf.get_y() > 262:
+                pdf.add_page()
+                pdf.set_fill_color(*COR_VERDE_ESCURO)
+                pdf.set_text_color(255, 255, 255)
+                pdf.fonte("B", 7.4)
+                for w, titulo, align in zip(larguras, cabecalhos, alinhamentos):
+                    pdf.cell(w, 6.8, titulo, align=align, fill=True)
+                pdf.ln()
+                pdf.set_text_color(*COR_TEXTO)
+
+            disp = item.dispositivo
+            nome = str(getattr(disp, "nome", "Equipamento eletrônico"))[:34]
+            cat = " ".join(
+                str(p)
+                for p in (
+                    getattr(disp, "categoria", None),
+                    getattr(disp, "tipo", None),
+                    type(disp).__name__,
+                    nome,
+                )
+                if p
+            )
+            cod_ibama, classe = classificar_residuo_ibama(cat)
+            peso_unit = float(getattr(disp, "peso_kg", 0) or 0)
+            peso_tot = float(item.calcular_peso_total())
+            fill = idx % 2 == 1
+            pdf.set_fill_color(*(COR_FUNDO if fill else (255, 255, 255)))
+            pdf.set_draw_color(*COR_BORDA)
+            pdf.fonte("", 7.8)
+            valores = [
+                nome,
+                cod_ibama,
+                classe,
+                str(item.quantidade),
+                f"{fmt_num(peso_unit, 2)} kg",
+                f"{fmt_num(peso_tot, 2)} kg",
+            ]
+            for w, val, align in zip(larguras, valores, alinhamentos):
+                pdf.cell(w, 5.6, val, border="B", align=align, fill=fill)
+            pdf.ln()
+
+    peso_total = float(sol.calcular_peso_total())
+    peso_confirmado = getattr(sol, "peso_confirmado_kg", None)
+    rotulo_total = (
+        f"Peso total aferido na balança: {fmt_num(peso_confirmado, 2)} kg"
+        if peso_confirmado is not None
+        else f"Peso total estimado: {fmt_num(peso_total, 2)} kg"
+    )
+    pdf.set_fill_color(*COR_VERDE_SUAVE)
+    pdf.set_text_color(*COR_VERDE_ESCURO)
+    pdf.fonte("B", 8.2)
+    pdf.cell(182, 6.4, f"{rotulo_total}  ", align="R", fill=True)
+    pdf.ln(7.6)
+    pdf.set_text_color(*COR_TEXTO)
+
+
+def _desenhar_assinaturas(pdf: EcoTechPdf) -> None:
+    if pdf.get_y() > 252:
+        pdf.add_page()
+    y0 = pdf.get_y() + 7.5
+    blocos = [
+        (14.0, "Gerador dos Resíduos", "Assinatura / Data"),
+        (76.5, "Transportador Responsável", "Motorista / Conferência"),
+        (139.0, "Receptor / Destinador Final", "Carimbo / Resp. Técnico"),
+    ]
+    pdf.set_draw_color(*COR_TEXTO_MUTED)
+    for x, titulo, sub in blocos:
+        pdf.line(x, y0, x + 56.5, y0)
+        pdf.set_xy(x, y0 + 1.4)
+        pdf.fonte("B", 7.4)
+        pdf.set_text_color(*COR_TEXTO)
+        pdf.cell(56.5, 3.6, titulo, align="C")
+        pdf.set_xy(x, y0 + 5.0)
+        pdf.fonte("", 6.6)
+        pdf.set_text_color(*COR_TEXTO_MUTED)
+        pdf.cell(56.5, 3.4, sub, align="C")
+    pdf.set_y(y0 + 10.0)
+    pdf.set_text_color(*COR_TEXTO)
 
 
 def gerar_mtr(
@@ -32,459 +170,523 @@ def gerar_mtr(
     prontidao_mtr: dict | None = None,
     protocolo_sinir: str | None = None,
 ) -> bytes:
-    """
-    Gera um PDF de Manifesto de Transporte de Resíduos (MTR) para a
-    solicitação de descarte informada.
-    """
-    cad = cadastro_operacional or getattr(sol, '_mtr_cadastro_operacional', None) or {}
-    pront = prontidao_mtr or getattr(sol, '_mtr_prontidao', None)
-    proto = protocolo_sinir or getattr(sol, '_mtr_protocolo_sinir', None)
+    """Gera o Manifesto de Transporte de Resíduos (MTR) em padrão corporativo moderno."""
+    cad = cadastro_operacional or getattr(sol, "_mtr_cadastro_operacional", None) or {}
+    pront = prontidao_mtr or getattr(sol, "_mtr_prontidao", None)
+    proto = str(protocolo_sinir or getattr(sol, "_mtr_protocolo_sinir", None) or "").strip()
 
-    pdf = FPDF(orientation="P", unit="mm", format="A4")
-    pdf.set_auto_page_break(auto=True, margin=20)
-    pdf.add_page()
-
-    # ------------------------------------------------------------------ #
-    # CABEÇALHO
-    # ------------------------------------------------------------------ #
-    # Barra verde superior
-    pdf.set_fill_color(*COR_VERDE)
-    pdf.rect(0, 0, 210, 22, style="F")
-
-    # Título principal
-    pdf.set_xy(12, 5)
-    pdf.set_font("Helvetica", "B", 16)
-    pdf.set_text_color(245, 247, 246)
-    pdf.cell(0, 12, "MANIFESTO DE TRANSPORTE DE RESIDUOS", ln=True)
-
-    # Subtítulo PNRS
-    pdf.set_x(12)
-    pdf.set_font("Helvetica", "", 8)
-    pdf.set_text_color(245, 247, 246)
-    pdf.cell(0, 5, "MTR EcoTech | Residuos de equipamentos eletroeletronicos", ln=True)
-
-    # Reset para preto
-    pdf.set_text_color(*PRETO)
-    pdf.ln(6)
-
-    # Número do MTR e data
     numero_mtr = f"MTR-{sol.id[:8].upper()}"
-    data_emissao = datetime.now().strftime("%d/%m/%Y %H:%M")
-    _cabecalho_info(pdf, numero_mtr, data_emissao)
+    agora = datetime.now()
+    data_emissao = fmt_data_br(agora, incluir_hora=True)
+    eh_rascunho = bool(pront is not None and not pront.get("pronto") and not proto)
 
-    if pront is not None:
-        if proto:
-            _faixa_status_mtr(
-                pdf,
-                f"MTR EMITIDO - PROTOCOLO SINIR: {_txt(proto)}",
-                "",
-                alerta=False,
-            )
-        elif pront.get('pronto'):
-            _faixa_status_mtr(
-                pdf,
-                "MTR PRONTO PARA EMISSAO FORMAL (CADASTRO OPERACIONAL COMPLETO)",
-                "Registre o protocolo SINIR apos o protocolo no orgao ambiental.",
-                alerta=False,
-            )
-        else:
-            pend = '; '.join(_txt(p) for p in (pront.get('pendencias') or [])[:4])
-            _faixa_status_mtr(
-                pdf,
-                "MTR RASCUNHO - PENDENCIAS CADASTRAIS PARA EMISSAO FORMAL",
-                f"Pendencias: {pend}" if pend else "Complete o cadastro operacional da empresa.",
-                alerta=True,
-            )
-    elif proto:
-        _faixa_status_mtr(
-            pdf,
-            f"MTR EMITIDO - PROTOCOLO SINIR: {_txt(proto)}",
-            "",
+    if proto:
+        proto_label = proto if proto.upper().startswith("SINIR") else f"SINIR {proto}"
+        status_badge = f"EMITIDO · {proto_label[:26]}"
+        status_alerta = False
+    elif eh_rascunho:
+        status_badge = "RASCUNHO · PENDÊNCIAS"
+        status_alerta = True
+    else:
+        status_badge = "PRONTO PARA EMISSÃO"
+        status_alerta = False
+
+    peso_ref = getattr(sol, "peso_confirmado_kg", None)
+    if peso_ref is None:
+        peso_ref = sol.calcular_peso_total()
+    hash_doc = gerar_hash_integridade(
+        [
+            "MTR",
+            numero_mtr,
+            sol.id,
+            getattr(sol.usuario, "id", ""),
+            f"{float(peso_ref):.3f}",
+            proto or status_badge,
+        ]
+    )
+
+    pdf = EcoTechPdf(
+        titulo_rodape=f"EcoTech · {numero_mtr} · PNRS (Lei nº 12.305/2010)",
+        rascunho=eh_rascunho,
+        hash_doc=hash_doc,
+    )
+    pdf.add_page()
+    pdf.desenhar_cabecalho_corporativo(
+        tipo_documento="Manifesto de Transporte",
+        titulo="Manifesto de Transporte de Resíduos (MTR)",
+        subtitulo="Logística Reversa de REEE · Lei nº 12.305/2010",
+        numero_doc=numero_mtr,
+        data_emissao=data_emissao,
+        status_texto=status_badge,
+        status_alerta=status_alerta,
+    )
+
+    if proto:
+        pdf.faixa_aviso(
+            f"MTR formalmente vinculado ao protocolo SINIR: {proto}",
+            "Documento apto para conferência documental, auditoria ambiental e rastreabilidade PNRS.",
+            alerta=False,
+        )
+    elif eh_rascunho:
+        pendencias = ", ".join(str(p) for p in (pront.get("pendencias") or [])[:4])
+        pdf.faixa_aviso(
+            "MTR em modo RASCUNHO — pendências no cadastro operacional da empresa",
+            f"Pendências identificadas: {pendencias}"
+            if pendencias
+            else "Complete os dados de licença ambiental, frota, motoristas e destinador para emissão formal.",
+            alerta=True,
+        )
+    else:
+        pdf.faixa_aviso(
+            "MTR pronto para emissão formal (cadastro operacional completo)",
+            "Após protocolar no SINIR/órgão ambiental, registre o número do protocolo no painel EcoTech.",
             alerta=False,
         )
 
-    pdf.ln(4)
-    _linha_divisor(pdf)
-    pdf.ln(3)
-
-    # ------------------------------------------------------------------ #
-    # SEÇÃO 1 — GERADOR DOS RESÍDUOS
-    # ------------------------------------------------------------------ #
-    registro = getattr(sol, '_mtr_registro', {})
-    empresa = getattr(sol, '_mtr_empresa', {})
-    base = getattr(sol, '_mtr_base', {})
-    documento_gerador = getattr(sol.usuario, 'cpf', None) or getattr(sol.usuario, 'cnpj', None) or 'Nao cadastrado'
+    registro = getattr(sol, "_mtr_registro", {}) or {}
+    empresa = getattr(sol, "_mtr_empresa", {}) or {}
+    base = getattr(sol, "_mtr_base", {}) or {}
     tipo_gerador = sol.usuario.obter_tipo().lower()
-    _titulo_secao(pdf, "1. Identificacao e classificacao do residuo")
-    _campo_duplo(pdf, "Residuo", "Residuos eletroeletronicos", "Unidade", "Quilogramas (kg)")
-    _campo_duplo(pdf, "Origem", "Residencial" if 'cidad' in tipo_gerador else "Comercial", "Estado fisico", "Solido")
-    _campo_duplo(pdf, "Acondicionamento", "Volumes / embalagens adequadas", "Quantidade de volumes", str(sum(i.quantidade for i in sol.itens)))
-    _campo_duplo(pdf, "Peso declarado", f"{sol.calcular_peso_total():.3f} kg", "Situacao do peso", "Aferido" if getattr(sol, 'peso_confirmado_kg', None) is not None else "Estimado - afericao pendente")
+    total_volumes = sum(int(getattr(i, "quantidade", 0) or 0) for i in (sol.itens or []))
+    situacao_peso = (
+        "Aferido na balança"
+        if getattr(sol, "peso_confirmado_kg", None) is not None
+        else "Estimado (aferição pendente)"
+    )
 
-    pdf.ln(3)
-    _linha_divisor(pdf)
-    pdf.ln(3)
+    pdf.titulo_secao("01", "Identificação da Movimentação e Classificação")
+    pdf.grade_campos(
+        [
+            ("Tipo de Resíduo", "REEE (Eletroeletrônicos)"),
+            ("Origem", "Residencial (Cidadão)" if "cidad" in tipo_gerador else "Comercial / Corporativa"),
+            ("Estado / Acondicionamento", "Sólido · Embalado"),
+            ("Volumes / Unidade", f"{total_volumes} volume(s) · kg"),
+            ("Peso Consolidado", f"{fmt_num(peso_ref, 3)} kg"),
+            ("Situação da Pesagem", situacao_peso),
+        ],
+        colunas=3,
+    )
 
-    # ------------------------------------------------------------------ #
-    # SEÇÃO 2 — PONTO DE COLETA / DESTINADOR
-    # ------------------------------------------------------------------ #
-    _titulo_secao(pdf, "2. Gerador do residuo")
-    _campo_duplo(pdf, "Nome / Razao Social", sol.usuario.nome, "CPF / CNPJ", documento_gerador)
-    _campo(pdf, "Endereco de origem", registro.get('endereco_coleta') or 'Nao cadastrado')
-    _campo_duplo(pdf, "Contato", registro.get('nome_contato') or sol.usuario.nome, "E-mail", getattr(sol.usuario, 'email', 'Nao cadastrado'))
-
-    pdf.ln(3)
-    _linha_divisor(pdf)
-    pdf.ln(3)
-
-    # ------------------------------------------------------------------ #
-    # SEÇÃO 3 — DESCRIÇÃO DOS RESÍDUOS
-    # ------------------------------------------------------------------ #
-    _titulo_secao(pdf, "3. Relacao dos residuos transportados")
-
-    # Cabeçalho da tabela
-    _tabela_header(pdf)
-
-    # Linhas da tabela
-    for i, item in enumerate(sol.itens):
-        nome_disp = item.dispositivo.nome
-        qtd       = item.quantidade
-        peso_unit = item.dispositivo.peso_kg
-        peso_tot  = item.calcular_peso_total()
-        classe    = _classe_residuo(getattr(item.dispositivo, 'categoria', None) or getattr(item.dispositivo, 'tipo', None) or nome_disp)
-        _tabela_linha(pdf, i, nome_disp, qtd, peso_unit, peso_tot, classe)
-
-    pdf.ln(3)
-
-    # Total
-    peso_total = sol.calcular_peso_total()
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.set_text_color(*COR_CINZA)
-    pdf.cell(0, 6, f"Peso Total: {peso_total:.2f} kg", ln=True, align="R")
-    pdf.set_text_color(*PRETO)
-
-    pdf.ln(3)
-    _linha_divisor(pdf)
-    pdf.ln(3)
-
-    # ------------------------------------------------------------------ #
-    # SEÇÃO 4 — TRATAMENTO E DESTINAÇÃO
-    # ------------------------------------------------------------------ #
-    _titulo_secao(pdf, "4. Tratamento e destinacao")
+    pdf.titulo_secao("02", "Relação de Resíduos Transportados (IBAMA / NBR 10004)")
+    _desenhar_tabela_residuos(pdf, sol)
 
     estado = sol.estado.obter_nome()
-    metodo = "-"
-    if sol.metodo_tratamento:
-        metodo = sol.metodo_tratamento.obter_nome()
-    elif getattr(sol, 'metodo_tratamento_str', None):
-        metodo = sol.metodo_tratamento_str
+    metodo = _obter_metodo_tratamento(sol)
+    impacto = float(sol.calcular_impacto_total())
 
-    _campo(pdf, "Estado Atual da Solicitacao", estado)
-    _campo(pdf, "Metodo de Tratamento",        metodo)
-    _campo(pdf, "Impacto Ambiental Estimado",  f"{sol.calcular_impacto_total():.2f} kg CO2 evitado")
+    pdf.titulo_secao("03", "Tratamento e Destinação Ambiental")
+    pdf.grade_campos(
+        [
+            ("Status da Operação", estado),
+            ("Método de Destinação", metodo),
+            ("Impacto Ambiental Evitado", f"{fmt_num(impacto, 2)} kg de CO₂ equivalente"),
+            ("Protocolo SINIR", proto or "Não informado"),
+        ],
+        colunas=2,
+    )
+    pdf.fonte("I", 7.6)
+    pdf.set_text_color(*COR_TEXTO_MUTED)
+    pdf.multi_cell(182, 3.8, f"Diretriz técnica: {_descricao_metodo(metodo)}")
+    pdf.ln(2.2)
+    pdf.set_text_color(*COR_TEXTO)
 
-    # Descrição do método
-    descricao = _descricao_metodo(metodo)
-    pdf.set_font("Helvetica", "I", 8)
-    pdf.set_text_color(*COR_CINZA)
-    pdf.multi_cell(0, 5, f"Descricao: {descricao}")
-    pdf.set_text_color(*PRETO)
-
-    pdf.ln(3)
-    _linha_divisor(pdf)
-    pdf.ln(3)
-
-    _titulo_secao(pdf, "5. Participantes da movimentacao")
-    razao_empresa = empresa.get('razao_social') or empresa.get('nome') or (sol.ponto_coleta.nome if sol.ponto_coleta else 'Nao definido')
-    cnpj_empresa = empresa.get('cnpj') or 'Nao cadastrado'
-    endereco_operacional = base.get('endereco') or (sol.ponto_coleta.endereco if sol.ponto_coleta else 'Nao cadastrado')
-    contato_empresa = cad.get('telefone_operacional') or empresa.get('email') or 'Nao cadastrado'
-
-    frota = cad.get('frota') or []
-    motoristas = cad.get('motoristas') or []
-    placa = (frota[0].get('placa') if frota and isinstance(frota[0], dict) else '') or ''
-    motorista = (motoristas[0].get('nome') if motoristas and isinstance(motoristas[0], dict) else '') or ''
-    compl_transp = (
-        f"Motorista: {_txt(motorista)}  |  Placa: {_txt(placa)}"
-        if motorista or placa
-        else "Motorista: [PENDENTE CADASTRO]  |  Placa: [PENDENTE]"
+    pdf.titulo_secao("04", "Participantes da Cadeia de Logística Reversa")
+    doc_gerador = getattr(sol.usuario, "cpf", None) or getattr(sol.usuario, "cnpj", None) or ""
+    pdf.caixa_entidade(
+        papel="Gerador dos Resíduos",
+        nome=sol.usuario.nome,
+        documento=doc_gerador,
+        endereco=registro.get("endereco_coleta") or "Endereço registrado na coleta",
+        contato=registro.get("nome_contato") or getattr(sol.usuario, "email", "Não informado"),
     )
 
-    dest_nome = cad.get('destinador_nome') or razao_empresa
-    dest_cnpj = cad.get('destinador_cnpj') or cnpj_empresa
-    lic_num = cad.get('destinador_licenca') or cad.get('licenca_ambiental_numero') or ''
-    lic_val = cad.get('licenca_ambiental_validade') or ''
-    resp_tec = cad.get('responsavel_tecnico') or ''
-    compl_dest = (
-        f"Licenca ambiental: {_txt(lic_num)}"
-        + (f" (Val: {_txt(lic_val)})" if lic_val else "")
-        + (f" | Resp. Tec.: {_txt(resp_tec)}" if resp_tec else "")
-        if lic_num
-        else "Licenca ambiental: [PENDENTE CADASTRO OPERACIONAL]"
+    razao_empresa = (
+        empresa.get("razao_social")
+        or empresa.get("nome")
+        or (sol.ponto_coleta.nome if sol.ponto_coleta else "Empresa parceira EcoTech")
+    )
+    cnpj_empresa = empresa.get("cnpj") or ""
+    endereco_operacional = (
+        base.get("endereco")
+        or (sol.ponto_coleta.endereco if sol.ponto_coleta else "Não cadastrado")
+    )
+    contato_empresa = (
+        cad.get("telefone_operacional")
+        or empresa.get("email")
+        or "Não cadastrado"
+    )
+    frota = cad.get("frota") or []
+    motoristas = cad.get("motoristas") or []
+    placa = (frota[0].get("placa") if frota and isinstance(frota[0], dict) else "") or ""
+    modelo_veic = (frota[0].get("modelo") if frota and isinstance(frota[0], dict) else "") or ""
+    motorista = (motoristas[0].get("nome") if motoristas and isinstance(motoristas[0], dict) else "") or ""
+    veiculo_txt = f"{placa} ({modelo_veic})" if placa and modelo_veic else (placa or "[PENDENTE]")
+    extras_transp = (
+        f"Motorista: {motorista or '[PENDENTE]'}  ·  Veículo / Placa: {veiculo_txt}"
+    )
+    pdf.caixa_entidade(
+        papel="Transportador",
+        nome=razao_empresa,
+        documento=cnpj_empresa,
+        endereco=endereco_operacional,
+        contato=contato_empresa,
+        detalhes_extras=extras_transp,
     )
 
-    _caixa_parte(pdf, "TRANSPORTADOR", _txt(razao_empresa), _txt(cnpj_empresa), _txt(endereco_operacional),
-                 _txt(contato_empresa), compl_transp)
-    _caixa_parte(pdf, "RECEPTOR / DESTINADOR", _txt(dest_nome), _txt(dest_cnpj), _txt(endereco_operacional),
-                 _txt(contato_empresa), compl_dest)
+    dest_nome = cad.get("destinador_nome") or razao_empresa
+    dest_cnpj = cad.get("destinador_cnpj") or cnpj_empresa
+    lic_num = cad.get("destinador_licenca") or cad.get("licenca_ambiental_numero") or ""
+    lic_val = fmt_data_br(cad.get("licenca_ambiental_validade")) if cad.get("licenca_ambiental_validade") else ""
+    resp_tec = cad.get("responsavel_tecnico") or ""
+    extras_dest = (
+        f"Licença ambiental: {lic_num or '[PENDENTE]'}"
+        + (f" (Validade: {lic_val})" if lic_val else "")
+        + (f"  ·  Resp. Técnico: {resp_tec}" if resp_tec else "")
+    )
+    pdf.caixa_entidade(
+        papel="Receptor / Destinador Final",
+        nome=dest_nome,
+        documento=dest_cnpj,
+        endereco=endereco_operacional,
+        contato=contato_empresa,
+        detalhes_extras=extras_dest,
+    )
 
-    # ------------------------------------------------------------------ #
-    # SEÇÃO 6 — DECLARAÇÃO E ASSINATURAS
-    # ------------------------------------------------------------------ #
-    _titulo_secao(pdf, "6. Declaracao, recebimento e assinaturas")
-
-    pdf.set_font("Helvetica", "", 9)
-    pdf.set_text_color(*COR_CINZA)
+    pdf.titulo_secao("05", "Declaração Legal PNRS e Assinaturas")
+    pdf.fonte("", 7.6)
+    pdf.set_text_color(*COR_TEXTO_MUTED)
     pdf.multi_cell(
-        0, 5,
-        "O gerador declara que as informacoes prestadas neste documento sao verdadeiras e "
-        "que os residuos descritos serao encaminhados para destinacao ambientalmente adequada, "
-        "conforme exigido pela Lei 12.305/2010 (PNRS) e suas regulamentacoes."
+        182,
+        3.8,
+        "Os signatários declaram a veracidade das informações registradas neste Manifesto e comprometem-se "
+        "com a destinação ambientalmente adequada dos resíduos eletroeletrônicos descritos, nos termos da "
+        "Política Nacional de Resíduos Sólidos (Lei nº 12.305/2010) e do Decreto nº 10.240/2020.",
     )
-    pdf.set_text_color(*PRETO)
-    pdf.ln(8)
+    _desenhar_assinaturas(pdf)
 
-    # Linhas de assinatura
-    _assinaturas(pdf)
-
-    pdf.ln(6)
-    _linha_divisor(pdf)
-    pdf.ln(3)
-
-    # ------------------------------------------------------------------ #
-    # RODAPÉ
-    # ------------------------------------------------------------------ #
-    pdf.set_font("Helvetica", "I", 7)
-    pdf.set_text_color(*COR_CINZA)
-    pdf.cell(0, 5, f"Documento gerado automaticamente pelo sistema EcoTech em {data_emissao}. Numero: {numero_mtr}", align="C")
-
-    conteudo = pdf.output(dest='S')
-    return conteudo.encode('latin-1') if isinstance(conteudo, str) else bytes(conteudo)
+    payload_qr = f"ECOTECH|MTR|{numero_mtr}|{sol.id}|{hash_doc[:16]}"
+    pdf.bloco_autenticidade_qr(
+        numero_doc=numero_mtr,
+        hash_sha256=hash_doc,
+        payload_qr=payload_qr,
+        nota=(
+            "Escaneie o QR Code para conferir o identificador do manifesto e a assinatura criptográfica "
+            "gerada pela plataforma EcoTech no momento da emissão."
+        ),
+    )
+    return pdf.bytes_pdf()
 
 
-# --------------------------------------------------------------------------
-# Helpers internos
-# --------------------------------------------------------------------------
+def gerar_cdf(
+    sol,
+    cadastro_operacional: dict | None = None,
+    protocolo_sinir: str | None = None,
+) -> bytes:
+    """Gera o Certificado de Destinação Final (CDF) para Cidadão e Empresa."""
+    cad = cadastro_operacional or getattr(sol, "_mtr_cadastro_operacional", None) or {}
+    proto = str(protocolo_sinir or getattr(sol, "_mtr_protocolo_sinir", None) or "").strip()
+    empresa = getattr(sol, "_mtr_empresa", {}) or {}
+    base = getattr(sol, "_mtr_base", {}) or {}
 
-def _cabecalho_info(pdf: FPDF, numero_mtr: str, data_emissao: str):
-    """Renderiza caixas de número MTR e data lado a lado."""
-    pdf.set_fill_color(*COR_CLARO)
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.set_text_color(*COR_CINZA)
+    numero_cdf = f"CDF-{sol.id[:8].upper()}"
+    numero_mtr = f"MTR-{sol.id[:8].upper()}"
+    agora = datetime.now()
+    data_emissao = fmt_data_br(agora, incluir_hora=True)
+    peso_ref = getattr(sol, "peso_confirmado_kg", None)
+    if peso_ref is None:
+        peso_ref = sol.calcular_peso_total()
+    impacto = float(sol.calcular_impacto_total())
+    metodo = _obter_metodo_tratamento(sol)
 
-    x = pdf.get_x()
-    y = pdf.get_y()
-    larg = 90
+    hash_doc = gerar_hash_integridade(
+        [
+            "CDF",
+            numero_cdf,
+            sol.id,
+            getattr(sol.usuario, "id", ""),
+            f"{float(peso_ref):.3f}",
+            metodo,
+            proto,
+        ]
+    )
 
-    # caixa esquerda — número MTR
-    pdf.rect(12, y, larg, 12, style="FD")
-    pdf.set_xy(14, y + 1)
-    pdf.cell(larg - 4, 5, "Numero do MTR:", ln=True)
-    pdf.set_xy(14, y + 6)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.set_text_color(*COR_VERDE)
-    pdf.cell(larg - 4, 5, numero_mtr)
+    pdf = EcoTechPdf(
+        titulo_rodape=f"EcoTech · {numero_cdf} · Certificado de Destinação Final",
+        rascunho=False,
+        hash_doc=hash_doc,
+    )
+    pdf.add_page()
+    pdf.desenhar_cabecalho_corporativo(
+        tipo_documento="Certificado Ambiental",
+        titulo="Certificado de Destinação Final (CDF)",
+        subtitulo="Comprovação de Destinação Ambientalmente Adequada de REEE · Lei nº 12.305/2010",
+        numero_doc=numero_cdf,
+        data_emissao=data_emissao,
+        status_texto="DESTINAÇÃO CERTIFICADA",
+        status_alerta=False,
+    )
 
-    # caixa direita — data
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.set_text_color(*COR_CINZA)
-    pdf.rect(12 + larg + 4, y, larg, 12, style="FD")
-    pdf.set_xy(12 + larg + 6, y + 1)
-    pdf.cell(larg - 4, 5, "Data de Emissao:", ln=True)
-    pdf.set_xy(12 + larg + 6, y + 6)
-    pdf.set_font("Helvetica", "B", 11)
-    pdf.set_text_color(*PRETO)
-    pdf.cell(larg - 4, 5, data_emissao)
+    razao_empresa = (
+        cad.get("destinador_nome")
+        or empresa.get("razao_social")
+        or empresa.get("nome")
+        or (sol.ponto_coleta.nome if sol.ponto_coleta else "Empresa parceira EcoTech")
+    )
+    cnpj_dest = cad.get("destinador_cnpj") or empresa.get("cnpj") or ""
+    licenca = cad.get("destinador_licenca") or cad.get("licenca_ambiental_numero") or "Conforme cadastro ativo"
 
-    pdf.ln(14)
-
-
-def _linha_divisor(pdf: FPDF):
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.line(12, pdf.get_y(), 198, pdf.get_y())
-
-
-def _faixa_status_mtr(pdf: FPDF, titulo: str, detalhe: str, alerta: bool):
-    y = pdf.get_y()
-    altura = 12 if detalhe else 8
-    if alerta:
-        pdf.set_fill_color(*COR_ALERTA_BG)
-        pdf.set_draw_color(*COR_ALERTA)
-        pdf.set_text_color(*COR_ALERTA)
-    else:
-        pdf.set_fill_color(236, 253, 245)
-        pdf.set_draw_color(*COR_VERDE)
-        pdf.set_text_color(*COR_VERDE)
-    pdf.rect(12, y, 186, altura, style="FD")
-    pdf.set_xy(14, y + 1.5)
-    pdf.set_font("Helvetica", "B", 8)
-    pdf.cell(182, 4, _txt(titulo)[:96], ln=True)
-    if detalhe:
-        pdf.set_x(14)
-        pdf.set_font("Helvetica", "", 7)
-        pdf.cell(182, 4, _txt(detalhe)[:115], ln=True)
-    pdf.set_text_color(*PRETO)
-    pdf.set_y(y + altura + 2)
-
-
-def _titulo_secao(pdf: FPDF, titulo: str):
+    # Declaração principal em destaque suave
+    y0 = pdf.get_y()
+    pdf.set_fill_color(*COR_VERDE_SUAVE)
+    pdf.rect(14, y0, 182, 22, style="F")
     pdf.set_fill_color(*COR_VERDE)
-    pdf.set_text_color(245, 247, 246)
-    pdf.set_font("Helvetica", "B", 10)
-    pdf.rect(12, pdf.get_y(), 186, 7, style="F")
-    pdf.set_xy(14, pdf.get_y() + 0.5)
-    pdf.cell(0, 6, titulo, ln=True)
-    pdf.set_text_color(*PRETO)
-    pdf.ln(2)
+    pdf.rect(14, y0, 2.2, 22, style="F")
+    pdf.set_xy(19.5, y0 + 3.2)
+    pdf.fonte("B", 9.0)
+    pdf.set_text_color(*COR_VERDE_ESCURO)
+    pdf.cell(172, 4.8, "DECLARAÇÃO DE DESTINAÇÃO AMBIENTAL", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_x(19.5)
+    pdf.fonte("", 8.3)
+    pdf.set_text_color(*COR_TEXTO)
+    pdf.multi_cell(
+        172,
+        4.3,
+        f"Certificamos que os equipamentos eletroeletrônicos encaminhados por {sol.usuario.nome} "
+        f"foram recebidos e destinados pela unidade {razao_empresa} por meio de {metodo}, "
+        "em conformidade com a Política Nacional de Resíduos Sólidos (Lei nº 12.305/2010).",
+    )
+    pdf.set_y(y0 + 26.0)
+
+    # 4 KPIs em grade horizontal
+    kpis = [
+        ("PESO DESTINADO", f"{fmt_num(peso_ref, 2)} kg"),
+        ("CO₂ EVITADO", f"{fmt_num(impacto, 2)} kg"),
+        ("DESTINAÇÃO", metodo),
+        ("REFERÊNCIA MTR", proto or numero_mtr),
+    ]
+    y_kpi = pdf.get_y()
+    w_kpi = (182 - 9) / 4
+    for i, (rot, val) in enumerate(kpis):
+        x_k = 14 + i * (w_kpi + 3)
+        pdf.set_fill_color(*COR_FUNDO)
+        pdf.set_draw_color(*COR_BORDA)
+        pdf.rect(x_k, y_kpi, w_kpi, 17, style="DF")
+        pdf.set_xy(x_k + 3, y_kpi + 2.8)
+        pdf.fonte("B", 6.5)
+        pdf.set_text_color(*COR_TEXTO_MUTED)
+        pdf.cell(w_kpi - 6, 3.6, rot)
+        pdf.set_xy(x_k + 3, y_kpi + 8.0)
+        pdf.fonte("B", 9.4)
+        pdf.set_text_color(*COR_VERDE_ESCURO)
+        pdf.cell(w_kpi - 6, 5.4, str(val)[:20])
+    pdf.set_y(y_kpi + 21.5)
+    pdf.set_text_color(*COR_TEXTO)
+
+    pdf.titulo_secao("01", "Equipamentos Certificados")
+    _desenhar_tabela_residuos(pdf, sol)
+
+    pdf.titulo_secao("02", "Identificação do Gerador e do Destinador Final")
+    doc_gerador = getattr(sol.usuario, "cpf", None) or getattr(sol.usuario, "cnpj", None) or ""
+    pdf.caixa_entidade(
+        papel="Gerador / Titular do Descarte",
+        nome=sol.usuario.nome,
+        documento=doc_gerador,
+        endereco=(getattr(sol, "_mtr_registro", {}) or {}).get("endereco_coleta") or "Registrado na EcoTech",
+        contato=getattr(sol.usuario, "email", "Não informado"),
+    )
+    pdf.caixa_entidade(
+        papel="Unidade Destinadora Responsável",
+        nome=razao_empresa,
+        documento=cnpj_dest,
+        endereco=base.get("endereco") or (sol.ponto_coleta.endereco if sol.ponto_coleta else "Não informado"),
+        contato=cad.get("telefone_operacional") or empresa.get("email") or "Não informado",
+        detalhes_extras=f"Licença Ambiental: {licenca}"
+        + (f"  ·  Responsável Técnico: {cad.get('responsavel_tecnico')}" if cad.get("responsavel_tecnico") else ""),
+    )
+
+    payload_qr = f"ECOTECH|CDF|{numero_cdf}|{sol.id}|{hash_doc[:16]}"
+    pdf.bloco_autenticidade_qr(
+        numero_doc=numero_cdf,
+        hash_sha256=hash_doc,
+        payload_qr=payload_qr,
+        nota=(
+            "Este Certificado de Destinação Final possui integridade verificável via hash SHA-256 "
+            "e vinculação ao Manifesto de Transporte de Resíduos correspondente."
+        ),
+    )
+    return pdf.bytes_pdf()
 
 
-def _campo(pdf: FPDF, rotulo: str, valor: str):
-    pdf.set_font("Helvetica", "B", 9)
-    pdf.set_text_color(*COR_CINZA)
-    pdf.set_x(12)
-    pdf.cell(50, 6, f"{rotulo}:", ln=False)
-    pdf.set_font("Helvetica", "", 9)
-    pdf.set_text_color(*PRETO)
-    pdf.cell(0, 6, str(valor), ln=True)
+def gerar_relatorio_pnrs_pdf(
+    *,
+    empresa_nome: str,
+    empresa_cnpj: str | None,
+    periodo_inicio: str | None,
+    periodo_fim: str | None,
+    resumo: dict,
+    operacoes: Iterable[dict],
+    categorias: Iterable[dict] | None = None,
+) -> bytes:
+    """Gera o Relatório Ambiental Consolidado PNRS & ESG em PDF corporativo."""
+    ops = list(operacoes or [])
+    cats = list(categorias or [])
+    agora = datetime.now()
+    numero_rel = f"PNRS-{agora.strftime('%Y%m%d-%H%M')}"
+    data_emissao = fmt_data_br(agora, incluir_hora=True)
 
-
-def _campo_duplo(pdf: FPDF, rotulo_1: str, valor_1: str, rotulo_2: str, valor_2: str):
-    """Duas informações formais na mesma linha, com separação visual."""
-    x, y = 12, pdf.get_y()
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.set_fill_color(248, 250, 252)
-    pdf.rect(x, y, 92, 9, style="FD")
-    pdf.rect(x + 92, y, 94, 9, style="FD")
-    for inicio, rotulo, valor, largura in (
-        (x + 2, rotulo_1, valor_1, 88), (x + 94, rotulo_2, valor_2, 90)
-    ):
-        pdf.set_xy(inicio, y + 1)
-        pdf.set_font("Helvetica", "B", 6)
-        pdf.set_text_color(*COR_CINZA)
-        pdf.cell(largura, 3, str(rotulo).upper())
-        pdf.set_xy(inicio, y + 4)
-        pdf.set_font("Helvetica", "", 8)
-        pdf.set_text_color(*PRETO)
-        pdf.cell(largura, 4, str(valor)[:62])
-    pdf.set_xy(12, y + 10)
-
-
-def _caixa_parte(pdf: FPDF, papel: str, nome: str, documento: str, endereco: str,
-                 contato: str, complemento: str):
-    """Quadro cadastral inspirado nos formulários oficiais de MTR."""
-    if pdf.get_y() > 245:
-        pdf.add_page()
-    x, y, w, h = 12, pdf.get_y(), 186, 25
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.rect(x, y, w, h)
-    pdf.set_fill_color(*COR_CLARO)
-    pdf.rect(x, y, 30, h, style="F")
-    pdf.set_xy(x + 2, y + 9)
-    pdf.set_font("Helvetica", "B", 8)
-    pdf.set_text_color(*COR_VERDE)
-    pdf.cell(26, 5, papel, align="C")
-    pdf.set_text_color(*PRETO)
-    pdf.set_xy(x + 33, y + 2)
-    pdf.set_font("Helvetica", "B", 7)
-    pdf.cell(105, 4, f"EMPRESA / RAZAO SOCIAL: {str(nome)[:48]}")
-    pdf.cell(45, 4, f"CNPJ: {documento}")
-    pdf.set_xy(x + 33, y + 7)
-    pdf.set_font("Helvetica", "", 7)
-    pdf.cell(150, 4, f"ENDERECO: {str(endereco)[:78]}")
-    pdf.set_xy(x + 33, y + 12)
-    pdf.cell(85, 4, f"CONTATO: {str(contato)[:40]}")
-    pdf.cell(65, 4, "DATA: ____/____/________")
-    pdf.set_xy(x + 33, y + 17)
-    pdf.cell(150, 4, complemento)
-    pdf.set_xy(12, y + h + 2)
-
-
-def _tabela_header(pdf: FPDF):
-    pdf.set_fill_color(*COR_CLARO)
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.set_font("Helvetica", "B", 8)
-    pdf.set_text_color(*COR_CINZA)
-    pdf.set_x(12)
-    # colunas: Dispositivo | Qtd | Peso Unit. | Peso Total | Classe
-    pdf.cell(65, 6, "Dispositivo",    border=1, fill=True)
-    pdf.cell(15, 6, "Qtd",           border=1, fill=True, align="C")
-    pdf.cell(28, 6, "Peso Unit.(kg)", border=1, fill=True, align="C")
-    pdf.cell(28, 6, "Peso Tot.(kg)",  border=1, fill=True, align="C")
-    pdf.cell(50, 6, "Classe PNRS",    border=1, fill=True)
-    pdf.ln()
-
-
-def _tabela_linha(pdf: FPDF, idx: int, nome: str, qtd: int, peso_unit: float, peso_tot: float, classe: str):
-    # linhas alternadas
-    fill = idx % 2 == 0
-    if fill:
-        pdf.set_fill_color(248, 250, 252)
+    if periodo_inicio or periodo_fim:
+        p_ini = fmt_data_br(periodo_inicio) if periodo_inicio else "Início"
+        p_fim = fmt_data_br(periodo_fim) if periodo_fim else "Atual"
+        periodo_label = f"{p_ini} até {p_fim}"
     else:
-        pdf.set_fill_color(255, 255, 255)
+        periodo_label = "Todo o histórico operacional"
 
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.set_font("Helvetica", "", 8)
-    pdf.set_text_color(*PRETO)
-    pdf.set_x(12)
+    peso_total = float(resumo.get("peso_total_kg", 0) or 0)
+    co2_total = float(resumo.get("impacto_evitado_kg", 0) or 0)
+    total_ops = int(resumo.get("total_operacoes", len(ops)) or 0)
+    finalizadas = int(resumo.get("finalizadas", 0) or 0)
+    taxa_conclusao = (finalizadas / total_ops * 100.0) if total_ops > 0 else 0.0
 
-    # trunca nome se muito longo
-    nome_trunc = nome[:32] + "..." if len(nome) > 35 else nome
+    hash_doc = gerar_hash_integridade(
+        [
+            "PNRS",
+            numero_rel,
+            empresa_nome,
+            empresa_cnpj or "",
+            periodo_label,
+            f"{peso_total:.2f}",
+            str(total_ops),
+        ]
+    )
 
-    pdf.cell(65, 6, nome_trunc,          border=1, fill=fill)
-    pdf.cell(15, 6, str(qtd),            border=1, fill=fill, align="C")
-    pdf.cell(28, 6, f"{peso_unit:.3f}",  border=1, fill=fill, align="C")
-    pdf.cell(28, 6, f"{peso_tot:.3f}",   border=1, fill=fill, align="C")
-    pdf.cell(50, 6, classe,              border=1, fill=fill)
-    pdf.ln()
+    pdf = EcoTechPdf(
+        titulo_rodape=f"EcoTech · {numero_rel} · Relatório Ambiental PNRS & ESG",
+        rascunho=False,
+        hash_doc=hash_doc,
+    )
+    pdf.add_page()
+    pdf.desenhar_cabecalho_corporativo(
+        tipo_documento="Relatório PNRS / ESG",
+        titulo="Relatório Ambiental Consolidado (PNRS)",
+        subtitulo="Indicadores de Logística Reversa, Rastreabilidade e Desempenho ESG · Lei nº 12.305/2010",
+        numero_doc=numero_rel,
+        data_emissao=data_emissao,
+        status_texto="CONSOLIDADO OFICIAL",
+        status_alerta=False,
+    )
 
+    pdf.titulo_secao("01", "Identificação da Organização e Período")
+    pdf.grade_campos(
+        [
+            ("Organização / Razão Social", empresa_nome or "EcoTech Operação"),
+            ("CNPJ", fmt_doc(empresa_cnpj)),
+            ("Período Analisado", periodo_label),
+            ("Data de Consolidação", data_emissao),
+        ],
+        colunas=2,
+    )
 
-def _assinaturas(pdf: FPDF):
-    pdf.set_draw_color(*COR_BORDER)
-    pdf.set_font("Helvetica", "", 8)
-    pdf.set_text_color(*COR_CINZA)
+    # 4 KPIs executivos
+    kpis = [
+        ("PESO DESTINADO", f"{fmt_num(peso_total, 1)} kg"),
+        ("CO₂ EVITADO", f"{fmt_num(co2_total, 1)} kg"),
+        ("OPERAÇÕES", f"{finalizadas} / {total_ops}"),
+        ("TAXA CONCLUSÃO", f"{fmt_num(taxa_conclusao, 0)}%"),
+    ]
+    y_kpi = pdf.get_y()
+    w_kpi = (182 - 9) / 4
+    for i, (rot, val) in enumerate(kpis):
+        x_k = 14 + i * (w_kpi + 3)
+        pdf.set_fill_color(*COR_VERDE_SUAVE if i < 2 else COR_FUNDO)
+        pdf.set_draw_color(*COR_BORDA)
+        pdf.rect(x_k, y_kpi, w_kpi, 18, style="DF")
+        pdf.set_xy(x_k + 3, y_kpi + 3.0)
+        pdf.fonte("B", 6.6)
+        pdf.set_text_color(*COR_TEXTO_MUTED)
+        pdf.cell(w_kpi - 6, 3.6, rot)
+        pdf.set_xy(x_k + 3, y_kpi + 8.4)
+        pdf.fonte("B", 10.5)
+        pdf.set_text_color(*COR_VERDE_ESCURO)
+        pdf.cell(w_kpi - 6, 5.8, val)
+    pdf.set_y(y_kpi + 23.0)
+    pdf.set_text_color(*COR_TEXTO)
 
-    y = pdf.get_y()
-    for x, largura, titulo in (
-        (12, 56, "Gerador"), (77, 56, "Transportador"), (142, 56, "Receptor")
-    ):
-        pdf.line(x, y + 10, x + largura, y + 10)
-        pdf.set_xy(x, y + 11)
-        pdf.cell(largura, 4, f"Assinatura do {titulo}", align="C")
-        pdf.set_xy(x, y + 15)
-        pdf.cell(largura, 4, "Data: ____/____/________", align="C")
-    pdf.set_y(y + 20)
+    if cats:
+        pdf.titulo_secao("02", "Distribuição Ambiental por Categoria de Resíduo")
+        max_peso = max((float(c.get("peso_kg", 0) or 0) for c in cats), default=1.0) or 1.0
+        for cat in cats[:8]:
+            nome = str(cat.get("categoria") or cat.get("nome") or "Outros")
+            peso = float(cat.get("peso_kg", 0) or 0)
+            qtd = int(cat.get("quantidade", 0) or 0)
+            pct = (peso / peso_total * 100.0) if peso_total > 0 else 0.0
+            y_bar = pdf.get_y()
+            pdf.set_xy(14, y_bar)
+            pdf.fonte("B", 7.8)
+            pdf.set_text_color(*COR_TEXTO)
+            pdf.cell(58, 5.2, nome[:32])
+            # Barra proporcional
+            bar_x, bar_w = 74.0, 74.0
+            pdf.set_fill_color(*COR_FUNDO)
+            pdf.rect(bar_x, y_bar + 1.1, bar_w, 3.2, style="F")
+            pdf.set_fill_color(*COR_VERDE)
+            pdf.rect(bar_x, y_bar + 1.1, max(1.5, bar_w * (peso / max_peso)), 3.2, style="F")
+            pdf.set_xy(151, y_bar)
+            pdf.fonte("", 7.6)
+            pdf.set_text_color(*COR_TEXTO_MUTED)
+            pdf.cell(45, 5.2, f"{fmt_num(peso, 1)} kg ({fmt_num(pct, 0)}%) · {qtd} un.", align="R")
+            pdf.ln(6.2)
+        pdf.ln(2.5)
 
+    sec_ops = "03" if cats else "02"
+    pdf.titulo_secao(sec_ops, f"Detalhamento de Operações do Período ({len(ops)})")
+    larguras = [26, 23, 45, 32, 24, 32]  # soma = 182 mm
+    headers = ["MTR / ID", "Data", "Gerador", "Destinação", "Peso", "SINIR / Status"]
+    aligns = ["L", "C", "L", "L", "R", "C"]
 
-def _tipo_usuario(tipo: str) -> str:
-    mapa = {
-        'cidadao':        'Pessoa Fisica (Cidadao)',
-        'empresa':        'Pessoa Juridica (Empresa)',
-        'administrador':  'Administrador do Sistema',
-    }
-    return mapa.get(tipo, tipo.capitalize())
+    def _cab_ops() -> None:
+        pdf.set_fill_color(*COR_VERDE_ESCURO)
+        pdf.set_text_color(255, 255, 255)
+        pdf.fonte("B", 7.3)
+        for w, h, a in zip(larguras, headers, aligns):
+            pdf.cell(w, 6.6, h, align=a, fill=True)
+        pdf.ln()
+        pdf.set_text_color(*COR_TEXTO)
 
+    _cab_ops()
+    if not ops:
+        pdf.set_fill_color(*COR_FUNDO)
+        pdf.fonte("", 8.0)
+        pdf.cell(182, 7.2, "Nenhuma operação registrada no período selecionado.", align="C", fill=True)
+        pdf.ln(9.0)
+    else:
+        for idx, op in enumerate(ops[:120]):
+            if pdf.get_y() > 262:
+                pdf.add_page()
+                _cab_ops()
+            fill = idx % 2 == 1
+            pdf.set_fill_color(*(COR_FUNDO if fill else (255, 255, 255)))
+            pdf.set_draw_color(*COR_BORDA)
+            pdf.fonte("", 7.4)
+            oid = str(op.get("id") or "")[:8].upper()
+            data_txt = fmt_data_br(op.get("concluida_em") or op.get("data_criacao") or "")
+            cid = str(op.get("cidadao") or "-")[:24]
+            trat = str(op.get("metodo_tratamento") or op.get("estado") or "-")[:18]
+            peso_op = fmt_num(op.get("peso_kg", 0), 2)
+            sinir = str(op.get("mtr_protocolo_sinir") or op.get("estado") or "-")[:18]
+            vals = [f"MTR-{oid}", data_txt, cid, trat, f"{peso_op} kg", sinir]
+            for w, v, a in zip(larguras, vals, aligns):
+                pdf.cell(w, 6.1, v, border="B", align=a, fill=fill)
+            pdf.ln()
+        pdf.ln(4.0)
 
-def _classe_residuo(categoria) -> str:
-    """Mapeia categoria/tipo de dispositivo para classe PNRS."""
-    if not categoria:
-        return "Residuo Eletronico"
-    s = str(categoria).lower()
-    if any(x in s for x in ("bateria", "pilha", "acumul")):
-        return "Classe I - Perigoso"
-    if any(x in s for x in ("monitor", "tv", "tela", "display", "crt")):
-        return "Classe I - Perigoso (Pb/Hg)"
-    if any(x in s for x in ("celular", "smartphone", "tablet", "notebook", "laptop", "computador", "pc")):
-        return "Classe II-A - Nao Inerte"
-    if any(x in s for x in ("impres", "scanner", "copiad")):
-        return "Classe II-A - Nao Inerte"
-    return "Classe II-A - Nao Inerte"
-
-
-def _descricao_metodo(metodo: str) -> str:
-    mapa = {
-        "Reciclagem":         "Processamento dos residuos para recuperacao de materiais como metais, plasticos e vidro.",
-        "Reuso":              "Reaproveitamento de componentes ou equipamentos em bom estado de funcionamento.",
-        "Descarte Controlado":"Destinacao final em aterro sanitario licenciado, seguindo normas ambientais.",
-    }
-    return mapa.get(metodo, "Destinacao ambientalmente adequada conforme normativas vigentes.")
+    payload_qr = f"ECOTECH|PNRS|{numero_rel}|{fmt_num(peso_total, 1)}kg|{hash_doc[:16]}"
+    pdf.bloco_autenticidade_qr(
+        numero_doc=numero_rel,
+        hash_sha256=hash_doc,
+        payload_qr=payload_qr,
+        nota=(
+            "Relatório consolidado diretamente da base auditável EcoTech. "
+            "Pode ser utilizado em prestações de contas ESG, auditorias internas e relatórios anuais PNRS."
+        ),
+    )
+    return pdf.bytes_pdf()

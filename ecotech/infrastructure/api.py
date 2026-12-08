@@ -43,7 +43,7 @@ from ..application.services import (
     ServicoUsuario,
 )
 from .notificacoes_externas import DespachanteNotificacoesExternas
-from .pdf import gerar_mtr
+from .pdf import gerar_cdf, gerar_mtr, gerar_relatorio_pnrs_pdf
 from .persistence.lgpd_repo import (
     VERSAO_PRIVACIDADE_ATUAL,
     VERSAO_TERMOS_ATUAL,
@@ -3018,6 +3018,94 @@ def criar_blueprint_api_v1(
             },
         )
 
+    @bp.route('/relatorios/pdf', methods=['GET'])
+    @requer_autenticacao_api
+    def exportar_relatorio_pdf_api():
+        try:
+            resultado = _dados_relatorio()
+        except PermissionError as exc:
+            return jsonify({'erro': str(exc)}), 403
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+        if not resultado['pode_exportar']:
+            return jsonify({
+                'erro': 'Exportacao disponivel nos planos Professional e Enterprise',
+                'upgrade': True,
+            }), 403
+        payload_tok = request.usuario_token
+        empresa_nome = 'EcoTech · Consolidado Geral'
+        empresa_cnpj = None
+        if payload_tok['tipo'] == 'empresa':
+            emp = dados.buscar_empresa(payload_tok['sub'])
+            if emp:
+                empresa_nome = emp['razao_social'] or emp['nome']
+                empresa_cnpj = emp['cnpj']
+        metricas = resultado['metricas']
+        peso_total = round(
+            metricas['peso_reciclado_kg']
+            + metricas['peso_reutilizado_kg']
+            + metricas['peso_descartado_kg'],
+            2,
+        )
+        finalizadas = sorted(
+            resultado['finalizadas'],
+            key=lambda sol: sol.data_criacao,
+            reverse=True,
+        )
+        cats_map: dict[str, dict] = {}
+        ops_pdf = []
+        for sol in finalizadas:
+            raw = dados.buscar_solicitacao(sol.id)
+            ops_pdf.append({
+                'id': sol.id,
+                'cidadao': sol.usuario.nome,
+                'peso_kg': round(sol.calcular_peso_total(), 2),
+                'estado': sol.estado.obter_nome(),
+                'metodo_tratamento': (
+                    sol.metodo_tratamento.obter_nome()
+                    if sol.metodo_tratamento else None
+                ),
+                'data_criacao': sol.data_criacao.isoformat(),
+                'concluida_em': raw['concluida_em'] if raw else None,
+                'mtr_protocolo_sinir': raw['mtr_protocolo_sinir'] if raw else None,
+            })
+            for item in sol.itens:
+                cat_nome = (
+                    getattr(item.dispositivo, 'categoria', None)
+                    or getattr(item.dispositivo, 'tipo', None)
+                    or item.dispositivo.nome
+                )
+                bucket = cats_map.setdefault(
+                    str(cat_nome),
+                    {'categoria': str(cat_nome), 'peso_kg': 0.0, 'quantidade': 0},
+                )
+                bucket['peso_kg'] += float(item.calcular_peso_total())
+                bucket['quantidade'] += int(item.quantidade)
+        categorias = sorted(
+            cats_map.values(), key=lambda c: c['peso_kg'], reverse=True
+        )
+        pdf_bytes = gerar_relatorio_pnrs_pdf(
+            empresa_nome=empresa_nome,
+            empresa_cnpj=empresa_cnpj,
+            periodo_inicio=resultado['periodo'].get('inicio'),
+            periodo_fim=resultado['periodo'].get('fim'),
+            resumo={
+                'peso_total_kg': peso_total,
+                'impacto_evitado_kg': float(metricas.get('impacto_evitado_kg', 0) or 0),
+                'total_operacoes': int(metricas.get('total_solicitacoes', len(finalizadas)) or len(finalizadas)),
+                'finalizadas': len(finalizadas),
+            },
+            operacoes=ops_pdf,
+            categorias=categorias,
+        )
+        return Response(
+            pdf_bytes,
+            mimetype='application/pdf',
+            headers={
+                'Content-Disposition': 'attachment; filename=relatorio_pnrs_ecotech.pdf'
+            },
+        )
+
     @bp.route('/admin/usuarios', methods=['GET', 'POST'])
     @requer_autenticacao_api
     def usuarios_admin_api():
@@ -3918,6 +4006,47 @@ def criar_blueprint_api_v1(
             headers={
                 'Content-Disposition': f'attachment; filename={numero}.pdf',
                 'X-MTR-Status': mtr_status_hdr,
+            },
+        )
+
+    @bp.route('/solicitacoes/<solicitacao_id>/cdf', methods=['GET'])
+    @requer_autenticacao_api
+    def cdf_solicitacao_api(solicitacao_id):
+        usuario = _usuario_token_dict()
+        solicitacao = servico_descarte.obter_solicitacao(solicitacao_id)
+        if not solicitacao:
+            return jsonify({'erro': 'Solicitacao nao encontrada'}), 404
+        raw = dados.buscar_solicitacao(solicitacao.id)
+        if not usuario_pode_visualizar_solicitacao(usuario, solicitacao, dados):
+            return jsonify({'erro': 'Sem permissao para visualizar este certificado'}), 403
+        if solicitacao.estado.obter_nome() not in estados_finais:
+            return jsonify({
+                'erro': 'Certificado de Destinacao Final disponivel apenas apos a conclusao da operacao'
+            }), 400
+        empresa_id = raw['empresa_responsavel_id'] if raw else None
+        if not empresa_id and raw and raw['id_ponto_coleta']:
+            ponto = dados.buscar_ponto_coleta(raw['id_ponto_coleta'])
+            empresa_id = ponto['id_empresa'] if ponto else None
+        empresa = dados.buscar_empresa(empresa_id) if empresa_id else None
+        base = (
+            dados.buscar_base_operacional(raw['base_operacional_id'])
+            if raw and raw['base_operacional_id'] else None
+        )
+        pront = dados.avaliar_prontidao_mtr(empresa_id) if empresa_id else None
+        proto_sinir = raw['mtr_protocolo_sinir'] if raw else None
+        solicitacao._mtr_registro = dict(raw) if raw else {}
+        solicitacao._mtr_empresa = dict(empresa) if empresa else {}
+        solicitacao._mtr_base = dict(base) if base else {}
+        numero = f'CDF-{solicitacao.id[:8].upper()}'
+        return Response(
+            gerar_cdf(
+                solicitacao,
+                cadastro_operacional=pront['cadastro'] if pront else None,
+                protocolo_sinir=proto_sinir,
+            ),
+            mimetype='application/pdf',
+            headers={
+                'Content-Disposition': f'attachment; filename={numero}.pdf',
             },
         )
 
