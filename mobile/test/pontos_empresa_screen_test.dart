@@ -71,6 +71,8 @@ void main() {
 
     await tester.tap(find.text('Entregas associadas'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Carlos Lima'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Carlos Lima'));
     await tester.pumpAndSettle();
 

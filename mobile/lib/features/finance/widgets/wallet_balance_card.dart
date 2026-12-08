@@ -7,58 +7,50 @@ import '../../../core/formatters/app_formatters.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/finance/finance_data.dart';
+import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/ecopoints_icon.dart';
 
 class WalletBalanceCard extends StatelessWidget {
   const WalletBalanceCard(
     this.wallet, {
     this.showDetailsHint = false,
+    this.onTapBalance,
+    this.onWithdraw,
+    this.balanceTapKey,
     super.key,
   });
 
   final CarteiraData wallet;
   final bool showDetailsHint;
+  final VoidCallback? onTapBalance;
+  final VoidCallback? onWithdraw;
+  final Key? balanceTapKey;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-    decoration: BoxDecoration(
-      color: AppColors.background,
-      borderRadius: BorderRadius.circular(24),
-      boxShadow: AppShadows.card,
-    ),
-    child: Column(
+  Widget build(BuildContext context) {
+    final saldoHeader = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.secondary,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                LucideIcons.wallet,
-                color: AppColors.primaryDark,
-                size: 17,
-              ),
+            Icon(
+              LucideIcons.wallet,
+              color: Colors.white.withValues(alpha: .88),
+              size: 17,
             ),
-            const SizedBox(width: 10),
-            const Expanded(
+            const SizedBox(width: 8),
+            Expanded(
               child: Text(
                 'Saldo disponível',
                 style: TextStyle(
-                  color: AppColors.textLight,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+                  color: Colors.white.withValues(alpha: .88),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             if (showDetailsHint)
-              const Row(
+              Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
@@ -66,24 +58,24 @@ class WalletBalanceCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
+                      color: Colors.white.withValues(alpha: .92),
                     ),
                   ),
-                  SizedBox(width: 2),
+                  const SizedBox(width: 2),
                   Icon(
                     LucideIcons.chevronRight,
                     size: 15,
-                    color: AppColors.primary,
+                    color: Colors.white.withValues(alpha: .92),
                   ),
                 ],
               ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         Text(
           AppFormatters.moeda(wallet.saldo),
           style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: AppColors.primaryDark,
+            color: Colors.white,
             fontSize: 34,
             height: 1.05,
             letterSpacing: -1.0,
@@ -91,23 +83,17 @@ class WalletBalanceCard extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
-        const SizedBox(height: 16),
-        const Divider(height: 1, thickness: 1, color: Color(0xFFEDF1EE)),
         const SizedBox(height: 14),
+        Divider(
+          height: 1,
+          thickness: 1,
+          color: Colors.white.withValues(alpha: .16),
+        ),
+        const SizedBox(height: 12),
         Row(
           children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.goldSoft,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Center(
-                child: EcoPointsIcon(size: 20, color: AppColors.goldText),
-              ),
-            ),
-            const SizedBox(width: 11),
+            const EcoPointsIcon(size: 19, color: AppColors.gold),
+            const SizedBox(width: 9),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,16 +101,15 @@ class WalletBalanceCard extends StatelessWidget {
                   Text(
                     '${_formatarPontos(wallet.ecopointsTotal)} EcoPoints',
                     style: const TextStyle(
-                      color: AppColors.textDark,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 1),
-                  const Text(
-                    'Pontuação permanente de impacto e nível',
+                  Text(
+                    'Impacto e nível',
                     style: TextStyle(
-                      color: AppColors.textLight,
+                      color: Colors.white.withValues(alpha: .76),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w500,
                     ),
@@ -135,8 +120,62 @@ class WalletBalanceCard extends StatelessWidget {
           ],
         ),
       ],
-    ),
-  );
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.gradientStart,
+            AppColors.gradientMid,
+            AppColors.gradientEnd,
+          ],
+        ),
+        boxShadow: AppShadows.hero,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (onTapBalance != null)
+            AppTapScale(
+              key: balanceTapKey,
+              scale: 0.985,
+              onTap: onTapBalance,
+              child: saldoHeader,
+            )
+          else
+            saldoHeader,
+          if (onWithdraw != null || showDetailsHint) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: onWithdraw,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: AppColors.primaryDark,
+                disabledBackgroundColor: Colors.white.withValues(alpha: 0.35),
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.78),
+                elevation: 0,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(LucideIcons.arrowUpRight, size: 18),
+              label: const Text(
+                'Solicitar saque',
+                style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   static String _formatarPontos(int value) {
     final digits = value.abs().toString();

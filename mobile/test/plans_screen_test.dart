@@ -78,6 +78,11 @@ void main() {
 
     expect(find.text('Planos EcoTech'), findsOneWidget);
     expect(find.text('Plano atual'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Professional'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Professional'), findsOneWidget);
     expect(find.text('MTR profissional'), findsOneWidget);
 

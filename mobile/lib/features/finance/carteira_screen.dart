@@ -90,10 +90,11 @@ class CarteiraScreen extends ConsumerWidget {
                     style: TextStyle(fontSize: 13.5, color: AppColors.textLight),
                   ),
                   const SizedBox(height: 18),
-                  AppTapScale(
-                    key: const Key('carteira_card_saldo_disponivel'),
-                    scale: 0.985,
-                    onTap: () => _abrirDetalhamentoSaldo(
+                  WalletBalanceCard(
+                    carteira,
+                    showDetailsHint: true,
+                    balanceTapKey: const Key('carteira_card_saldo_disponivel'),
+                    onTapBalance: () => _abrirDetalhamentoSaldo(
                       context,
                       titulo: 'Saldo disponível',
                       subtitulo:
@@ -104,22 +105,13 @@ class CarteiraScreen extends ConsumerWidget {
                       vazio:
                           'Seus créditos liberados de descartes aparecerão detalhados aqui.',
                     ),
-                    child: WalletBalanceCard(carteira, showDetailsHint: true),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      onPressed: carteira.saldo <= 0 || carteira.metodos.isEmpty
-                          ? null
-                          : () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => SaqueScreen(wallet: carteira),
-                              ),
+                    onWithdraw: carteira.saldo <= 0 || carteira.metodos.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => SaqueScreen(wallet: carteira),
                             ),
-                      icon: const Icon(LucideIcons.arrowUpRight, size: 18),
-                      label: const Text('Solicitar saque'),
-                    ),
+                          ),
                   ),
                   const SizedBox(height: 14),
                   Row(

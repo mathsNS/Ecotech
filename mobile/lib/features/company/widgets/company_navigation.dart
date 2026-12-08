@@ -65,6 +65,15 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
         widget.selectedIndex == 3 || widget.selectedIndex < 0;
 
     return FloatingCurvedNavBar(
+      centerAction: FloatingNavCenterAction(
+        key: const Key('company_nav_oportunidades'),
+        icon: LucideIcons.megaphone,
+        label: 'Oportunidades',
+        badge: opportunities,
+        selected: widget.selectedIndex == 2,
+        showLabel: true,
+        onTap: () => context.go('/empresa/oportunidades'),
+      ),
       items: [
         FloatingNavItem(
           icon: LucideIcons.house,
@@ -77,13 +86,6 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
           label: 'Operações',
           selected: widget.selectedIndex == 1,
           onTap: () => context.go('/empresa/operacoes'),
-        ),
-        FloatingNavItem(
-          icon: LucideIcons.megaphone,
-          label: 'Oportunidades',
-          selected: widget.selectedIndex == 2,
-          badge: opportunities,
-          onTap: () => context.go('/empresa/oportunidades'),
         ),
         FloatingNavItem(
           icon: LucideIcons.messageCircle,

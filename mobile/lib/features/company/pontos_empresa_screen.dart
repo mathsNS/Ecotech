@@ -25,7 +25,6 @@ class PontosEmpresaScreen extends ConsumerWidget {
     return AppBackScope(
       child: Scaffold(
         backgroundColor: AppColors.canvas,
-        extendBody: true,
         appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(

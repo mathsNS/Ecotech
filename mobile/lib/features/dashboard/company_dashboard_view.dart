@@ -367,15 +367,15 @@ class _MonthlySummary extends StatelessWidget {
               Expanded(
                 child: _SummaryValue(
                   label: 'Peso processado',
-                  value: '${weight.toStringAsFixed(1)}kg',
-                  icon: Icons.devices_other_outlined,
+                  value: '${AppFormatters.numero(weight, casas: 1)} kg',
+                  icon: LucideIcons.scale,
                 ),
               ),
               Expanded(
                 child: _SummaryValue(
                   label: 'Receita recebida',
                   value: AppFormatters.moeda(metrics['saldo']),
-                  icon: Icons.payments_outlined,
+                  icon: LucideIcons.banknote,
                   warm: true,
                 ),
               ),
@@ -457,18 +457,18 @@ class _SummaryValue extends StatelessWidget {
       ),
       const SizedBox(height: 11),
       Container(
-        width: 33,
-        height: 33,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
           color: warm
-              ? const Color(0xFF94751E).withValues(alpha: .55)
-              : const Color(0xFF29805A).withValues(alpha: .62),
+              ? AppColors.gold.withValues(alpha: .26)
+              : Colors.white.withValues(alpha: .18),
           shape: BoxShape.circle,
         ),
         child: Icon(
           icon,
-          size: 17,
-          color: warm ? const Color(0xFFD8A737) : const Color(0xFF43A57C),
+          size: 18,
+          color: warm ? const Color(0xFFFCE08B) : Colors.white,
         ),
       ),
     ],

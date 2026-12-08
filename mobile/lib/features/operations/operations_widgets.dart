@@ -137,27 +137,34 @@ class OperationsFilters extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Row(
+      Row(
         children: [
-          Icon(Icons.filter_alt_outlined, size: 19, color: operationsMuted),
-          SizedBox(width: 7),
-          Expanded(
+          const Expanded(
             child: Text(
-              'Filtrar por estado',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: operationsDark,
-              ),
+              'FILTRAR POR ESTADO',
+              style: AppTextStyles.sectionEyebrow,
             ),
           ),
+          if (selected.isNotEmpty)
+            GestureDetector(
+              onTap: () => onSelected(''),
+              child: const Text(
+                'Limpar filtro',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+            ),
         ],
       ),
       const SizedBox(height: 10),
       SizedBox(
-        height: 34 + (MediaQuery.textScalerOf(context).scale(10.5) - 10.5),
+        height: 40 + (MediaQuery.textScalerOf(context).scale(12) - 12),
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(vertical: 2),
           itemCount: filters.length,
           separatorBuilder: (_, _) => const SizedBox(width: 8),
           itemBuilder: (context, index) {
@@ -168,19 +175,19 @@ class OperationsFilters extends StatelessWidget {
               selected: active,
               onSelected: (_) => onSelected(filter.$2),
               showCheckmark: false,
-              elevation: 1.5,
+              elevation: active ? 2 : 1,
               shadowColor: AppColors.cardShadow,
               side: BorderSide.none,
               backgroundColor: Colors.white,
               selectedColor: AppColors.primary,
               labelStyle: TextStyle(
-                color: active ? Colors.white : operationsMuted,
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
+                color: active ? Colors.white : operationsDark,
+                fontSize: 12,
+                fontWeight: active ? FontWeight.w700 : FontWeight.w600,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(20),
               ),
             );
           },

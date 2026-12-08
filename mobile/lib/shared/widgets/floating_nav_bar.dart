@@ -30,6 +30,9 @@ class FloatingNavCenterAction {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.badge = 0,
+    this.selected = false,
+    this.showLabel = false,
     this.key,
   });
 
@@ -37,6 +40,9 @@ class FloatingNavCenterAction {
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final int badge;
+  final bool selected;
+  final bool showLabel;
 }
 
 /// Barra de navegação flutuante em formato pílula com sombra macia,
@@ -51,10 +57,10 @@ class FloatingCurvedNavBar extends StatelessWidget {
   final List<FloatingNavItem> items;
   final FloatingNavCenterAction? centerAction;
 
-  static const double _barHeight = 68;
+  static const double _barHeight = 64;
   static const double _barRadius = 26;
-  static const double _fabSize = 54;
-  static const double _topOverflow = 20;
+  static const double _fabSize = 50;
+  static const double _topOverflow = 16;
   static const Color _inactiveColor = Color(0xFF7D8781);
 
   @override
@@ -112,38 +118,106 @@ class FloatingCurvedNavBar extends StatelessWidget {
                       top: 0,
                       child: Tooltip(
                         message: centerAction!.label,
-                        child: AppTapScale(
-                          key: centerAction!.key,
-                          semanticLabel: centerAction!.label,
-                          scale: 0.92,
-                          onTap: centerAction!.onTap,
-                          child: Container(
-                            width: _fabSize,
-                            height: _fabSize,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  AppColors.gradientStart,
-                                  AppColors.primaryDark,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppTapScale(
+                              key: centerAction!.key,
+                              semanticLabel: centerAction!.label,
+                              scale: 0.92,
+                              onTap: centerAction!.onTap,
+                              child: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  Container(
+                                    width: _fabSize,
+                                    height: _fabSize,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: centerAction!.selected
+                                            ? const [
+                                                AppColors.primaryLight,
+                                                AppColors.primary,
+                                              ]
+                                            : const [
+                                                AppColors.gradientStart,
+                                                AppColors.primaryDark,
+                                              ],
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x421E6A43),
+                                          blurRadius: 16,
+                                          offset: Offset(0, 6),
+                                        ),
+                                      ],
+                                    ),
+                                    child: Icon(
+                                      centerAction!.icon,
+                                      size: 24,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  if (centerAction!.badge > 0)
+                                    Positioned(
+                                      top: -3,
+                                      right: -3,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        constraints: const BoxConstraints(
+                                          minWidth: 20,
+                                          minHeight: 20,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.error,
+                                          borderRadius: BorderRadius.circular(
+                                            99,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.white,
+                                            width: 1.8,
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            '${centerAction!.badge}',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              height: 1.1,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Color(0x421E6A43),
-                                  blurRadius: 16,
-                                  offset: Offset(0, 6),
+                            ),
+                            if (centerAction!.showLabel) ...[
+                              const SizedBox(height: 5),
+                              Text(
+                                centerAction!.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  height: 1.0,
+                                  fontWeight: centerAction!.selected
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  color: centerAction!.selected
+                                      ? AppColors.primary
+                                      : _inactiveColor,
                                 ),
-                              ],
-                            ),
-                            child: Icon(
-                              centerAction!.icon,
-                              size: 25,
-                              color: Colors.white,
-                            ),
-                          ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),

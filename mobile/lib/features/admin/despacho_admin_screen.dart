@@ -515,20 +515,120 @@ class _ResumoStatus extends StatelessWidget {
   Widget build(BuildContext context) => _Secao(
     titulo: 'Situação das ofertas',
     child: itens.isEmpty
-        ? const Text('Nenhuma oferta registrada.')
-        : Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: itens
-                .map(
-                  (item) => Chip(
-                    avatar: CircleAvatar(child: Text('${item.total}')),
-                    label: Text(_rotulo(item.status)),
-                  ),
-                )
-                .toList(),
+        ? const Text(
+            'Nenhuma oferta registrada.',
+            style: TextStyle(color: AppColors.textLight),
+          )
+        : LayoutBuilder(
+            builder: (context, constraints) {
+              final colunas = constraints.maxWidth >= 560 ? 4 : 2;
+              final largura =
+                  (constraints.maxWidth - (colunas - 1) * 10) / colunas;
+              return Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: itens.map((item) {
+                  final estilo = _estiloOferta(item.status);
+                  return Container(
+                    width: largura,
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: estilo.bg,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .72),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            estilo.icon,
+                            size: 17,
+                            color: estilo.fg,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${item.total}',
+                                style: TextStyle(
+                                  fontSize: 19,
+                                  height: 1.05,
+                                  fontWeight: FontWeight.w800,
+                                  color: estilo.fg,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                estilo.rotulo,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: estilo.fg.withValues(alpha: .88),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              );
+            },
           ),
   );
+
+  static ({Color bg, Color fg, IconData icon, String rotulo}) _estiloOferta(
+    String status,
+  ) {
+    final norm = status.toLowerCase();
+    if (norm.contains('aceita')) {
+      return (
+        bg: AppColors.successSoft,
+        fg: AppColors.successText,
+        icon: LucideIcons.circleCheck,
+        rotulo: 'Aceitas',
+      );
+    }
+    if (norm.contains('aguard')) {
+      return (
+        bg: AppColors.warningSoft,
+        fg: AppColors.warningText,
+        icon: LucideIcons.clock,
+        rotulo: 'Aguardando',
+      );
+    }
+    if (norm.contains('cancel') || norm.contains('recus')) {
+      return (
+        bg: AppColors.errorSoft,
+        fg: AppColors.errorText,
+        icon: LucideIcons.circleX,
+        rotulo: norm.contains('recus') ? 'Recusadas' : 'Canceladas',
+      );
+    }
+    return (
+      bg: AppColors.canvas,
+      fg: AppColors.textLight,
+      icon: LucideIcons.timerOff,
+      rotulo: _capitalizar(_rotulo(status)),
+    );
+  }
+
+  static String _capitalizar(String s) =>
+      s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 }
 
 class _Pendentes extends StatelessWidget {
@@ -539,27 +639,94 @@ class _Pendentes extends StatelessWidget {
   Widget build(BuildContext context) => _Secao(
     titulo: 'Buscando empresa',
     child: itens.isEmpty
-        ? const Text('Nenhuma solicitação aguardando empresa.')
+        ? const Text(
+            'Nenhuma solicitação aguardando empresa.',
+            style: TextStyle(color: AppColors.textLight),
+          )
         : Column(
-            children: itens
-                .map(
-                  (item) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.hourglass_top_outlined),
-                    title: Text('#${item.id.substring(0, 8)}'),
-                    subtitle: Text(AppFormatters.dataHoraTexto(item.dataCriacao)),
-                    trailing: Text(
-                      item.esgotadoEm == null ? 'Em andamento' : 'Sem empresa',
-                      style: TextStyle(
-                        color: item.esgotadoEm == null
-                            ? AppColors.warning
+            children: itens.map((item) {
+              final emAndamento = item.esgotadoEm == null;
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.canvas,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: emAndamento
+                            ? AppColors.warningSoft
+                            : AppColors.background,
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        emAndamento
+                            ? LucideIcons.hourglass
+                            : LucideIcons.searchX,
+                        size: 17,
+                        color: emAndamento
+                            ? AppColors.warningText
                             : AppColors.textLight,
-                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                  ),
-                )
-                .toList(),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pedido #${item.id.substring(0, item.id.length < 8 ? item.id.length : 8)}',
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppFormatters.dataHoraTexto(item.dataCriacao),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textLight,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: emAndamento
+                            ? AppColors.warningSoft
+                            : AppColors.background,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        emAndamento ? 'Em andamento' : 'Sem empresa',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: emAndamento
+                              ? AppColors.warningText
+                              : AppColors.textLight,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
           ),
   );
 }
