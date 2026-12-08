@@ -703,6 +703,17 @@ class _AcoesState extends ConsumerState<_Acoes> {
               ),
             ],
           ],
+          if (widget.dados.estado == 'Reciclado' ||
+              widget.dados.estado == 'Reutilizado' ||
+              widget.dados.estado == 'Descartado') ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('empresa_btn_cdf'),
+              onPressed: _processando ? null : _abrirOpcoesCdf,
+              icon: const Icon(LucideIcons.award, size: 18),
+              label: const Text('Emitir Certificado de Destinação (CDF)'),
+            ),
+          ],
           SizedBox(height: temAcaoPrincipal ? 12 : 10),
           Row(
             children: [
@@ -878,6 +889,103 @@ class _AcoesState extends ConsumerState<_Acoes> {
           .baixarMtr(widget.dados.id);
       if (!mounted) return;
       final nomeArquivo = 'MTR-${widget.dados.id.substring(0, 8)}.pdf';
+      final box = context.findRenderObject() as RenderBox?;
+      final origin = box == null
+          ? null
+          : box.localToGlobal(Offset.zero) & box.size;
+      switch (acao) {
+        case 'visualizar':
+          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+        case 'baixar':
+          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Download iniciado: $nomeArquivo')),
+            );
+          }
+        default:
+          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+      }
+    } catch (error) {
+      _erro(error);
+    } finally {
+      if (mounted) setState(() => _processando = false);
+    }
+  }
+
+  Future<void> _abrirOpcoesCdf() async {
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Certificado de Destinação Final (CDF)',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Documento formal de comprovação ambiental da destinação desta operação.',
+                style: TextStyle(fontSize: 13, color: AppColors.textLight),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const Icon(
+                  Icons.visibility_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Visualizar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'visualizar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.download_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Baixar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'baixar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  Icons.share_outlined,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Compartilhar',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'compartilhar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (acao == null || !mounted) return;
+    setState(() => _processando = true);
+    try {
+      final bytes = await ref
+          .read(operationRepositoryProvider)
+          .baixarCdf(widget.dados.id);
+      if (!mounted) return;
+      final shortId = widget.dados.id.length > 8
+          ? widget.dados.id.substring(0, 8).toUpperCase()
+          : widget.dados.id.toUpperCase();
+      final nomeArquivo = 'CDF-$shortId.pdf';
       final box = context.findRenderObject() as RenderBox?;
       final origin = box == null
           ? null

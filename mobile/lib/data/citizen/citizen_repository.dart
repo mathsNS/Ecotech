@@ -125,6 +125,21 @@ class CitizenRepository {
     }
   }
 
+  Future<Uint8List> baixarCdf(String id) async {
+    try {
+      final response = await _apiClient.dio.get<List<int>>(
+        '/api/v1/solicitacoes/$id/cdf',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data ?? const []);
+    } on DioException catch (error) {
+      throw _apiException(
+        error,
+        'Não foi possível gerar o Certificado de Destinação Final.',
+      );
+    }
+  }
+
   Future<List<EntregaData>> listarEntregas() async {
     final json = await _get('/api/v1/entregas');
     return (json['entregas'] as List? ?? const [])

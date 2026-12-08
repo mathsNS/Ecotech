@@ -139,6 +139,18 @@ class OperationRepository {
     }
   }
 
+  Future<Uint8List> baixarCdf(String id) async {
+    try {
+      final response = await _apiClient.dio.get<List<int>>(
+        '/api/v1/solicitacoes/$id/cdf',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data ?? const []);
+    } on DioException catch (error) {
+      throw _erro(error, 'Não foi possível gerar o Certificado (CDF).');
+    }
+  }
+
   Future<Map<String, dynamic>> registrarProtocoloSinir(
     String id,
     String protocoloSinir,

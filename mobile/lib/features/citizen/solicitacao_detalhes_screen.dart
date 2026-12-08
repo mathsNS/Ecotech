@@ -3,11 +3,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/pdf_actions.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../shared/widgets/app_back_button.dart';
 import '../../shared/widgets/app_controls.dart';
@@ -66,6 +68,12 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
                           child: Column(
                             children: [
                               _CabecalhoStatus(dados),
+                              if (dados.estado == 'Reciclado' ||
+                                  dados.estado == 'Reutilizado' ||
+                                  dados.estado == 'Descartado') ...[
+                                const SizedBox(height: 14),
+                                _CertificadoDestinacaoCard(dados: dados),
+                              ],
                               if (dados.podeAvaliarEmpresa ||
                                   dados.avaliacaoEmpresa != null) ...[
                                 const SizedBox(height: 14),
@@ -268,6 +276,183 @@ class SolicitacaoDetalhesScreen extends ConsumerWidget {
   String _tipoColeta(String? tipo) => tipo == 'entrega_ponto'
       ? 'Entrega em ponto de coleta'
       : 'Coleta domiciliar';
+}
+
+class _CertificadoDestinacaoCard extends ConsumerStatefulWidget {
+  const _CertificadoDestinacaoCard({required this.dados});
+  final SolicitacaoDetalhesData dados;
+
+  @override
+  ConsumerState<_CertificadoDestinacaoCard> createState() =>
+      _CertificadoDestinacaoCardState();
+}
+
+class _CertificadoDestinacaoCardState
+    extends ConsumerState<_CertificadoDestinacaoCard> {
+  bool _gerando = false;
+
+  Future<void> _abrirCdf() async {
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Certificado de Destinação Final (CDF)',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Documento oficial comprovando a destinação ambientalmente adequada do seu descarte.',
+                style: TextStyle(fontSize: 13, color: AppColors.textLight),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const Icon(LucideIcons.eye, color: AppColors.primary),
+                title: const Text(
+                  'Visualizar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'visualizar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  LucideIcons.download,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Baixar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'baixar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  LucideIcons.share2,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Compartilhar',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'compartilhar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (acao == null || !mounted) return;
+    setState(() => _gerando = true);
+    try {
+      final bytes = await ref
+          .read(citizenRepositoryProvider)
+          .baixarCdf(widget.dados.id);
+      if (!mounted) return;
+      final shortId = widget.dados.id.length > 8
+          ? widget.dados.id.substring(0, 8).toUpperCase()
+          : widget.dados.id.toUpperCase();
+      final nomeArquivo = 'CDF-$shortId.pdf';
+      final box = context.findRenderObject() as RenderBox?;
+      final origin = box == null
+          ? null
+          : box.localToGlobal(Offset.zero) & box.size;
+      switch (acao) {
+        case 'visualizar':
+          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+        case 'baixar':
+          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+          if (mounted) {
+            AppToast.show(
+              context,
+              'Download iniciado: $nomeArquivo',
+              type: AppToastType.success,
+            );
+          }
+        default:
+          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+      }
+    } catch (error) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          error is ApiException
+              ? error.mensagem
+              : 'Não foi possível gerar o certificado.',
+          type: AppToastType.error,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _gerando = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AppSectionCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: AppColors.secondary,
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: const Icon(
+                LucideIcons.award,
+                size: 20,
+                color: AppColors.primaryDark,
+              ),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'COMPROVAÇÃO AMBIENTAL',
+                    style: AppTextStyles.sectionEyebrow,
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    'Certificado de Destinação (CDF)',
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textDark,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          key: const Key('cidadao_btn_cdf'),
+          onPressed: _gerando ? null : _abrirCdf,
+          icon: _gerando
+              ? const SizedBox.square(
+                  dimension: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(LucideIcons.fileCheck2, size: 17),
+          label: const Text('Baixar ou compartilhar Certificado (CDF)'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _BlocoAvaliacaoEmpresa extends ConsumerStatefulWidget {

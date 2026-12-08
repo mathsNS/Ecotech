@@ -76,6 +76,25 @@ class FinanceRepository {
     }
   }
 
+  Future<Uint8List> baixarRelatorioPdf({
+    DateTime? inicio,
+    DateTime? fim,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get<List<int>>(
+        '/api/v1/relatorios/pdf',
+        queryParameters: {
+          if (inicio != null) 'data_inicio': _dataApi(inicio),
+          if (fim != null) 'data_fim': _dataApi(fim),
+        },
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return Uint8List.fromList(response.data ?? const []);
+    } on DioException catch (error) {
+      throw _erro(error, 'Não foi possível gerar o relatório PNRS em PDF.');
+    }
+  }
+
   Future<Map<String, dynamic>> _json(
     String method,
     String path, {

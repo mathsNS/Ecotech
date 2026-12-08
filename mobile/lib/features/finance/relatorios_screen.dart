@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/pdf_actions.dart';
 import '../../data/finance/finance_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_controls.dart';
 import '../auth/auth_controller.dart';
 import '../company/widgets/company_navigation.dart';
 import '../company/widgets/company_states.dart';
@@ -80,27 +83,53 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
                       style: TextStyle(fontSize: 13, color: operationsMuted),
                     ),
                     const SizedBox(height: 20),
-                    FilledButton.icon(
-                      onPressed: !relatorio.podeExportar || _exportando
-                          ? null
-                          : _exportar,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        shape: const StadiumBorder(),
-                      ),
-                      icon: _exportando
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.file_download_outlined, size: 18),
-                      label: const Text(
-                        'Exportar CSV',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        FilledButton.icon(
+                          key: const Key('btn_exportar_pdf_pnrs'),
+                          onPressed: !relatorio.podeExportar || _exportando
+                              ? null
+                              : _exportarPdf,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.primary,
+                            shape: const StadiumBorder(),
+                          ),
+                          icon: _exportando
+                              ? const SizedBox.square(
+                                  dimension: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(LucideIcons.fileText, size: 17),
+                          label: const Text(
+                            'Exportar PDF PNRS',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
-                      ),
+                        FilledButton.tonalIcon(
+                          onPressed: !relatorio.podeExportar || _exportando
+                              ? null
+                              : _exportar,
+                          style: FilledButton.styleFrom(
+                            shape: const StadiumBorder(),
+                          ),
+                          icon: const Icon(Icons.file_download_outlined, size: 18),
+                          label: const Text(
+                            'Exportar CSV',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     if (!relatorio.podeExportar)
                       const Padding(
@@ -320,6 +349,104 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
                   : 'Não foi possível exportar o relatório.',
             ),
           ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportando = false);
+    }
+  }
+
+  Future<void> _exportarPdf() async {
+    final acao = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Relatório Ambiental PNRS (PDF)',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.textDark,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Documento corporativo consolidado com indicadores ESG, tabela de operações e QR Code de autenticidade.',
+                style: TextStyle(fontSize: 13, color: AppColors.textLight),
+              ),
+              const SizedBox(height: 14),
+              ListTile(
+                leading: const Icon(LucideIcons.eye, color: AppColors.primary),
+                title: const Text(
+                  'Visualizar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'visualizar'),
+              ),
+              ListTile(
+                leading: const Icon(
+                  LucideIcons.download,
+                  color: AppColors.primary,
+                ),
+                title: const Text(
+                  'Baixar PDF',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'baixar'),
+              ),
+              ListTile(
+                leading: const Icon(LucideIcons.share2, color: AppColors.primary),
+                title: const Text(
+                  'Compartilhar',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                onTap: () => Navigator.pop(sheetCtx, 'compartilhar'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (acao == null || !mounted) return;
+    setState(() => _exportando = true);
+    try {
+      final bytes = await ref
+          .read(financeRepositoryProvider)
+          .baixarRelatorioPdf(inicio: _periodo.inicio, fim: _periodo.fim);
+      if (!mounted) return;
+      const nomeArquivo = 'relatorio_pnrs_ecotech.pdf';
+      final box = context.findRenderObject() as RenderBox?;
+      final origin = box == null
+          ? null
+          : box.localToGlobal(Offset.zero) & box.size;
+      switch (acao) {
+        case 'visualizar':
+          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+        case 'baixar':
+          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+          if (mounted) {
+            AppToast.show(
+              context,
+              'Download iniciado: $nomeArquivo',
+              type: AppToastType.success,
+            );
+          }
+        default:
+          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
+      }
+    } catch (error) {
+      if (mounted) {
+        AppToast.show(
+          context,
+          error is ApiException
+              ? error.mensagem
+              : 'Não foi possível gerar o relatório PNRS em PDF.',
+          type: AppToastType.error,
         );
       }
     } finally {
