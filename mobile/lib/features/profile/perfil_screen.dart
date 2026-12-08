@@ -560,6 +560,17 @@ class _ProgressoCidadao extends StatelessWidget {
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
+            child: FilledButton.icon(
+              key: const Key('perfil_gamificacao_btn'),
+              onPressed: () => context.push('/gamificacao'),
+              style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
+              icon: const Icon(LucideIcons.trophy, size: 17),
+              label: const Text('Ver missões, selos e recompensas'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: () => context.push('/entregas'),
               icon: const Icon(Icons.receipt_long_outlined, size: 18),

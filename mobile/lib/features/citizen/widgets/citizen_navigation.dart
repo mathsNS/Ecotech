@@ -152,6 +152,12 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         route: '/carteira',
         useGo: true,
       ),
+      const NavFeatureShortcut(
+        icon: LucideIcons.trophy,
+        title: 'Gamificação e EcoPoints',
+        subtitle: 'Missões, check-in diário, selos, ranking e recompensas',
+        route: '/gamificacao',
+      ),
       NavFeatureShortcut(
         icon: LucideIcons.bell,
         title: 'Notificações',

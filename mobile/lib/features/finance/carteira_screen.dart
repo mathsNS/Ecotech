@@ -94,6 +94,7 @@ class CarteiraScreen extends ConsumerWidget {
                     carteira,
                     showDetailsHint: true,
                     balanceTapKey: const Key('carteira_card_saldo_disponivel'),
+                    onTapEcoPoints: () => context.push('/gamificacao'),
                     onTapBalance: () => _abrirDetalhamentoSaldo(
                       context,
                       titulo: 'Saldo disponível',

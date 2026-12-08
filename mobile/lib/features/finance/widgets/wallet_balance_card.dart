@@ -15,6 +15,7 @@ class WalletBalanceCard extends StatelessWidget {
     this.wallet, {
     this.showDetailsHint = false,
     this.onTapBalance,
+    this.onTapEcoPoints,
     this.onWithdraw,
     this.balanceTapKey,
     super.key,
@@ -23,6 +24,7 @@ class WalletBalanceCard extends StatelessWidget {
   final CarteiraData wallet;
   final bool showDetailsHint;
   final VoidCallback? onTapBalance;
+  final VoidCallback? onTapEcoPoints;
   final VoidCallback? onWithdraw;
   final Key? balanceTapKey;
 
@@ -90,35 +92,15 @@ class WalletBalanceCard extends StatelessWidget {
           color: Colors.white.withValues(alpha: .16),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            const EcoPointsIcon(size: 19, color: AppColors.gold),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${_formatarPontos(wallet.ecopointsTotal)} EcoPoints',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    'Impacto e nível',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: .76),
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+        if (onTapEcoPoints == null)
+          _ecoPointsRow()
+        else
+          AppTapScale(
+            key: const Key('carteira_ecopoints_tap'),
+            onTap: onTapEcoPoints,
+            scale: 0.985,
+            child: _ecoPointsRow(mostrarSeta: true),
+          ),
       ],
     );
 
@@ -176,6 +158,42 @@ class WalletBalanceCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _ecoPointsRow({bool mostrarSeta = false}) => Row(
+    children: [
+      const EcoPointsIcon(size: 19, color: AppColors.gold),
+      const SizedBox(width: 9),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${_formatarPontos(wallet.ecopointsTotal)} EcoPoints',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              'Missões, nível e recompensas',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: .76),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+      if (mostrarSeta)
+        Icon(
+          LucideIcons.chevronRight,
+          size: 16,
+          color: Colors.white.withValues(alpha: .88),
+        ),
+    ],
+  );
 
   static String _formatarPontos(int value) {
     final digits = value.abs().toString();

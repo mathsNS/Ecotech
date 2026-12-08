@@ -192,20 +192,24 @@ class _TierSummary extends StatelessWidget {
   final int devices;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      TierBadgePill(tier: tier),
-      const SizedBox(height: 5),
-      Text(
-        '$devices aparelhos reciclados',
-        style: const TextStyle(
-          color: AppColors.primary,
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => AppTapScale(
+    onTap: () => context.push('/gamificacao'),
+    scale: 0.96,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        TierBadgePill(tier: tier),
+        const SizedBox(height: 5),
+        Text(
+          '$devices aparelhos reciclados',
+          style: const TextStyle(
+            color: AppColors.primary,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
 }
 
@@ -248,15 +252,19 @@ class _BalanceCard extends StatelessWidget {
                   large: true,
                 ),
               ),
-              _BalanceValue(
-                icon: LucideIcons.award,
-                iconWidget: const EcoPointsIcon(
-                  size: 16,
-                  color: AppColors.gold,
+              AppTapScale(
+                onTap: () => context.push('/gamificacao'),
+                scale: 0.96,
+                child: _BalanceValue(
+                  icon: LucideIcons.award,
+                  iconWidget: const EcoPointsIcon(
+                    size: 16,
+                    color: AppColors.gold,
+                  ),
+                  iconColor: AppColors.gold,
+                  label: 'EcoPoints',
+                  value: _points(metrics['pontos']),
                 ),
-                iconColor: AppColors.gold,
-                label: 'EcoPoints',
-                value: _points(metrics['pontos']),
               ),
             ],
           ),
@@ -416,7 +424,7 @@ class _QuickActionsRow extends StatelessWidget {
         child: _QuickActionTile(
           icon: LucideIcons.trophy,
           label: 'Missões',
-          route: '/perfil',
+          route: '/gamificacao',
           highlighted: true,
         ),
       ),
@@ -489,7 +497,10 @@ class _MissionCard extends StatelessWidget {
     final remaining = math.max(0, goal - current);
     final progress = goal <= 0 ? 0.0 : (current / goal).clamp(0, 1).toDouble();
 
-    return Container(
+    return AppTapScale(
+      onTap: () => context.push('/gamificacao'),
+      scale: 0.985,
+      child: Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.background,
@@ -619,20 +630,17 @@ class _MissionCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
-                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
-                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
-                    Icon(Icons.star_rounded, size: 15, color: AppColors.goldText),
-                  ],
+                const Icon(
+                  LucideIcons.chevronRight,
+                  size: 18,
+                  color: AppColors.goldText,
                 ),
               ],
             ),
           ),
         ],
       ),
+    ),
     );
   }
 }
