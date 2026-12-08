@@ -116,7 +116,7 @@ class _PerfilScreenState extends ConsumerState<PerfilScreen> {
                                           tipo: perfil.usuario.tipo,
                                         ),
                                         icon: const Icon(
-                                          LucideIcons.sparkles,
+                                          LucideIcons.bookOpen,
                                           size: 17,
                                         ),
                                         label: const Text('Ver tutorial'),

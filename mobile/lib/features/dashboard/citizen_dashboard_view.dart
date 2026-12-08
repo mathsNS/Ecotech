@@ -10,6 +10,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/dashboard/dashboard_data.dart';
 import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/ecopoints_icon.dart';
 import '../../shared/widgets/reward_celebration_dialog.dart';
 
 class CitizenDashboardView extends ConsumerStatefulWidget {
@@ -248,7 +249,11 @@ class _BalanceCard extends StatelessWidget {
                 ),
               ),
               _BalanceValue(
-                icon: LucideIcons.sparkles,
+                icon: LucideIcons.award,
+                iconWidget: const EcoPointsIcon(
+                  size: 16,
+                  color: AppColors.gold,
+                ),
                 iconColor: AppColors.gold,
                 label: 'EcoPoints',
                 value: _points(metrics['pontos']),
@@ -324,10 +329,12 @@ class _BalanceValue extends StatelessWidget {
     required this.iconColor,
     required this.label,
     required this.value,
+    this.iconWidget,
     this.large = false,
   });
 
   final IconData icon;
+  final Widget? iconWidget;
   final Color iconColor;
   final String label;
   final String value;
@@ -342,7 +349,7 @@ class _BalanceValue extends StatelessWidget {
       Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: iconColor, size: 16),
+          iconWidget ?? Icon(icon, color: iconColor, size: 16),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -407,7 +414,7 @@ class _QuickActionsRow extends StatelessWidget {
       SizedBox(width: 8),
       Expanded(
         child: _QuickActionTile(
-          icon: LucideIcons.sparkles,
+          icon: LucideIcons.trophy,
           label: 'Missões',
           route: '/perfil',
           highlighted: true,

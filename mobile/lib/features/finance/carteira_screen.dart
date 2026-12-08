@@ -104,7 +104,7 @@ class CarteiraScreen extends ConsumerWidget {
                       vazio:
                           'Seus créditos liberados de descartes aparecerão detalhados aqui.',
                     ),
-                    child: WalletBalanceCard(carteira),
+                    child: WalletBalanceCard(carteira, showDetailsHint: true),
                   ),
                   const SizedBox(height: 14),
                   SizedBox(
@@ -117,7 +117,7 @@ class CarteiraScreen extends ConsumerWidget {
                                 builder: (_) => SaqueScreen(wallet: carteira),
                               ),
                             ),
-                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      icon: const Icon(LucideIcons.arrowUpRight, size: 18),
                       label: const Text('Solicitar saque'),
                     ),
                   ),

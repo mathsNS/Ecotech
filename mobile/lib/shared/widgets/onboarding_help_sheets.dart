@@ -445,7 +445,7 @@ Future<void> showQuickFaqSheet(
                   Navigator.pop(sheetCtx);
                   showOnboardingSheet(context, tipo: tipo);
                 },
-                icon: const Icon(LucideIcons.sparkles, size: 17),
+                icon: const Icon(LucideIcons.bookOpen, size: 17),
                 label: const Text('Rever tutorial de boas-vindas'),
               ),
             ],
@@ -455,3 +455,4 @@ Future<void> showQuickFaqSheet(
     );
   },
 );
+
