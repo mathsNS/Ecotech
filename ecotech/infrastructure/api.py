@@ -31,6 +31,7 @@ from ..application.authorization import (
 from ..application.elegibilidade import DemandaColeta
 from ..application.excecoes_operacionais import ServicoExcecoesOperacionais
 from ..application.factories import DispositivoFactory, MetodoTratamentoFactory
+from ..application.gamificacao import ServicoGamificacao
 from ..application.planos import buscar_plano, listar_planos, recursos_do_plano
 from ..domain.dispositivos import EstadoProduto
 from ..domain.estados import BuscandoEmpresa, Solicitado
@@ -219,6 +220,10 @@ def criar_blueprint_api_v1(
             0.0,
         )
         tier = servico_descarte.calcular_info_tier(pontos)
+        painel_gamif = ServicoGamificacao(dados, servico_descarte).obter_painel(
+            usuario_id
+        )
+        tier_gamif = painel_gamif['tier']
         total_dispositivos = sum(
             item.quantidade
             for solicitacao in solicitacoes
@@ -242,20 +247,23 @@ def criar_blueprint_api_v1(
         return {
             'metricas': {
                 'saldo': saldo,
-                'pontos': pontos,
-                'tier': tier['nome'],
+                'pontos': painel_gamif['resumo']['saldo_ecopoints'],
+                'ecopoints_acumulados': painel_gamif['resumo']['ecopoints_acumulados'],
+                'tier': tier_gamif['nome'],
+                'multiplicador_tier': tier_gamif['multiplicador'],
+                'missoes_prontas': painel_gamif['resumo']['missoes_prontas'],
                 'dispositivos': total_dispositivos,
             },
             'missao': {
                 'titulo': 'Recicle 15 aparelhos',
                 'atual': min(total_dispositivos, 15),
                 'meta': 15,
-                'recompensa_pontos': 150,
+                'recompensa_pontos': 250,
             },
             'proximo_tier': {
-                'nome': tier['proximo_nome'],
-                'meta': tier['meta'],
-                'progresso_percentual': tier['progresso_pct'],
+                'nome': tier_gamif['proximo_nome'] or tier['proximo_nome'],
+                'meta': tier_gamif['proximo_meta'],
+                'progresso_percentual': tier_gamif['progresso_pct'],
             },
             'total_entregas_concluidas': sum(
                 1 for entrega in entregas
@@ -901,13 +909,20 @@ def criar_blueprint_api_v1(
             except (TypeError, ValueError):
                 return f'{item["data"]} {item["hora"]}'.strip()
 
+        movs_gamif = dados.buscar_resumo_movimentos_gamificacao(usuario_id)
+        ecopoints_disponiveis = max(
+            0,
+            max(pontos, ledger['ecopoints_ledger'])
+            + movs_gamif['ganhos']
+            - movs_gamif['gastos'],
+        )
         return {
             'saldo': saldo,
             'saldo_disponivel': saldo,
             'saldo_pendente': ledger['saldo_pendente'],
             'saldo_reservado': ledger['saldo_reservado'],
             'pontos': pontos,
-            'ecopoints': max(pontos, ledger['ecopoints_ledger']),
+            'ecopoints': ecopoints_disponiveis,
             'conversao': {
                 'pontos_por_real': int(
                     round(1 / servico_saque.TAXA_REAIS_POR_PONTO)
@@ -4049,6 +4064,68 @@ def criar_blueprint_api_v1(
                 'Content-Disposition': f'attachment; filename={numero}.pdf',
             },
         )
+
+    servico_gamificacao = ServicoGamificacao(dados, servico_descarte)
+
+    @bp.route('/gamificacao', methods=['GET'])
+    @requer_autenticacao_api
+    def obter_gamificacao_api():
+        bloqueio = _exigir_cidadao()
+        if bloqueio:
+            return bloqueio
+        usuario = _usuario_token_dict()
+        return jsonify(servico_gamificacao.obter_painel(usuario['id'])), 200
+
+    @bp.route('/gamificacao/checkin', methods=['POST'])
+    @requer_autenticacao_api
+    def checkin_gamificacao_api():
+        bloqueio = _exigir_cidadao()
+        if bloqueio:
+            return bloqueio
+        usuario = _usuario_token_dict()
+        try:
+            resultado = servico_gamificacao.realizar_checkin(usuario['id'])
+        except FileExistsError as exc:
+            return jsonify({'erro': str(exc)}), 409
+        return jsonify(resultado), 200
+
+    @bp.route('/gamificacao/missoes/<codigo_missao>/resgatar', methods=['POST'])
+    @requer_autenticacao_api
+    def resgatar_missao_gamificacao_api(codigo_missao):
+        bloqueio = _exigir_cidadao()
+        if bloqueio:
+            return bloqueio
+        usuario = _usuario_token_dict()
+        try:
+            resultado = servico_gamificacao.resgatar_missao(
+                usuario['id'], codigo_missao
+            )
+        except KeyError as exc:
+            return jsonify({'erro': str(exc).strip("'")}), 404
+        except FileExistsError as exc:
+            return jsonify({'erro': str(exc)}), 409
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+        return jsonify(resultado), 200
+
+    @bp.route('/gamificacao/recompensas/<codigo_recompensa>/resgatar', methods=['POST'])
+    @requer_autenticacao_api
+    def resgatar_recompensa_gamificacao_api(codigo_recompensa):
+        bloqueio = _exigir_cidadao()
+        if bloqueio:
+            return bloqueio
+        usuario = _usuario_token_dict()
+        try:
+            resultado = servico_gamificacao.resgatar_recompensa(
+                usuario['id'], codigo_recompensa
+            )
+        except KeyError as exc:
+            return jsonify({'erro': str(exc).strip("'")}), 404
+        except FileExistsError as exc:
+            return jsonify({'erro': str(exc)}), 409
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+        return jsonify(resultado), 201
 
     return bp
 
