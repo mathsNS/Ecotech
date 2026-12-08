@@ -27,6 +27,7 @@ from .v022_cadastro_operacional_mtr import aplicar as aplicar_v022
 from .v023_lgpd_consentimento_anonimizacao import aplicar as aplicar_v023
 from .v024_rate_limit_persistente import aplicar as aplicar_v024
 from .v025_avaliacao_empresa import aplicar as aplicar_v025
+from .v026_raio_coleta_domiciliar import aplicar as aplicar_v026
 
 
 MIGRATIONS = (
@@ -55,6 +56,7 @@ MIGRATIONS = (
     (23, "lgpd_consentimento_anonimizacao", aplicar_v023),
     (24, "rate_limit_persistente", aplicar_v024),
     (25, "avaliacao_empresa", aplicar_v025),
+    (26, "raio_coleta_domiciliar", aplicar_v026),
 )
 
 

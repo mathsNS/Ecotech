@@ -88,6 +88,7 @@ class BaseOperacional:
         capacidade_kg: float,
         ocupacao_atual_kg: float = 0.0,
         realiza_coleta_domiciliar: bool = True,
+        raio_coleta_domiciliar_km: float | None = None,
         ativa: bool = True,
         ponto_coleta_id: str | None = None,
         categorias_atendidas=('*',),
@@ -107,6 +108,8 @@ class BaseOperacional:
         validar_coordenadas(float(latitude), float(longitude))
         if raio_atendimento_km <= 0:
             raise ValueError("raio de atendimento deve ser positivo")
+        if raio_coleta_domiciliar_km is not None and float(raio_coleta_domiciliar_km) <= 0:
+            raise ValueError("raio de coleta domiciliar deve ser positivo")
         if capacidade_kg <= 0:
             raise ValueError("capacidade deve ser positiva")
         if ocupacao_atual_kg < 0 or ocupacao_atual_kg > capacidade_kg:
@@ -122,6 +125,11 @@ class BaseOperacional:
         self._capacidade_kg = float(capacidade_kg)
         self._ocupacao_atual_kg = float(ocupacao_atual_kg)
         self._realiza_coleta_domiciliar = bool(realiza_coleta_domiciliar)
+        self._raio_coleta_domiciliar_km = (
+            float(raio_coleta_domiciliar_km)
+            if self._realiza_coleta_domiciliar and raio_coleta_domiciliar_km is not None
+            else (float(raio_atendimento_km) if self._realiza_coleta_domiciliar else None)
+        )
         self._ativa = bool(ativa)
         self._ponto_coleta_id = ponto_coleta_id
         self._categorias_atendidas: FrozenSet[str] = frozenset(
@@ -169,6 +177,18 @@ class BaseOperacional:
 
     @property
     def realiza_coleta_domiciliar(self): return self._realiza_coleta_domiciliar
+
+    @property
+    def raio_coleta_domiciliar_km(self) -> float | None:
+        return self._raio_coleta_domiciliar_km
+
+    @property
+    def raio_domiciliar_efetivo_km(self) -> float:
+        return (
+            self._raio_coleta_domiciliar_km
+            if self._raio_coleta_domiciliar_km is not None
+            else self._raio_atendimento_km
+        )
 
     @property
     def ativa(self): return self._ativa

@@ -39,7 +39,7 @@ class ServicoRanking:
         for candidata in candidatas:
             base = candidata.base
             fator_distancia = 1 - min(
-                candidata.distancia_km / base.raio_atendimento_km, 1
+                candidata.distancia_km / base.raio_domiciliar_efetivo_km, 1
             )
             fator_capacidade = min(
                 base.capacidade_disponivel_kg / base.capacidade_kg, 1

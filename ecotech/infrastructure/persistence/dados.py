@@ -614,14 +614,14 @@ class Dados(AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPo
                 INSERT INTO base_operacional (
                     id, empresa_id, ponto_coleta_id, nome, endereco,
                     latitude, longitude, raio_atendimento_km,
-                    capacidade_kg, ocupacao_atual_kg,
+                    raio_coleta_domiciliar_km, capacidade_kg, ocupacao_atual_kg,
                     realiza_coleta_domiciliar, ativa, criada_em, atualizada_em
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 base.id, base.empresa_id, base.ponto_coleta_id,
                 base.nome, base.endereco, base.latitude, base.longitude,
-                base.raio_atendimento_km, base.capacidade_kg,
-                base.ocupacao_atual_kg,
+                base.raio_atendimento_km, base.raio_coleta_domiciliar_km,
+                base.capacidade_kg, base.ocupacao_atual_kg,
                 int(base.realiza_coleta_domiciliar), int(base.ativa),
                 agora, agora,
             ))
@@ -664,14 +664,15 @@ class Dados(AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPo
             cursor = self.conn.execute("""
                 UPDATE base_operacional
                 SET nome = ?, endereco = ?, latitude = ?, longitude = ?,
-                    raio_atendimento_km = ?, capacidade_kg = ?,
-                    ocupacao_atual_kg = ?, realiza_coleta_domiciliar = ?,
-                    atualizada_em = ?
+                    raio_atendimento_km = ?, raio_coleta_domiciliar_km = ?,
+                    capacidade_kg = ?, ocupacao_atual_kg = ?,
+                    realiza_coleta_domiciliar = ?, atualizada_em = ?
                 WHERE id = ? AND empresa_id = ?
             """, (
                 base.nome, base.endereco, base.latitude, base.longitude,
-                base.raio_atendimento_km, base.capacidade_kg,
-                base.ocupacao_atual_kg, int(base.realiza_coleta_domiciliar),
+                base.raio_atendimento_km, base.raio_coleta_domiciliar_km,
+                base.capacidade_kg, base.ocupacao_atual_kg,
+                int(base.realiza_coleta_domiciliar),
                 datetime.now().isoformat(timespec='seconds'),
                 base.id, base.empresa_id,
             ))

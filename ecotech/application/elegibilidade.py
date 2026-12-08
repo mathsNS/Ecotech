@@ -68,7 +68,7 @@ class ServicoElegibilidade:
             janela.contem(demanda.agendada_para) for janela in base.disponibilidade
         ):
             motivos.append('fora_da_janela')
-        if distancia > base.raio_atendimento_km:
+        if distancia > base.raio_domiciliar_efetivo_km:
             motivos.append('fora_do_raio')
         if base.indisponivel_ate and base.indisponivel_ate > agora:
             motivos.append('temporariamente_indisponivel')

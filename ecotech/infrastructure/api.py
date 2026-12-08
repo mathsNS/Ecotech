@@ -422,6 +422,7 @@ def criar_blueprint_api_v1(
             'nome': base.nome,
             'endereco': base.endereco,
             'raio_atendimento_km': base.raio_atendimento_km,
+            'raio_coleta_domiciliar_km': base.raio_coleta_domiciliar_km,
             'capacidade_kg': base.capacidade_kg,
             'ocupacao_kg': base.ocupacao_atual_kg,
             'capacidade_disponivel_kg': base.capacidade_disponivel_kg,
@@ -1681,7 +1682,12 @@ def criar_blueprint_api_v1(
             solicitacoes = _solicitacoes_do_usuario(payload['sub'], payload['tipo'])
             estatisticas = servico_descarte.calcular_stats_estados(solicitacoes)
             estado = request.args.get('estado', '').strip().lower()
-            if estado:
+            if estado == 'finalizadas':
+                solicitacoes = [
+                    s for s in solicitacoes
+                    if s.estado.obter_nome().lower() in {'reciclado', 'reutilizado', 'descartado'}
+                ]
+            elif estado:
                 solicitacoes = [
                     s for s in solicitacoes
                     if estado in s.estado.obter_nome().lower()
@@ -2386,6 +2392,7 @@ def criar_blueprint_api_v1(
                 'latitude': latitude,
                 'longitude': longitude,
                 'raio_atendimento_km': payload.get('raio_atendimento_km', 0),
+                'raio_coleta_domiciliar_km': payload.get('raio_coleta_domiciliar_km'),
                 'capacidade_kg': payload.get('capacidade_kg', 0),
                 'realiza_coleta_domiciliar': bool(
                     payload.get('realiza_coleta_domiciliar', True)
@@ -2425,10 +2432,17 @@ def criar_blueprint_api_v1(
                     longitude = atual.longitude
                 if any(
                     k in payload for k in (
-                        'nome', 'cep', 'raio_atendimento_km', 'capacidade_kg',
+                        'nome', 'cep', 'raio_atendimento_km',
+                        'raio_coleta_domiciliar_km', 'capacidade_kg',
                         'realiza_coleta_domiciliar',
                     )
                 ):
+                    realiza_dom = bool(
+                        payload.get(
+                            'realiza_coleta_domiciliar',
+                            atual.realiza_coleta_domiciliar,
+                        )
+                    )
                     base = servico_base.atualizar(empresa_id, id_base, {
                         'nome': str(payload.get('nome', atual.nome)),
                         'endereco': endereco,
@@ -2437,15 +2451,18 @@ def criar_blueprint_api_v1(
                         'raio_atendimento_km': payload.get(
                             'raio_atendimento_km', atual.raio_atendimento_km
                         ),
+                        'raio_coleta_domiciliar_km': (
+                            payload.get(
+                                'raio_coleta_domiciliar_km',
+                                atual.raio_coleta_domiciliar_km,
+                            )
+                            if realiza_dom
+                            else None
+                        ),
                         'capacidade_kg': payload.get(
                             'capacidade_kg', atual.capacidade_kg
                         ),
-                        'realiza_coleta_domiciliar': bool(
-                            payload.get(
-                                'realiza_coleta_domiciliar',
-                                atual.realiza_coleta_domiciliar,
-                            )
-                        ),
+                        'realiza_coleta_domiciliar': realiza_dom,
                     })
                 _aplicar_config_base(empresa_id, id_base, payload)
                 base = servico_base.buscar(id_base) or atual
@@ -3520,7 +3537,12 @@ def criar_blueprint_api_v1(
         estatisticas = servico_descarte.calcular_stats_estados(solicitacoes)
         estado = str(request.args.get('estado', '')).strip().lower()
         busca = str(request.args.get('busca', '')).strip().lower()
-        if estado:
+        if estado == 'finalizadas':
+            solicitacoes = [
+                item for item in solicitacoes
+                if item.estado.obter_nome().lower() in {'reciclado', 'reutilizado', 'descartado'}
+            ]
+        elif estado:
             solicitacoes = [
                 item for item in solicitacoes
                 if item.estado.obter_nome().lower() == estado

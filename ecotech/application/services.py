@@ -836,6 +836,11 @@ class ServicoBaseOperacional:
             endereco=row['endereco'], latitude=row['latitude'],
             longitude=row['longitude'],
             raio_atendimento_km=row['raio_atendimento_km'],
+            raio_coleta_domiciliar_km=(
+                row['raio_coleta_domiciliar_km']
+                if 'raio_coleta_domiciliar_km' in chaves
+                else None
+            ),
             capacidade_kg=row['capacidade_kg'],
             ocupacao_atual_kg=row['ocupacao_atual_kg'],
             realiza_coleta_domiciliar=bool(row['realiza_coleta_domiciliar']),
@@ -863,6 +868,11 @@ class ServicoBaseOperacional:
             latitude=float(dados_base['latitude']),
             longitude=float(dados_base['longitude']),
             raio_atendimento_km=float(dados_base['raio_atendimento_km']),
+            raio_coleta_domiciliar_km=(
+                float(dados_base['raio_coleta_domiciliar_km'])
+                if dados_base.get('raio_coleta_domiciliar_km') not in (None, '')
+                else None
+            ),
             capacidade_kg=float(dados_base['capacidade_kg']),
             realiza_coleta_domiciliar=bool(
                 dados_base.get('realiza_coleta_domiciliar', True)
@@ -893,6 +903,11 @@ class ServicoBaseOperacional:
             latitude=float(dados_base['latitude']),
             longitude=float(dados_base['longitude']),
             raio_atendimento_km=float(dados_base['raio_atendimento_km']),
+            raio_coleta_domiciliar_km=(
+                float(dados_base['raio_coleta_domiciliar_km'])
+                if dados_base.get('raio_coleta_domiciliar_km') not in (None, '')
+                else None
+            ),
             capacidade_kg=float(dados_base['capacidade_kg']),
             ocupacao_atual_kg=atual.ocupacao_atual_kg,
             realiza_coleta_domiciliar=bool(
