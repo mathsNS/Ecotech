@@ -9,6 +9,7 @@ import 'package:ecotech_mobile/features/citizen/solicitacoes_screen.dart';
 import 'package:ecotech_mobile/features/communication/communication_controller.dart';
 import 'package:ecotech_mobile/features/company/company_controller.dart';
 import 'package:ecotech_mobile/features/company/operacoes_empresa_screen.dart';
+import 'package:ecotech_mobile/features/operations/operations_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -146,6 +147,25 @@ void main() {
     expect(find.text('Solicitação #8ed47b81'), findsOneWidget);
     expect(find.text('TechLixo Soluções'), findsOneWidget);
     expect(find.bySemanticsLabel('Abrir conversa'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('cidadao_card_finalizadas')),
+      -350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.byKey(const Key('cidadao_card_finalizadas')));
+    await tester.pumpAndSettle();
+    final cardFinalizadas = tester.widget<OperationsMetric>(
+      find.byKey(const Key('cidadao_card_finalizadas')),
+    );
+    expect(cardFinalizadas.selected, isTrue);
+
+    await tester.tap(find.byKey(const Key('cidadao_card_finalizadas')));
+    await tester.pumpAndSettle();
+    final cardLimpo = tester.widget<OperationsMetric>(
+      find.byKey(const Key('cidadao_card_finalizadas')),
+    );
+    expect(cardLimpo.selected, isFalse);
 
     await tester.pumpWidget(const SizedBox());
   });

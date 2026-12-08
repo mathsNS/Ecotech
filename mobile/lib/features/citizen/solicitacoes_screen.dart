@@ -39,7 +39,7 @@ class _SolicitacoesScreenState extends ConsumerState<SolicitacoesScreen> {
           onRefresh: () => ref.refresh(solicitacoesProvider(_estado).future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 27, 16, 100),
+            padding: const EdgeInsets.fromLTRB(16, 27, 16, 120),
             children: [
               const Text(
                 'Minhas\nOperações',
@@ -53,11 +53,17 @@ class _SolicitacoesScreenState extends ConsumerState<SolicitacoesScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'Acompanhe todas as suas solicitações de descarte',
+                'Toque em um card de resumo para filtrar suas solicitações.',
                 style: TextStyle(fontSize: 13.5, color: operationsMuted),
               ),
               const SizedBox(height: 21),
-              _CitizenMetrics(page.estatisticas),
+              _CitizenMetrics(
+                stats: page.estatisticas,
+                selectedEstado: _estado,
+                onToggleEstado: (estado) => setState(() {
+                  _estado = _estado == estado ? '' : estado;
+                }),
+              ),
               const SizedBox(height: 25),
               OperationsFilters(
                 selected: _estado,
@@ -117,9 +123,15 @@ class _SolicitacoesScreenState extends ConsumerState<SolicitacoesScreen> {
 }
 
 class _CitizenMetrics extends StatelessWidget {
-  const _CitizenMetrics(this.stats);
+  const _CitizenMetrics({
+    required this.stats,
+    required this.selectedEstado,
+    required this.onToggleEstado,
+  });
 
   final Map<String, int> stats;
+  final String selectedEstado;
+  final ValueChanged<String> onToggleEstado;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -128,17 +140,23 @@ class _CitizenMetrics extends StatelessWidget {
         children: [
           Expanded(
             child: OperationsMetric(
+              key: const Key('cidadao_card_pendentes'),
               icon: Icons.alarm_outlined,
               value: stats['pendentes'] ?? 0,
               label: 'Solicitações Pendentes',
+              selected: selectedEstado == 'Solicitado',
+              onTap: () => onToggleEstado('Solicitado'),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: OperationsMetric(
+              key: const Key('cidadao_card_em_coleta'),
               icon: Icons.local_shipping_outlined,
               value: stats['em_coleta'] ?? 0,
               label: 'Em Coleta',
+              selected: selectedEstado == 'Coletado',
+              onTap: () => onToggleEstado('Coletado'),
             ),
           ),
         ],
@@ -148,17 +166,27 @@ class _CitizenMetrics extends StatelessWidget {
         children: [
           Expanded(
             child: OperationsMetric(
+              key: const Key('cidadao_card_processando'),
               icon: Icons.settings_outlined,
               value: stats['processando'] ?? 0,
               label: 'Em Processamento',
+              selected: selectedEstado == 'Em Processamento',
+              onTap: () => onToggleEstado('Em Processamento'),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: OperationsMetric(
+              key: const Key('cidadao_card_finalizadas'),
               icon: Icons.check_circle_outline,
               value: stats['finalizadas'] ?? 0,
               label: 'Finalizadas',
+              selected:
+                  selectedEstado == 'finalizadas' ||
+                  selectedEstado == 'Reciclado' ||
+                  selectedEstado == 'Reutilizado' ||
+                  selectedEstado == 'Descartado',
+              onTap: () => onToggleEstado('finalizadas'),
             ),
           ),
         ],
