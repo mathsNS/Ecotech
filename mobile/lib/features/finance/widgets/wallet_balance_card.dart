@@ -133,24 +133,42 @@ class WalletBalanceCard extends StatelessWidget {
           else
             saldoHeader,
           if (onWithdraw != null || showDetailsHint) ...[
-            const SizedBox(height: 16),
-            ElevatedButton.icon(
+            const SizedBox(height: 14),
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: Colors.white.withValues(alpha: .16),
+            ),
+            const SizedBox(height: 4),
+            ElevatedButton(
               onPressed: onWithdraw,
               style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: AppColors.primaryDark,
-                disabledBackgroundColor: Colors.white.withValues(alpha: 0.35),
-                disabledForegroundColor: Colors.white.withValues(alpha: 0.78),
+                backgroundColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                disabledBackgroundColor: Colors.transparent,
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.48),
+                shadowColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
                 elevation: 0,
-                minimumSize: const Size.fromHeight(48),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                minimumSize: const Size.fromHeight(40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-              icon: const Icon(LucideIcons.arrowUpRight, size: 18),
-              label: const Text(
-                'Solicitar saque',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              child: const Row(
+                children: [
+                  Text(
+                    'Solicitar saque',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Spacer(),
+                  Icon(LucideIcons.arrowUpRight, size: 18),
+                ],
               ),
             ),
           ],
