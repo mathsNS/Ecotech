@@ -215,14 +215,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('450 EcoPoints'), findsOneWidget);
-      expect(find.text('Multiplicador 1,15x'), findsOneWidget);
+      expect(find.text('450'), findsOneWidget);
+      expect(find.text('Prata · 1,15x'), findsOneWidget);
 
       // 1) Check-in diário
       await tester.ensureVisible(find.byKey(const Key('gamificacao_btn_checkin')));
       await tester.tap(find.byKey(const Key('gamificacao_btn_checkin')));
       await tester.pumpAndSettle();
-      expect(find.text('462 EcoPoints'), findsOneWidget);
+      expect(find.text('462'), findsOneWidget);
 
       // 2) Resgatar missão pronta
       await tester.scrollUntilVisible(

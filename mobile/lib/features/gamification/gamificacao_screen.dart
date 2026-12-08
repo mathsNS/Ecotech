@@ -297,8 +297,8 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
         appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(
-            'Gamificação e EcoPoints',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            'EcoPoints',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
         ),
         body: estado.when(
@@ -315,7 +315,7 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
                 ref.read(gamificacaoControllerProvider.notifier).recarregar(),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 40),
               children: [
                 Center(
                   child: ConstrainedBox(
@@ -327,13 +327,13 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
                           resumo: painel.resumo,
                           tier: painel.tier,
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 20),
                         GamificacaoCheckinCard(
                           checkin: painel.checkin,
                           processando: _fazendoCheckin,
                           onCheckin: _fazerCheckin,
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 22),
                         AppPillSegment<_GamificacaoAba>(
                           selected: _aba,
                           onChanged: (nova) => setState(() => _aba = nova),

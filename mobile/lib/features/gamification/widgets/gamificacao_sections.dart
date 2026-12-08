@@ -93,7 +93,7 @@ class _MissaoCard extends StatelessWidget {
                       missao.titulo,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textDark,
                       ),
                     ),
@@ -451,7 +451,7 @@ class _RecompensaCard extends StatelessWidget {
                       item.titulo,
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textDark,
                       ),
                     ),
@@ -753,7 +753,7 @@ class _ConquistaTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: AppColors.textDark,
               ),
             ),
@@ -819,7 +819,7 @@ class GamificacaoRankingSection extends StatelessWidget {
                           : 'Ranking comunitário',
                       style: const TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textDark,
                       ),
                     ),

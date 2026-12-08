@@ -6,7 +6,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/gamification/gamificacao_data.dart';
-import '../../../shared/widgets/app_motion.dart';
 import '../../../shared/widgets/ecopoints_icon.dart';
 
 String formatarInteiroPtBr(int value) {
@@ -36,16 +35,16 @@ class GamificacaoHeroCard extends StatelessWidget {
     final progress = (tier.progressoPct / 100).clamp(0.0, 1.0);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            AppColors.gradientStart,
-            AppColors.gradientMid,
-            AppColors.gradientEnd,
+            Color(0xFF1F6E45),
+            AppColors.primary,
+            Color(0xFF14462B),
           ],
         ),
         boxShadow: AppShadows.hero,
@@ -53,87 +52,83 @@ class GamificacaoHeroCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              TierBadgePill(tier: tier.nome),
+              const EcoPointsIcon(size: 16, color: AppColors.gold),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Saldo de EcoPoints',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: .78),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0.1,
+                  ),
+                ),
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 11,
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .16),
+                  color: Colors.white.withValues(alpha: .14),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      LucideIcons.zap,
-                      size: 13,
-                      color: AppColors.gold,
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Multiplicador ${formatarMultiplicador(tier.multiplicador)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  '${tier.nome} · ${formatarMultiplicador(tier.multiplicador)}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.1,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: .14),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Center(
-                  child: EcoPointsIcon(size: 26, color: AppColors.gold),
+              Text(
+                formatarInteiroPtBr(resumo.saldoEcopoints),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 38,
+                  height: 1.04,
+                  letterSpacing: -1.2,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${formatarInteiroPtBr(resumo.saldoEcopoints)} EcoPoints',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 27,
-                        height: 1.08,
-                        letterSpacing: -0.6,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Disponíveis para recompensas · não altera seu saldo Pix',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: .82),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+              const SizedBox(width: 7),
+              Text(
+                'pts',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .72),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Troque por recompensas · separado do saldo Pix',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: .68),
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: Colors.white.withValues(alpha: .12),
           ),
           const SizedBox(height: 16),
           Row(
@@ -141,44 +136,43 @@ class GamificacaoHeroCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   tier.proximoNome == null
-                      ? 'Nível máximo atingido (${formatarInteiroPtBr(resumo.ecopointsAcumulados)} pts acumulados)'
-                      : 'Faltam ${formatarInteiroPtBr(tier.faltamPontos)} pts acumulados para ${tier.proximoNome}',
+                      ? 'Nível máximo · ${formatarInteiroPtBr(resumo.ecopointsAcumulados)} pts acumulados'
+                      : 'Faltam ${formatarInteiroPtBr(tier.faltamPontos)} pts para ${tier.proximoNome}',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: .9),
+                    color: Colors.white.withValues(alpha: .82),
                     fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
                 '${tier.progressoPct}%',
-                style: const TextStyle(
-                  color: AppColors.gold,
+                style: TextStyle(
+                  color: AppColors.gold.withValues(alpha: .95),
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
               value: progress,
-              minHeight: 8,
-              backgroundColor: Colors.white.withValues(alpha: .18),
+              minHeight: 4,
+              backgroundColor: Colors.white.withValues(alpha: .16),
               valueColor: const AlwaysStoppedAnimation(AppColors.gold),
             ),
           ),
           if (tier.niveis.isNotEmpty) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Row(
               children: [
-                for (var i = 0; i < tier.niveis.length; i++) ...[
-                  Expanded(child: _TierStepChip(nivel: tier.niveis[i])),
-                  if (i < tier.niveis.length - 1) const SizedBox(width: 6),
-                ],
+                for (final nivel in tier.niveis)
+                  Expanded(child: _TierTrackLabel(nivel: nivel)),
               ],
             ),
           ],
@@ -188,54 +182,57 @@ class GamificacaoHeroCard extends StatelessWidget {
   }
 }
 
-class _TierStepChip extends StatelessWidget {
-  const _TierStepChip({required this.nivel});
+class _TierTrackLabel extends StatelessWidget {
+  const _TierTrackLabel({required this.nivel});
 
   final GamificacaoNivel nivel;
 
   @override
   Widget build(BuildContext context) {
-    final bg = nivel.atual
-        ? Colors.white
-        : nivel.alcancado
-        ? Colors.white.withValues(alpha: .2)
-        : Colors.white.withValues(alpha: .08);
-    final fg = nivel.atual
-        ? AppColors.primaryDark
-        : nivel.alcancado
-        ? Colors.white
-        : Colors.white.withValues(alpha: .65);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            nivel.nome,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: fg,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
+    final ativo = nivel.atual;
+    final alcancado = nivel.alcancado;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: ativo ? 8 : 6,
+          height: ativo ? 8 : 6,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: ativo
+                ? AppColors.gold
+                : alcancado
+                ? Colors.white.withValues(alpha: .82)
+                : Colors.white.withValues(alpha: .26),
           ),
-          const SizedBox(height: 2),
-          Text(
-            formatarMultiplicador(nivel.multiplicador),
-            style: TextStyle(
-              color: nivel.atual
-                  ? AppColors.primary
-                  : fg.withValues(alpha: .9),
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-            ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          nivel.nome,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: ativo
+                ? Colors.white
+                : alcancado
+                ? Colors.white.withValues(alpha: .78)
+                : Colors.white.withValues(alpha: .46),
+            fontSize: 11.5,
+            fontWeight: ativo ? FontWeight.w700 : FontWeight.w500,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          formatarMultiplicador(nivel.multiplicador),
+          style: TextStyle(
+            color: ativo
+                ? AppColors.gold
+                : Colors.white.withValues(alpha: alcancado ? .58 : .36),
+            fontSize: 10.5,
+            fontWeight: ativo ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -256,7 +253,7 @@ class GamificacaoCheckinCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(22),
@@ -267,75 +264,51 @@ class GamificacaoCheckinCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppColors.goldSoft,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  LucideIcons.flame,
-                  size: 20,
-                  color: AppColors.goldText,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Check-in diário',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                    Text(
-                      checkin.jaFezHoje
-                          ? 'Volte amanhã para continuar sua sequência!'
-                          : 'Entre todo dia para multiplicar seus EcoPoints',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: AppColors.textLight,
-                      ),
-                    ),
-                  ],
-                ),
+              const Icon(
+                LucideIcons.flame,
+                size: 19,
+                color: AppColors.goldText,
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+              const Expanded(
                 child: Text(
-                  '${checkin.streakAtual}/7 dias',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.primaryDark,
+                  'Check-in diário',
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
                   ),
                 ),
               ),
+              Text(
+                '${checkin.streakAtual}/7 dias',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.primary,
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
+          Text(
+            checkin.jaFezHoje
+                ? 'Presença registrada hoje. Volte amanhã para manter a sequência.'
+                : 'Registre presença todo dia para acumular bônus crescentes.',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textLight,
+              fontWeight: FontWeight.w400,
+            ),
+          ),
+          const SizedBox(height: 18),
           Row(
             children: [
-              for (var i = 0; i < checkin.dias.length; i++) ...[
-                Expanded(child: _DayPill(dia: checkin.dias[i])),
-                if (i < checkin.dias.length - 1) const SizedBox(width: 5),
-              ],
+              for (final dia in checkin.dias)
+                Expanded(child: _DayCircle(dia: dia)),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
             height: 46,
@@ -362,15 +335,15 @@ class GamificacaoCheckinCard extends StatelessWidget {
                       checkin.jaFezHoje
                           ? LucideIcons.circleCheck
                           : LucideIcons.calendarCheck,
-                      size: 18,
+                      size: 17,
                     ),
               label: Text(
                 checkin.jaFezHoje
-                    ? 'Check-in de hoje concluído (+${checkin.recompensaHojeTotal} pts)'
-                    : 'Fazer check-in de hoje (+${checkin.recompensaHojeTotal} EcoPoints)',
+                    ? 'Check-in realizado (+${checkin.recompensaHojeTotal} pts)'
+                    : 'Fazer check-in (+${checkin.recompensaHojeTotal} pts)',
                 style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -381,8 +354,8 @@ class GamificacaoCheckinCard extends StatelessWidget {
   }
 }
 
-class _DayPill extends StatelessWidget {
-  const _DayPill({required this.dia});
+class _DayCircle extends StatelessWidget {
+  const _DayCircle({required this.dia});
 
   final GamificacaoDiaCheckin dia;
 
@@ -393,49 +366,45 @@ class _DayPill extends StatelessWidget {
         : dia.atual
         ? AppColors.goldSoft
         : AppColors.backgroundAlt;
-    final titleColor = dia.concluido
-        ? Colors.white.withValues(alpha: .85)
-        : dia.atual
-        ? AppColors.goldText
-        : AppColors.textLight;
-    final valueColor = dia.concluido
-        ? Colors.white
-        : dia.atual
-        ? AppColors.goldText
-        : AppColors.textDark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        children: [
-          Text(
-            'D${dia.dia}',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              color: titleColor,
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: bg,
           ),
-          const SizedBox(height: 4),
-          if (dia.concluido)
-            const Icon(LucideIcons.check, size: 15, color: Colors.white)
-          else
-            Text(
-              '+${dia.pontosTotal}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w800,
-                color: valueColor,
-              ),
-            ),
-        ],
-      ),
+          child: Center(
+            child: dia.concluido
+                ? const Icon(LucideIcons.check, size: 15, color: Colors.white)
+                : Text(
+                    '+${dia.pontosTotal}',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: dia.atual
+                          ? AppColors.goldText
+                          : AppColors.textLight,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          'D${dia.dia}',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: dia.atual || dia.concluido
+                ? FontWeight.w600
+                : FontWeight.w400,
+            color: dia.atual
+                ? AppColors.textDark
+                : AppColors.textLight,
+          ),
+        ),
+      ],
     );
   }
 }
