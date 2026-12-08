@@ -28,6 +28,7 @@ from ..application.authorization import (
     usuario_pode_operar_solicitacao,
     usuario_pode_visualizar_solicitacao,
 )
+from ..application.catalogo import montar_catalogo_produtos
 from ..application.elegibilidade import DemandaColeta
 from ..application.excecoes_operacionais import ServicoExcecoesOperacionais
 from ..application.factories import DispositivoFactory, MetodoTratamentoFactory
@@ -4064,6 +4065,19 @@ def criar_blueprint_api_v1(
                 'Content-Disposition': f'attachment; filename={numero}.pdf',
             },
         )
+
+    @bp.route('/catalogo', methods=['GET'])
+    @requer_autenticacao_api
+    def obter_catalogo_api():
+        busca = (request.args.get('q') or '').strip()
+        categoria = (request.args.get('categoria') or '').strip()
+        return jsonify(
+            montar_catalogo_produtos(
+                dados,
+                busca=busca,
+                categoria=categoria,
+            )
+        ), 200
 
     servico_gamificacao = ServicoGamificacao(dados, servico_descarte)
 
