@@ -10,6 +10,7 @@ import '../../features/admin/usuarios_admin_screen.dart';
 import '../../features/auth/auth_controller.dart';
 import '../../features/auth/cadastro_screen.dart';
 import '../../features/auth/login_screen.dart';
+import '../../features/catalog/catalogo_screen.dart';
 import '../../features/citizen/entregas_screen.dart';
 import '../../features/citizen/nova_solicitacao_screen.dart';
 import '../../features/citizen/pontos_screen.dart';
@@ -97,6 +98,7 @@ bool rotaPermitidaParaPerfil(String path, String tipo) {
 
   if (limpo == '/home' ||
       limpo == '/perfil' ||
+      limpo == '/catalogo' ||
       limpo == '/notificacoes' ||
       limpo == '/conversas' ||
       limpo.startsWith('/conversas/')) {
@@ -225,10 +227,18 @@ final List<RouteBase> appRoutes = [
     builder: (context, state) => const GamificacaoScreen(),
   ),
   GoRoute(
+    path: '/catalogo',
+    builder: (context, state) => const CatalogoScreen(),
+  ),
+  GoRoute(
     path: '/solicitacoes/nova',
     builder: (context, state) => NovaSolicitacaoScreen(
       tipoInicial: state.uri.queryParameters['tipo'],
       pontoIdInicial: state.uri.queryParameters['pontoId'],
+      categoriaInicial: state.uri.queryParameters['categoria'],
+      subcategoriaInicial: state.uri.queryParameters['subcategoria'],
+      nomeInicial: state.uri.queryParameters['nome'],
+      pesoInicial: state.uri.queryParameters['peso'],
     ),
   ),
   GoRoute(

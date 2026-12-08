@@ -158,6 +158,12 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         subtitle: 'Missões, check-in diário, selos, ranking e recompensas',
         route: '/gamificacao',
       ),
+      const NavFeatureShortcut(
+        icon: LucideIcons.bookOpen,
+        title: 'Catálogo e guia de valores',
+        subtitle: 'Simular estimativa e consultar classificação de aparelhos',
+        route: '/catalogo',
+      ),
       NavFeatureShortcut(
         icon: LucideIcons.bell,
         title: 'Notificações',

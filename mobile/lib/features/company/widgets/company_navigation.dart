@@ -168,6 +168,12 @@ class _CompanyNavigationState extends ConsumerState<CompanyNavigation> {
         useGo: true,
       ),
       const NavFeatureShortcut(
+        icon: LucideIcons.bookOpen,
+        title: 'Guia de classificação',
+        subtitle: 'Critérios oficiais por subcategoria e estado do aparelho',
+        route: '/catalogo',
+      ),
+      const NavFeatureShortcut(
         icon: Icons.workspace_premium_outlined,
         title: 'Planos EcoTech',
         subtitle: 'Comparar recursos e alterar assinatura',

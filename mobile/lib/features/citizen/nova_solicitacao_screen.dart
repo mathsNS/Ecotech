@@ -20,6 +20,7 @@ import '../../data/citizen/solicitation_draft_storage.dart';
 import '../../shared/widgets/app_controls.dart';
 import '../../shared/widgets/app_motion.dart';
 import '../../shared/widgets/legal_sheets.dart';
+import '../catalog/guia_classificacao_sheet.dart';
 import '../dashboard/dashboard_controller.dart';
 import 'citizen_controller.dart';
 import 'pontos_screen.dart';
@@ -33,12 +34,20 @@ class NovaSolicitacaoScreen extends ConsumerStatefulWidget {
   const NovaSolicitacaoScreen({
     this.tipoInicial,
     this.pontoIdInicial,
+    this.categoriaInicial,
+    this.subcategoriaInicial,
+    this.nomeInicial,
+    this.pesoInicial,
     this.exibirPopupLgpd = true,
     super.key,
   });
 
   final String? tipoInicial;
   final String? pontoIdInicial;
+  final String? categoriaInicial;
+  final String? subcategoriaInicial;
+  final String? nomeInicial;
+  final String? pesoInicial;
   final bool exibirPopupLgpd;
 
   @override
@@ -122,6 +131,26 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
         ? 'entrega_ponto'
         : 'domiciliar';
     _pontoId = widget.pontoIdInicial;
+    final cat = widget.categoriaInicial;
+    if (cat != null && _subcategorias.containsKey(cat)) {
+      _tipoDispositivo = cat;
+      final sub = widget.subcategoriaInicial;
+      final lista = _subcategorias[cat]!;
+      _subcategoria =
+          (sub != null && lista.any((item) => item.$1 == sub))
+          ? sub
+          : lista.first.$1;
+    }
+    if ((widget.nomeInicial ?? '').trim().isNotEmpty) {
+      _nome.text = widget.nomeInicial!.trim();
+    }
+    if ((widget.pesoInicial ?? '').trim().isNotEmpty) {
+      final parsed = double.tryParse(widget.pesoInicial!.replaceAll(',', '.'));
+      if (parsed != null && parsed > 0) {
+        _pesoDesconhecido = false;
+        _peso.text = parsed.toStringAsFixed(parsed < 1 ? 2 : 1).replaceAll('.', ',');
+      }
+    }
     for (final c in _todosControllers) {
       c.addListener(_agendarSalvarRascunho);
     }
@@ -143,6 +172,34 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
     _referencia,
     _contato,
   ];
+
+  Future<void> _abrirGuiaClassificacao() async {
+    final selecao = await showGuiaClassificacaoSheet(
+      context,
+      categoriaInicial: _tipoDispositivo,
+      subcategoriaDestaque: _subcategoria,
+      permitirSelecao: true,
+    );
+    if (selecao == null || !mounted) return;
+    setState(() {
+      if (_subcategorias.containsKey(selecao.categoria)) {
+        _tipoDispositivo = selecao.categoria;
+        final lista = _subcategorias[selecao.categoria]!;
+        _subcategoria = lista.any((item) => item.$1 == selecao.subcategoria)
+            ? selecao.subcategoria
+            : lista.first.$1;
+      }
+      if ((selecao.nome ?? '').trim().isNotEmpty) {
+        _nome.text = selecao.nome!.trim();
+      }
+      if (selecao.pesoMedioKg != null && selecao.pesoMedioKg! > 0) {
+        _pesoDesconhecido = false;
+        final p = selecao.pesoMedioKg!;
+        _peso.text = p.toStringAsFixed(p < 1 ? 2 : 1).replaceAll('.', ',');
+      }
+    });
+    _agendarSalvarRascunho();
+  }
 
   bool get _temDadosPreenchidos =>
       _nome.text.trim().isNotEmpty ||
@@ -515,6 +572,15 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            key: const Key('btn_abrir_guia_catalogo'),
+            onPressed: _abrirGuiaClassificacao,
+            icon: const Icon(LucideIcons.bookOpen, size: 15),
+            label: const Text('Buscar modelo ou como classificar'),
           ),
         ),
         CollectionField(

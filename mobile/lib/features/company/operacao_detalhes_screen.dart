@@ -17,6 +17,7 @@ import '../../shared/widgets/app_controls.dart';
 import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/delivery_qr_sheet.dart';
 import '../../shared/widgets/reason_action_sheet.dart';
+import '../catalog/guia_classificacao_sheet.dart';
 import '../operations/operations_widgets.dart';
 import 'company_controller.dart';
 import 'widgets/company_states.dart';
@@ -1238,9 +1239,31 @@ class _AvaliacaoSheetState extends State<_AvaliacaoSheet> {
                 style: TextStyle(fontSize: 13, color: AppColors.textLight),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'ESTADO DO PRODUTO',
-                style: AppTextStyles.sectionEyebrow,
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'ESTADO DO PRODUTO',
+                      style: AppTextStyles.sectionEyebrow,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('empresa_btn_guia_classificacao'),
+                    onPressed: () => showGuiaClassificacaoSheet(
+                      context,
+                      permitirSelecao: false,
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(LucideIcons.bookOpen, size: 14),
+                    label: const Text(
+                      'Guia técnico',
+                      style: TextStyle(fontSize: 12),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 8),
               Wrap(
