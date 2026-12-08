@@ -50,6 +50,7 @@ class _ConversasScreenState extends ConsumerState<ConversasScreen> {
     return AppBackScope(
       child: Scaffold(
         backgroundColor: operationsBackground,
+        extendBody: userType == 'empresa' || userType == 'cidadao',
         appBar: EcoTechDashboardHeader(
           name: usuario?.nome ?? 'EcoTech',
           showBackButton: userType == 'administrador',
@@ -189,11 +190,19 @@ class _ConversasScreenState extends ConsumerState<ConversasScreen> {
                       itemCount: filtradas.length,
                       itemBuilder: (context, index) => Padding(
                         padding: const EdgeInsets.only(bottom: 14),
-                        child: _ConversaTile(filtradas[index]),
+                        child: _ConversaTile(
+                          filtradas[index],
+                          destacarColetaPrimeiro: userType == 'empresa',
+                        ),
                       ),
                     ),
                   ),
-                const SliverToBoxAdapter(child: SizedBox(height: 44)),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height:
+                        userType == 'empresa' || userType == 'cidadao' ? 120 : 44,
+                  ),
+                ),
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: Column(
@@ -249,8 +258,13 @@ class _ConversasScreenState extends ConsumerState<ConversasScreen> {
 }
 
 class _ConversaTile extends StatelessWidget {
-  const _ConversaTile(this.conversa);
+  const _ConversaTile(this.conversa, {this.destacarColetaPrimeiro = false});
   final ConversaData conversa;
+  final bool destacarColetaPrimeiro;
+
+  String get _shortId => conversa.solicitacaoId.length > 8
+      ? conversa.solicitacaoId.substring(0, 8)
+      : conversa.solicitacaoId;
 
   @override
   Widget build(BuildContext context) => Material(
@@ -262,41 +276,110 @@ class _ConversaTile extends StatelessWidget {
     child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       onTap: () => context.push('/conversas/${conversa.solicitacaoId}'),
-      minVerticalPadding: 20,
+      minVerticalPadding: 16,
       leading: Badge.count(
         count: conversa.naoLidas,
         isLabelVisible: conversa.naoLidas > 0,
         backgroundColor: const Color(0xFFE30620),
         child: CircleAvatar(
-          radius: 27,
+          radius: 26,
           backgroundColor: operationsSoftGreen,
           foregroundColor: operationsDeepGreen,
           child: Text(
             conversa.contatoNome.trim().isEmpty
                 ? 'E'
                 : conversa.contatoNome.trim().substring(0, 1).toUpperCase(),
-            style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
         ),
       ),
-      title: Row(
-        children: [
-          Expanded(
-            child: Text(
-              conversa.contatoNome,
-              style: TextStyle(
-                fontWeight: conversa.naoLidas > 0
-                    ? FontWeight.w800
-                    : FontWeight.w600,
-              ),
+      title: destacarColetaPrimeiro
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      key: Key('conversa_coleta_destaque_${conversa.solicitacaoId}'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primary,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        'Coleta #$_shortId',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                    if (conversa.estado.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          conversa.estado,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: operationsDeepGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    Text(
+                      _hora(conversa.ultimaMensagemEm),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                Text(
+                  conversa.contatoNome,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: conversa.naoLidas > 0
+                        ? FontWeight.w800
+                        : FontWeight.w700,
+                    color: operationsDark,
+                  ),
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    conversa.contatoNome,
+                    style: TextStyle(
+                      fontWeight: conversa.naoLidas > 0
+                          ? FontWeight.w800
+                          : FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Text(
+                  _hora(conversa.ultimaMensagemEm),
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AppColors.textLight,
+                  ),
+                ),
+              ],
             ),
-          ),
-          Text(
-            _hora(conversa.ultimaMensagemEm),
-            style: const TextStyle(fontSize: 11, color: AppColors.textLight),
-          ),
-        ],
-      ),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -306,22 +389,24 @@ class _ConversaTile extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          const SizedBox(height: 4),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF1ED),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Text(
-              'Coleta #${conversa.solicitacaoId.length > 8 ? conversa.solicitacaoId.substring(0, 8) : conversa.solicitacaoId}',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: operationsDeepGreen,
+          if (!destacarColetaPrimeiro) ...[
+            const SizedBox(height: 4),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFEAF1ED),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Coleta #$_shortId',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: operationsDeepGreen,
+                ),
               ),
             ),
-          ),
+          ],
           if (conversa.encerrada)
             const Text(
               'Conversa encerrada',

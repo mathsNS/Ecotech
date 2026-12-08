@@ -59,6 +59,7 @@ class _OperacoesEmpresaScreenState
     return AppBackScope(
       child: Scaffold(
         backgroundColor: operationsBackground,
+        extendBody: !isAdmin,
         appBar: EcoTechDashboardHeader(
           name: name,
           showBackButton: isAdmin,
@@ -74,7 +75,7 @@ class _OperacoesEmpresaScreenState
               ref.refresh(operacoesEmpresaProvider(_consulta).future),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 27, 16, 28),
+            padding: EdgeInsets.fromLTRB(16, 27, 16, isAdmin ? 28 : 120),
             children: [
               const Text(
                 'Gerenciamento de\nOperações',
@@ -88,11 +89,18 @@ class _OperacoesEmpresaScreenState
               ),
               const SizedBox(height: 8),
               const Text(
-                'Controle e acompanhamento de todas as solicitações',
+                'Toque em um card de resumo para filtrar rapidamente por status.',
                 style: TextStyle(fontSize: 13.5, color: operationsMuted),
               ),
               const SizedBox(height: 21),
-              _Metrics(data.estatisticas),
+              _Metrics(
+                stats: data.estatisticas,
+                selectedEstado: _estado,
+                onToggleEstado: (estado) => setState(() {
+                  _estado = _estado == estado ? '' : estado;
+                  _pagina = 1;
+                }),
+              ),
               const SizedBox(height: 18),
               TextField(
                 controller: _buscaController,
@@ -177,9 +185,15 @@ class _OperacoesEmpresaScreenState
 }
 
 class _Metrics extends StatelessWidget {
-  const _Metrics(this.stats);
+  const _Metrics({
+    required this.stats,
+    required this.selectedEstado,
+    required this.onToggleEstado,
+  });
 
   final Map<String, int> stats;
+  final String selectedEstado;
+  final ValueChanged<String> onToggleEstado;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -188,17 +202,23 @@ class _Metrics extends StatelessWidget {
         children: [
           Expanded(
             child: OperationsMetric(
+              key: const Key('operacoes_card_pendentes'),
               icon: Icons.alarm_outlined,
               value: stats['pendentes'] ?? 0,
               label: 'Solicitações Pendentes',
+              selected: selectedEstado == 'Solicitado',
+              onTap: () => onToggleEstado('Solicitado'),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: OperationsMetric(
+              key: const Key('operacoes_card_em_coleta'),
               icon: Icons.business_outlined,
               value: stats['em_coleta'] ?? 0,
               label: 'Em Coleta',
+              selected: selectedEstado == 'Coletado',
+              onTap: () => onToggleEstado('Coletado'),
             ),
           ),
         ],
@@ -208,17 +228,27 @@ class _Metrics extends StatelessWidget {
         children: [
           Expanded(
             child: OperationsMetric(
+              key: const Key('operacoes_card_processando'),
               icon: Icons.settings_outlined,
               value: stats['processando'] ?? 0,
               label: 'Em Processamento',
+              selected: selectedEstado == 'Em Processamento',
+              onTap: () => onToggleEstado('Em Processamento'),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: OperationsMetric(
+              key: const Key('operacoes_card_finalizadas'),
               icon: Icons.check_circle_outline,
               value: stats['finalizadas'] ?? 0,
               label: 'Finalizadas',
+              selected:
+                  selectedEstado == 'finalizadas' ||
+                  selectedEstado == 'Reciclado' ||
+                  selectedEstado == 'Reutilizado' ||
+                  selectedEstado == 'Descartado',
+              onTap: () => onToggleEstado('finalizadas'),
             ),
           ),
         ],

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
@@ -12,6 +13,7 @@ import '../../core/utils/pdf_actions.dart';
 import '../../data/citizen/citizen_data.dart';
 import '../../data/company/operation_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_controls.dart';
 import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/delivery_qr_sheet.dart';
 import '../../shared/widgets/reason_action_sheet.dart';
@@ -62,6 +64,8 @@ class OperacaoDetalhesScreen extends ConsumerWidget {
             children: [
               _Cabecalho(dados),
               const SizedBox(height: 12),
+              _Acoes(dados: dados, apenasExcecoes: false),
+              const SizedBox(height: 12),
               _PesoCard(dados),
               const SizedBox(height: 12),
               _Secao(
@@ -82,32 +86,10 @@ class OperacaoDetalhesScreen extends ConsumerWidget {
               ],
               const SizedBox(height: 12),
               _Historico(dados.historico),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  if (dados.estado == 'Solicitado' ||
-                      dados.estado == 'Buscando Empresa') ...[
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () =>
-                            context.push('/solicitacoes/$id/agenda'),
-                        icon: const Icon(Icons.calendar_month_outlined),
-                        label: const Text('Agenda'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                  ],
-                  Expanded(
-                    child: ElevatedButton.icon(
-                      onPressed: () => context.push('/conversas/$id'),
-                      icon: const Icon(Icons.chat_bubble_outline),
-                      label: const Text('Conversa'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              _Acoes(dados: dados),
+              if (dados.podeRegistrarNoShow || dados.podeDesistir) ...[
+                const SizedBox(height: 14),
+                _Acoes(dados: dados, apenasExcecoes: true),
+              ],
             ],
           ),
         ),
@@ -489,8 +471,9 @@ class _Historico extends StatelessWidget {
 }
 
 class _Acoes extends ConsumerStatefulWidget {
-  const _Acoes({required this.dados});
+  const _Acoes({required this.dados, this.apenasExcecoes = false});
   final OperacaoDetalhesData dados;
+  final bool apenasExcecoes;
 
   @override
   ConsumerState<_Acoes> createState() => _AcoesState();
@@ -500,144 +483,261 @@ class _AcoesState extends ConsumerState<_Acoes> {
   bool _processando = false;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      if (widget.dados.emDisputaPeso ||
-          widget.dados.aguardandoAprovacaoPeso) ...[
-        Container(
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: AppColors.warningSoft,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Text(
-            widget.dados.emDisputaPeso
-                ? 'Operação pausada por disputa de peso. Aguarde a decisão administrativa antes de finalizar.'
-                : 'Divergência de peso >= 20% registrada. Aguardando aprovação ou contestação pelo cidadão antes de finalizar.',
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: AppColors.warningText,
+  Widget build(BuildContext context) {
+    if (widget.apenasExcecoes) {
+      return AppSectionCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'OCORRÊNCIAS E EXCEÇÕES',
+              style: AppTextStyles.sectionEyebrow,
             ),
-          ),
+            const SizedBox(height: 4),
+            const Text(
+              'Imprevistos na coleta',
+              style: TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
+              ),
+            ),
+            if (widget.dados.podeRegistrarNoShow) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: _processando ? null : _registrarNoShow,
+                icon: const Icon(Icons.event_busy_outlined),
+                label: const Text('Registrar ausência (no-show)'),
+              ),
+            ],
+            if (widget.dados.podeDesistir) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.errorText,
+                  side: const BorderSide(color: AppColors.error),
+                ),
+                onPressed: _processando ? null : _desistir,
+                icon: const Icon(Icons.exit_to_app_rounded),
+                label: const Text('Desistir da coleta'),
+              ),
+            ],
+          ],
         ),
-      ],
-      if (widget.dados.mtrDisponivel) ...[
-        Container(
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: widget.dados.mtrPronto ||
-                    (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
-                ? AppColors.successSoft
-                : AppColors.warningSoft,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      );
+    }
+
+    final temAcaoPrincipal =
+        widget.dados.podeConfirmarEntregaQr ||
+        widget.dados.podeAvancar ||
+        widget.dados.mtrDisponivel;
+    final mostrarAgenda =
+        widget.dados.estado == 'Solicitado' ||
+        widget.dados.estado == 'Buscando Empresa';
+
+    return AppSectionCard(
+      key: const Key('operacao_card_acoes_principais'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Text(
-                (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
-                    ? 'MTR emitido · SINIR: ${widget.dados.mtrProtocoloSinir}'
-                    : widget.dados.mtrPronto
-                    ? 'MTR pronto para emissão formal'
-                    : 'MTR em modo rascunho — complete o cadastro operacional',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: widget.dados.mtrPronto ||
-                          (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
-                      ? AppColors.successText
-                      : AppColors.warningText,
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'AÇÕES DA OPERAÇÃO',
+                      style: AppTextStyles.sectionEyebrow,
+                    ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Próximos passos',
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              if (!widget.dados.mtrPronto &&
-                  (widget.dados.mtrProtocoloSinir ?? '').isEmpty) ...[
-                const SizedBox(height: 6),
-                TextButton.icon(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 30),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              if (widget.dados.exigeAvaliacao)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-                  onPressed: () => context.push('/empresa/cadastro-operacional'),
-                  icon: const Icon(Icons.edit_note_outlined, size: 18),
-                  label: const Text('Completar cadastro operacional'),
+                  decoration: BoxDecoration(
+                    color: AppColors.goldSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Pronta p/ avaliar',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.goldText,
+                    ),
+                  ),
                 ),
-              ],
             ],
           ),
-        ),
-        OutlinedButton.icon(
-          key: const Key('btn_baixar_mtr'),
-          onPressed: _processando ? null : _abrirOpcoesMtr,
-          icon: const Icon(Icons.picture_as_pdf_outlined),
-          label: Text(
-            widget.dados.mtrPronto ||
-                    (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
-                ? 'Visualizar, baixar ou compartilhar MTR'
-                : 'Visualizar ou baixar MTR (rascunho)',
-          ),
-        ),
-        if (widget.dados.podeRegistrarSinir) ...[
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            key: const Key('btn_registrar_sinir'),
-            onPressed: _processando ? null : _registrarSinir,
-            icon: const Icon(Icons.fact_check_outlined),
-            label: Text(
-              (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
-                  ? 'Atualizar protocolo SINIR'
-                  : 'Registrar protocolo SINIR',
+          if (widget.dados.emDisputaPeso ||
+              widget.dados.aguardandoAprovacaoPeso) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.warningSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                widget.dados.emDisputaPeso
+                    ? 'Operação pausada por disputa de peso. Aguarde a decisão administrativa antes de finalizar.'
+                    : 'Divergência de peso >= 20% registrada. Aguardando aprovação ou contestação pelo cidadão antes de finalizar.',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.warningText,
+                ),
+              ),
             ),
+          ],
+          if (widget.dados.podeConfirmarEntregaQr) ...[
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _processando ? null : _confirmarEntregaQr,
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: const Text('Confirmar entrega (QR + Foto)'),
+            ),
+          ],
+          if (widget.dados.podeAvancar) ...[
+            const SizedBox(height: 10),
+            ElevatedButton.icon(
+              onPressed: _processando ||
+                      (widget.dados.exigeAvaliacao &&
+                          (widget.dados.emDisputaPeso ||
+                              widget.dados.aguardandoAprovacaoPeso))
+                  ? null
+                  : _avancar,
+              icon: Icon(
+                widget.dados.exigeAvaliacao
+                    ? LucideIcons.circleCheckBig
+                    : Icons.arrow_forward,
+                size: 18,
+              ),
+              label: Text(_rotuloAvanco(widget.dados)),
+            ),
+          ],
+          if (widget.dados.mtrDisponivel) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: widget.dados.mtrPronto ||
+                        (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                    ? AppColors.successSoft
+                    : AppColors.warningSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                        ? 'MTR emitido · SINIR: ${widget.dados.mtrProtocoloSinir}'
+                        : widget.dados.mtrPronto
+                        ? 'MTR pronto para emissão formal'
+                        : 'MTR em modo rascunho — complete o cadastro operacional',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: widget.dados.mtrPronto ||
+                              (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                          ? AppColors.successText
+                          : AppColors.warningText,
+                    ),
+                  ),
+                  if (!widget.dados.mtrPronto &&
+                      (widget.dados.mtrProtocoloSinir ?? '').isEmpty) ...[
+                    const SizedBox(height: 6),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 30),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () =>
+                          context.push('/empresa/cadastro-operacional'),
+                      icon: const Icon(Icons.edit_note_outlined, size: 18),
+                      label: const Text('Completar cadastro operacional'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('btn_baixar_mtr'),
+              onPressed: _processando ? null : _abrirOpcoesMtr,
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              label: Text(
+                widget.dados.mtrPronto ||
+                        (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                    ? 'Visualizar, baixar ou compartilhar MTR'
+                    : 'Visualizar ou baixar MTR (rascunho)',
+              ),
+            ),
+            if (widget.dados.podeRegistrarSinir) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('btn_registrar_sinir'),
+                onPressed: _processando ? null : _registrarSinir,
+                icon: const Icon(Icons.fact_check_outlined),
+                label: Text(
+                  (widget.dados.mtrProtocoloSinir ?? '').isNotEmpty
+                      ? 'Atualizar protocolo SINIR'
+                      : 'Registrar protocolo SINIR',
+                ),
+              ),
+            ],
+          ],
+          SizedBox(height: temAcaoPrincipal ? 12 : 10),
+          Row(
+            children: [
+              if (mostrarAgenda) ...[
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        context.push('/solicitacoes/${widget.dados.id}/agenda'),
+                    icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                    label: const Text('Agenda'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ],
+              Expanded(
+                child: temAcaoPrincipal
+                    ? OutlinedButton.icon(
+                        onPressed: () =>
+                            context.push('/conversas/${widget.dados.id}'),
+                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                        label: const Text('Conversa'),
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: () =>
+                            context.push('/conversas/${widget.dados.id}'),
+                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                        label: const Text('Conversa'),
+                      ),
+              ),
+            ],
           ),
         ],
-      ],
-      if (widget.dados.podeConfirmarEntregaQr) ...[
-        const SizedBox(height: 10),
-        ElevatedButton.icon(
-          onPressed: _processando ? null : _confirmarEntregaQr,
-          icon: const Icon(Icons.qr_code_scanner_rounded),
-          label: const Text('Confirmar entrega (QR + Foto)'),
-        ),
-      ],
-      if (widget.dados.podeAvancar) ...[
-        const SizedBox(height: 10),
-        ElevatedButton.icon(
-          onPressed: _processando ||
-                  (widget.dados.exigeAvaliacao &&
-                      (widget.dados.emDisputaPeso ||
-                          widget.dados.aguardandoAprovacaoPeso))
-              ? null
-              : _avancar,
-          icon: const Icon(Icons.arrow_forward),
-          label: Text(_rotuloAvanco(widget.dados)),
-        ),
-      ],
-      if (widget.dados.podeRegistrarNoShow) ...[
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _processando ? null : _registrarNoShow,
-          icon: const Icon(Icons.event_busy_outlined),
-          label: const Text('Registrar ausência (no-show)'),
-        ),
-      ],
-      if (widget.dados.podeDesistir) ...[
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-            foregroundColor: AppColors.errorText,
-            side: const BorderSide(color: AppColors.error),
-          ),
-          onPressed: _processando ? null : _desistir,
-          icon: const Icon(Icons.exit_to_app_rounded),
-          label: const Text('Desistir da coleta'),
-        ),
-      ],
-    ],
-  );
+      ),
+    );
+  }
 
   Future<void> _avancar() async {
     _AvaliacaoPayload? payload;
@@ -646,7 +746,12 @@ class _AcoesState extends ConsumerState<_Acoes> {
       payload = await showModalBottomSheet<_AvaliacaoPayload>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => const _AvaliacaoSheet(),
+        backgroundColor: AppColors.background,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        builder: (_) => _AvaliacaoSheet(dados: widget.dados),
       );
     } else if (widget.dados.exigePeso) {
       pesoAuditado = await showAuditedWeightSheet(
@@ -963,7 +1068,8 @@ class _AvaliacaoPayload {
 }
 
 class _AvaliacaoSheet extends StatefulWidget {
-  const _AvaliacaoSheet();
+  const _AvaliacaoSheet({required this.dados});
+  final OperacaoDetalhesData dados;
 
   @override
   State<_AvaliacaoSheet> createState() => _AvaliacaoSheetState();
@@ -983,9 +1089,24 @@ class _AvaliacaoSheetState extends State<_AvaliacaoSheet> {
     super.dispose();
   }
 
+  String get _rotuloEstado => switch (_estado) {
+    'funcionando' => 'Funcionando',
+    'defeito_leve' => 'Defeito leve',
+    'defeito_grave' => 'Defeito grave',
+    _ => 'Sucata',
+  };
+
+  String get _rotuloMetodo => switch (_metodo) {
+    'reuso' => 'Reuso',
+    'descarte_controlado' => 'Descarte controlado',
+    _ => 'Reciclagem',
+  };
+
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final pesoRef =
+        widget.dados.pesoConfirmadoKg ?? widget.dados.pesoEstimadoKg;
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(20, 4, 20, inset + 20),
@@ -995,67 +1116,80 @@ class _AvaliacaoSheetState extends State<_AvaliacaoSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Avaliar material',
+                'Avaliar e finalizar operação',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
                   color: AppColors.textDark,
                 ),
               ),
               const SizedBox(height: 6),
               const Text(
-                'Defina o estado, o tratamento ambiental e o valor final do material.',
+                'Defina a condição do material, o tratamento ambiental e confira o resumo antes de encerrar.',
                 style: TextStyle(fontSize: 13, color: AppColors.textLight),
               ),
               const SizedBox(height: 16),
-              DropdownButtonFormField<String>(
-                initialValue: _estado,
-                decoration: const InputDecoration(
-                  labelText: 'Estado do produto',
-                ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'funcionando',
-                    child: Text('Funcionando'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'defeito_leve',
-                    child: Text('Defeito leve'),
-                  ),
-                  DropdownMenuItem(
-                    value: 'defeito_grave',
-                    child: Text('Defeito grave'),
-                  ),
-                  DropdownMenuItem(value: 'sucata', child: Text('Sucata')),
-                ],
-                onChanged: (value) => setState(() => _estado = value!),
+              const Text(
+                'ESTADO DO PRODUTO',
+                style: AppTextStyles.sectionEyebrow,
               ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _metodo,
-                decoration: const InputDecoration(labelText: 'Tratamento'),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'reciclagem',
-                    child: Text('Reciclagem'),
-                  ),
-                  DropdownMenuItem(value: 'reuso', child: Text('Reuso')),
-                  DropdownMenuItem(
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in const [
+                    ('funcionando', 'Funcionando'),
+                    ('defeito_leve', 'Defeito leve'),
+                    ('defeito_grave', 'Defeito grave'),
+                    ('sucata', 'Sucata'),
+                  ])
+                    ChoiceChip(
+                      label: Text(item.$2),
+                      selected: _estado == item.$1,
+                      showCheckmark: false,
+                      selectedColor: AppColors.primary,
+                      backgroundColor: AppColors.canvas,
+                      labelStyle: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _estado == item.$1
+                            ? Colors.white
+                            : AppColors.textDark,
+                      ),
+                      onSelected: (_) => setState(() => _estado = item.$1),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'TRATAMENTO AMBIENTAL',
+                style: AppTextStyles.sectionEyebrow,
+              ),
+              const SizedBox(height: 8),
+              AppPillSegment<String>(
+                selected: _metodo,
+                onChanged: (value) => setState(() => _metodo = value),
+                options: const [
+                  AppSegmentOption(value: 'reciclagem', label: 'Reciclagem'),
+                  AppSegmentOption(value: 'reuso', label: 'Reuso'),
+                  AppSegmentOption(
                     value: 'descarte_controlado',
-                    child: Text('Descarte controlado'),
+                    label: 'Controlado',
                   ),
                 ],
-                onChanged: (value) => setState(() => _metodo = value!),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               TextField(
                 controller: _valor,
+                onChanged: (_) => setState(() {}),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
                 decoration: const InputDecoration(
                   labelText: 'Valor por item (opcional)',
-                  helperText: 'Em branco usa a tabela de preços',
+                  helperText: 'Em branco usa a tabela de preços da EcoTech',
                   prefixText: 'R\$ ',
                 ),
               ),
@@ -1064,8 +1198,53 @@ class _AvaliacaoSheetState extends State<_AvaliacaoSheet> {
                 controller: _justificativa,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  labelText: 'Justificativa do valor',
+                  labelText: 'Justificativa do valor (se diferente da tabela)',
                   errorText: _erro,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                key: const Key('avaliacao_resumo_finalizacao'),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.secondary,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: AppShadows.subtle,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'RESUMO DE FINALIZAÇÃO',
+                      style: AppTextStyles.sectionEyebrow,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      '${widget.dados.cidadao} · ${AppFormatters.numero(pesoRef, casas: 2)} kg',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$_rotuloEstado → $_rotuloMetodo · ${_valor.text.trim().isEmpty ? 'Tabela EcoTech' : 'R\$ ${_valor.text.trim()} / item'}',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.primaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Ao finalizar, o crédito é lançado ao cidadão e o documento MTR fica disponível.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 18),
@@ -1079,9 +1258,10 @@ class _AvaliacaoSheetState extends State<_AvaliacaoSheet> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: ElevatedButton(
+                    child: ElevatedButton.icon(
                       onPressed: _confirmar,
-                      child: const Text('Finalizar'),
+                      icon: const Icon(LucideIcons.circleCheckBig, size: 17),
+                      label: const Text('Finalizar'),
                     ),
                   ),
                 ],

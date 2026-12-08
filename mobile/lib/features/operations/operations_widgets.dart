@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_motion.dart';
 
 const operationsBackground = AppColors.backgroundAlt;
 const operationsBorder = AppColors.border;
@@ -15,52 +16,98 @@ class OperationsMetric extends StatelessWidget {
     required this.icon,
     required this.value,
     required this.label,
+    this.selected = false,
+    this.onTap,
     super.key,
   });
 
   final IconData icon;
   final int value;
   final String label;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 133),
-    padding: const EdgeInsets.fromLTRB(16, 17, 12, 15),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      boxShadow: AppShadows.card,
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: const BoxDecoration(
-            color: operationsSoftGreen,
-            shape: BoxShape.circle,
+  Widget build(BuildContext context) {
+    final card = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      constraints: const BoxConstraints(minHeight: 133),
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 15),
+      decoration: BoxDecoration(
+        color: selected ? AppColors.primary : Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: selected ? AppShadows.hero : AppShadows.card,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? Colors.white.withValues(alpha: 0.18)
+                      : operationsSoftGreen,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  icon,
+                  size: 21,
+                  color: selected ? Colors.white : operationsDeepGreen,
+                ),
+              ),
+              const Spacer(),
+              if (onTap != null && selected)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'Filtro',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          child: Icon(icon, size: 21, color: operationsDeepGreen),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          '$value',
-          style: const TextStyle(
-            fontSize: 24,
-            height: 1,
-            fontWeight: FontWeight.w700,
-            color: operationsDark,
+          const SizedBox(height: 12),
+          Text(
+            '$value',
+            style: TextStyle(
+              fontSize: 24,
+              height: 1,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : operationsDark,
+            ),
           ),
-        ),
-        const SizedBox(height: 7),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10.5, color: operationsMuted),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 7),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+              color: selected
+                  ? Colors.white.withValues(alpha: 0.88)
+                  : operationsMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) return card;
+    return AppTapScale(onTap: onTap, scale: 0.97, child: card);
+  }
 }
 
 class OperationsFilters extends StatelessWidget {
@@ -79,6 +126,7 @@ class OperationsFilters extends StatelessWidget {
     ('Solicitado', 'Solicitado'),
     ('Coletado', 'Coletado'),
     ('Em processamento', 'Em Processamento'),
+    ('Finalizadas', 'finalizadas'),
     ('Reciclado', 'Reciclado'),
     ('Reutilizado', 'Reutilizado'),
     ('Descartado', 'Descartado'),

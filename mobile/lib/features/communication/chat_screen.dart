@@ -95,21 +95,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    contato.isEmpty ? 'Conversa da coleta' : contato,
+                    usuario?.tipo == 'empresa'
+                        ? 'Coleta #$id'
+                        : (contato.isEmpty ? 'Conversa da coleta' : contato),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    'Coleta #$id',
+                    usuario?.tipo == 'empresa'
+                        ? (contato.isEmpty ? 'Cidadão' : contato)
+                        : 'Coleta #$id',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 11.5,
                       color: operationsMuted,
-                      letterSpacing: .5,
+                      letterSpacing: .3,
                     ),
                   ),
                 ],
