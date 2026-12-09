@@ -211,6 +211,7 @@ class LedgerFinanceiroRepoMixin:
         reservado = 0
         pago = 0
         estornado = 0
+        doado = 0
         for r in rows:
             tipo = r['tipo']
             val = int(r['valor_centavos'] or 0)
@@ -226,9 +227,11 @@ class LedgerFinanceiroRepoMixin:
                 pago += val
             elif tipo == 'ESTORNO_SAQUE':
                 estornado += val
+            elif tipo == 'DOACAO_CAUSA':
+                doado += val
 
         saldo_pendente_c = max(0, pendente_bruto - liberado_total)
-        saldo_disponivel_c = max(0, liberado_total + ajustes - reservado + estornado)
+        saldo_disponivel_c = max(0, liberado_total + ajustes - reservado + estornado - doado)
         saldo_reservado_c = max(0, reservado - pago - estornado)
 
         pontos_row = self.conn.execute(

@@ -29,6 +29,7 @@ from .v024_rate_limit_persistente import aplicar as aplicar_v024
 from .v025_avaliacao_empresa import aplicar as aplicar_v025
 from .v026_raio_coleta_domiciliar import aplicar as aplicar_v026
 from .v027_gamificacao import aplicar as aplicar_v027
+from .v028_doacoes import aplicar as aplicar_v028
 
 
 MIGRATIONS = (
@@ -59,6 +60,7 @@ MIGRATIONS = (
     (25, "avaliacao_empresa", aplicar_v025),
     (26, "raio_coleta_domiciliar", aplicar_v026),
     (27, "gamificacao", aplicar_v027),
+    (28, "doacoes", aplicar_v028),
 )
 
 

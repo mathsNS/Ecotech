@@ -20,10 +20,11 @@ from .mtr_operacional_repo import CadastroOperacionalMtrRepoMixin
 from .inconsistencias_repo import InconsistenciasAdminRepoMixin
 from .lgpd_repo import LgpdRepoMixin
 from .avaliacao_repo import AvaliacaoEmpresaRepoMixin
+from .doacao_repo import DoacaoRepoMixin
 from .gamificacao_repo import GamificacaoRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, CadastroOperacionalMtrRepoMixin, InconsistenciasAdminRepoMixin, LgpdRepoMixin, RepositorioBase):
+class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, CadastroOperacionalMtrRepoMixin, InconsistenciasAdminRepoMixin, LgpdRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self):
@@ -497,13 +498,20 @@ class Dados(GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, ExcecoesOperacionai
                 total_sacado = float(
                     self.conn.execute(
                         "SELECT COALESCE(SUM(valor), 0.0) AS total FROM saque "
-                        "WHERE id_usuario = ? AND status != 'cancelado'",
+                        "WHERE id_usuario = ? AND LOWER(COALESCE(status, '')) NOT IN ('cancelado', 'estornado')",
+                        (id_usuario,),
+                    ).fetchone()['total']
+                )
+                total_doado = float(
+                    self.conn.execute(
+                        "SELECT COALESCE(SUM(valor_centavos), 0) / 100.0 AS total FROM doacao_causa "
+                        "WHERE usuario_id = ? AND status != 'cancelada'",
                         (id_usuario,),
                     ).fetchone()['total']
                 )
                 saldo_disponivel = max(
                     0.0,
-                    round(pontos * taxa_reais_por_ponto - total_sacado, 2),
+                    round(pontos * taxa_reais_por_ponto - total_sacado - total_doado, 2),
                 )
             elif saldo_disponivel_externo is not None:
                 saldo_disponivel = float(saldo_disponivel_externo)

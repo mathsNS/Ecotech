@@ -214,10 +214,16 @@ def criar_blueprint_api_v1(
         total_sacado = sum(
             float(saque['valor'])
             for saque in servico_saque.listar_saques(usuario_id)
-            if saque.get('status') != 'cancelado'
+            if str(saque.get('status') or '').lower() not in ('cancelado', 'estornado')
         )
+        total_doado = dados.buscar_total_doado_usuario(usuario_id)
         saldo = max(
-            round(pontos * servico_saque.TAXA_REAIS_POR_PONTO - total_sacado, 2),
+            round(
+                pontos * servico_saque.TAXA_REAIS_POR_PONTO
+                - total_sacado
+                - total_doado,
+                2,
+            ),
             0.0,
         )
         tier = servico_descarte.calcular_info_tier(pontos)
@@ -894,8 +900,14 @@ def criar_blueprint_api_v1(
             float(item['valor']) for item in saques
             if str(item.get('status') or '').lower() not in ('cancelado', 'estornado')
         )
+        total_doado = dados.buscar_total_doado_usuario(usuario_id)
         saldo = max(
-            round(pontos * servico_saque.TAXA_REAIS_POR_PONTO - total_reservado, 2),
+            round(
+                pontos * servico_saque.TAXA_REAIS_POR_PONTO
+                - total_reservado
+                - total_doado,
+                2,
+            ),
             0.0,
         )
         ledger = dados.obter_resumo_ledger_cidadao(usuario_id)
@@ -922,6 +934,8 @@ def criar_blueprint_api_v1(
             'saldo_disponivel': saldo,
             'saldo_pendente': ledger['saldo_pendente'],
             'saldo_reservado': ledger['saldo_reservado'],
+            'total_doado': total_doado,
+            'doacoes': dados.listar_doacoes_usuario(usuario_id, limite=20),
             'pontos': pontos,
             'ecopoints': ecopoints_disponiveis,
             'conversao': {
@@ -2884,7 +2898,22 @@ def criar_blueprint_api_v1(
         try:
             valor = float(str(payload.get('valor', '')).replace(',', '.'))
             chave_pix = str(payload.get('chave_pix', '') or '').strip()
+            raw_doacao = payload.get('doacao_valor')
+            doacao_valor = (
+                float(str(raw_doacao).replace(',', '.'))
+                if raw_doacao not in (None, '', 0, '0')
+                else 0.0
+            )
+            doacao_causa = str(payload.get('doacao_causa', '') or '').strip()
+            if doacao_valor < 0:
+                return jsonify({'erro': 'Valor de doacao invalido'}), 400
+            if doacao_valor > 0 and not doacao_causa:
+                return jsonify({'erro': 'Selecione uma causa para a doacao'}), 400
             carteira = _carteira_json(request.usuario_token['sub'])
+            if doacao_valor > 0 and round(valor + doacao_valor, 2) > round(carteira['saldo'], 2):
+                return jsonify({
+                    'erro': f"Saldo insuficiente para saque + doacao. Disponivel: R$ {carteira['saldo']:.2f}"
+                }), 400
             resultado = servico_saque.solicitar_saque(
                 request.usuario_token['sub'],
                 valor,
@@ -2893,18 +2922,34 @@ def criar_blueprint_api_v1(
                 chave_idempotencia=payload.get('id_cliente'),
                 titular=titular,
             )
+            doacao_registrada = None
             if not resultado.get('repetido'):
                 dados.atualizar_dados_saque_pix(
                     resultado['id'], request.usuario_token['sub'], chave_pix, valor
                 )
                 resultado['chave_pix'] = chave_pix
+                if doacao_valor > 0:
+                    chave_doacao = (
+                        f"saque-doacao:{payload.get('id_cliente')}"
+                        if payload.get('id_cliente')
+                        else f"saque-doacao:{resultado['id']}"
+                    )
+                    doacao_registrada = dados.registrar_doacao_atomica(
+                        usuario_id=request.usuario_token['sub'],
+                        causa_codigo=doacao_causa,
+                        valor_reais=doacao_valor,
+                        taxa_reais_por_ponto=servico_saque.TAXA_REAIS_POR_PONTO,
+                        origem='saque_pix',
+                        saque_id=resultado['id'],
+                        id_cliente=chave_doacao,
+                    )
                 dados.salvar_notificacao(
                     request.usuario_token['sub'],
                     f'Saque de R$ {valor:.2f} solicitado com sucesso.',
                     chave_idempotencia=f'saque:{resultado["id"]}',
                 )
             carteira_atual = _carteira_json(request.usuario_token['sub'])
-            return jsonify({
+            resposta = {
                 'saque': {
                     'id': resultado['id'],
                     'valor': float(resultado['valor']),
@@ -2920,8 +2965,11 @@ def criar_blueprint_api_v1(
                     'titular': resultado.get('titular') or titular,
                 },
                 'repetido': bool(resultado.get('repetido')),
-                'carteira': _carteira_json(request.usuario_token['sub']),
-            }), 200 if resultado.get('repetido') else 201
+                'carteira': carteira_atual,
+            }
+            if doacao_registrada is not None:
+                resposta['doacao'] = doacao_registrada
+            return jsonify(resposta), 200 if resultado.get('repetido') else 201
         except (TypeError, ValueError) as exc:
             return jsonify({'erro': str(exc)}), 400
 
@@ -4140,6 +4188,72 @@ def criar_blueprint_api_v1(
         except ValueError as exc:
             return jsonify({'erro': str(exc)}), 400
         return jsonify(resultado), 201
+
+    @bp.route('/doacoes', methods=['GET', 'POST'])
+    @requer_autenticacao_api
+    def doacoes_api():
+        bloqueio = _exigir_cidadao()
+        if bloqueio:
+            return bloqueio
+        usuario = _usuario_token_dict()
+        if request.method == 'GET':
+            carteira = _carteira_json(usuario['id'])
+            painel = dados.obter_painel_doacoes_cidadao(usuario['id'])
+            painel['saldo_disponivel'] = carteira['saldo']
+            return jsonify(painel), 200
+
+        payload = request.get_json(silent=True) or {}
+        causa = str(payload.get('causa', '') or payload.get('causa_codigo', '')).strip()
+        id_cliente = payload.get('id_cliente')
+        try:
+            valor = float(str(payload.get('valor', '')).replace(',', '.'))
+            doacao = dados.registrar_doacao_atomica(
+                usuario_id=usuario['id'],
+                causa_codigo=causa,
+                valor_reais=valor,
+                taxa_reais_por_ponto=servico_saque.TAXA_REAIS_POR_PONTO,
+                origem='carteira',
+                id_cliente=id_cliente,
+            )
+        except (TypeError, ValueError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+        carteira = _carteira_json(usuario['id'])
+        painel = dados.obter_painel_doacoes_cidadao(usuario['id'])
+        painel['saldo_disponivel'] = carteira['saldo']
+        return jsonify({
+            'doacao': doacao,
+            'repetido': bool(doacao.get('repetido')),
+            'mensagem': (
+                f"Doação de R$ {doacao['valor']:.2f} confirmada para {doacao['causa_titulo']}! "
+                f"+{doacao['ecopoints_bonus']} EcoPoints creditados."
+            ),
+            'carteira': carteira,
+            'painel': painel,
+        }), 200 if doacao.get('repetido') else 201
+
+    @bp.route('/admin/doacoes', methods=['GET'])
+    @requer_autenticacao_api
+    def admin_doacoes_api():
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        return jsonify(dados.listar_doacoes_admin()), 200
+
+    @bp.route('/admin/doacoes/<doacao_id>/repassar', methods=['POST'])
+    @requer_autenticacao_api
+    def admin_repassar_doacao_api(doacao_id):
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        admin = _usuario_token_dict()
+        try:
+            doacao = dados.marcar_doacao_repassada_admin(doacao_id, admin['id'])
+        except LookupError as exc:
+            return jsonify({'erro': str(exc)}), 404
+        return jsonify({
+            'doacao': doacao,
+            'repetido': bool(doacao.get('repetido')),
+        }), 200
 
     return bp
 
