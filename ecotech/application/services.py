@@ -708,20 +708,26 @@ class ServicoPontoColeta:
             self._carregar_pontos()
     
     def _carregar_pontos(self):
-        """Carrega pontos do banco para o cache."""
+        """Carrega pontos ativos do banco para o cache e sincroniza desativacoes."""
         pontos_db = self._dados.buscar_todos_pontos_coleta()
+        ids_ativos = set()
         for p in pontos_db:
+            ids_ativos.add(p['id'])
             ponto = PontoColeta(
-                p['id'], 
-                p['nome'], 
-                p['endereco'], 
-                p['latitude'], 
-                p['longitude'], 
+                p['id'],
+                p['nome'],
+                p['endereco'],
+                p['latitude'],
+                p['longitude'],
                 p['capacidade_kg']
             )
             ponto.ocupacao_atual_kg = p['ocupacao_atual_kg']
+            ponto._ativo = True
             self._pontos[p['id']] = ponto
-    
+        for pid, ponto_cache in self._pontos.items():
+            if pid not in ids_ativos:
+                ponto_cache._ativo = False
+
     def criar_ponto_coleta(
         self,
         nome: str,
@@ -745,13 +751,30 @@ class ServicoPontoColeta:
         self._pontos[ponto.id] = ponto
     
     def listar_pontos(self) -> List[PontoColeta]:
-        """Retorna todos os pontos de coleta."""
+        """Retorna todos os pontos de coleta, sincronizando com o banco."""
+        if self._dados:
+            self._carregar_pontos()
         return list(self._pontos.values())
     
     def buscar_ponto(self, id: str) -> Optional[PontoColeta]:
         """Busca um ponto de coleta pelo ID, sincronizando do banco se necessário."""
-        if id not in self._pontos and self._dados:
-            self._carregar_pontos()
+        if self._dados and hasattr(self._dados, 'buscar_ponto_coleta'):
+            row = self._dados.buscar_ponto_coleta(id)
+            if not row:
+                self._pontos.pop(id, None)
+                return None
+            ponto = PontoColeta(
+                row['id'],
+                row['nome'],
+                row['endereco'],
+                row['latitude'],
+                row['longitude'],
+                row['capacidade_kg'],
+            )
+            ponto.ocupacao_atual_kg = float(row['ocupacao_atual_kg'] or 0.0)
+            ponto._ativo = bool(row['ativo'])
+            self._pontos[id] = ponto
+            return ponto
         return self._pontos.get(id)
 
     def criar_para_empresa(

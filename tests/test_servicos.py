@@ -182,3 +182,62 @@ class TestCalcularEficienciaReciclagem:
         dados = rel.gerar_relatorio()
         assert "eficiencia_reciclagem_pct" in dados
         assert dados["eficiencia_reciclagem_pct"] == 100.0
+
+
+class TestSincronizacaoMultiWorker:
+
+    def test_autenticar_e_pontos_sincronizam_entre_workers(self, tmp_path, monkeypatch):
+        import sqlite3
+        from ecotech.application.services import ServicoPontoColeta, ServicoUsuario
+        from ecotech.infrastructure.persistence.dados import Dados
+
+        db_path = str(tmp_path / "multiworker.db")
+        orig_connect = sqlite3.connect
+        monkeypatch.setattr(
+            "ecotech.infrastructure.persistence.dados.sqlite3.connect",
+            lambda path, **kwargs: orig_connect(db_path, **kwargs),
+        )
+
+        dados_a = Dados()
+        dados_b = Dados()
+        usr_a = ServicoUsuario(dados_a)
+        usr_b = ServicoUsuario(dados_b)
+        pto_a = ServicoPontoColeta(dados_a)
+        pto_b = ServicoPontoColeta(dados_b)
+
+        usr_a.criar_usuario(
+            "cidadao",
+            {"nome": "Worker A", "email": "wa@ecotech.local", "cpf": "52998224725"},
+            senha="SenhaWorker123!",
+        )
+        emp = usr_a.criar_usuario(
+            "empresa",
+            {
+                "nome": "Eco Worker",
+                "razao_social": "Eco Worker LTDA",
+                "email": "empw@ecotech.local",
+                "cnpj": "11222333000181",
+            },
+            senha="SenhaEmp123!",
+        )
+
+        autenticado = usr_b.autenticar("cidadao", "52998224725", "SenhaWorker123!")
+        assert autenticado is not None
+        assert autenticado.nome == "Worker A"
+
+        ponto = pto_a.criar_para_empresa(
+            emp.id, "Ponto Worker A", "Av Central, 100", -7.21, -39.31, 400.0
+        )
+        ids_b = [p.id for p in pto_b.listar_pontos() if p.ativo]
+        assert ponto.id in ids_b
+        assert pto_b.buscar_ponto(ponto.id).nome == "Ponto Worker A"
+
+        pto_a.atualizar_da_empresa(
+            emp.id, ponto.id, "Ponto Worker Atualizado", "Av Central, 200", -7.21, -39.31, 600.0
+        )
+        assert pto_b.buscar_ponto(ponto.id).nome == "Ponto Worker Atualizado"
+
+        pto_a.definir_atividade_da_empresa(emp.id, ponto.id, False)
+        ids_b_pos = [p.id for p in pto_b.listar_pontos() if p.ativo]
+        assert ponto.id not in ids_b_pos
+        assert pto_b.buscar_ponto(ponto.id).ativo is False
