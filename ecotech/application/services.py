@@ -749,7 +749,9 @@ class ServicoPontoColeta:
         return list(self._pontos.values())
     
     def buscar_ponto(self, id: str) -> Optional[PontoColeta]:
-        """Busca um ponto de coleta pelo ID."""
+        """Busca um ponto de coleta pelo ID, sincronizando do banco se necessário."""
+        if id not in self._pontos and self._dados:
+            self._carregar_pontos()
         return self._pontos.get(id)
 
     def criar_para_empresa(
@@ -1109,7 +1111,7 @@ class ServicoUsuario:
         if not hash_armazenado or not check_password_hash(hash_armazenado, senha):
             return None
 
-        return self._usuarios.get(row['id'])
+        return self.sincronizar_usuario(row['id'])
     
     def listar_usuarios(self) -> List[Usuario]:
         """Retorna todos os usuários cadastrados."""
