@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/finance/doacao_data.dart';
 import '../../data/finance/finance_data.dart';
 import '../communication/communication_controller.dart';
+import '../gamification/gamificacao_controller.dart';
 import 'finance_controller.dart';
 import 'widgets/withdrawal_form.dart';
 import 'widgets/withdrawal_receipt.dart';
@@ -22,6 +24,7 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
   final _requestId = 'mobile-${DateTime.now().microsecondsSinceEpoch}';
   WithdrawalRequest? _request;
   SaqueData? _result;
+  DoacaoData? _donationResult;
   bool _review = false;
   bool _sending = false;
   String? _error;
@@ -49,17 +52,24 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
       final result = await ref
           .read(financeRepositoryProvider)
           .solicitarSaque(
-            valor: request.cents / 100,
+            valor: request.netWithdrawalCents / 100,
             metodo: request.method.id,
             titular: request.holder,
             chavePix: request.chavePix,
             idCliente: _requestId,
+            doacaoValor: request.donationCents / 100,
+            doacaoCausa: request.donationCause,
           );
       if (!mounted) return;
       ref.invalidate(carteiraProvider);
+      ref.invalidate(doacoesProvider);
+      ref.invalidate(gamificacaoControllerProvider);
       ref.invalidate(notificacoesProvider);
       ref.invalidate(badgesProvider);
-      setState(() => _result = result.saque);
+      setState(() {
+        _result = result.saque;
+        _donationResult = result.doacao;
+      });
     } catch (error) {
       if (mounted) {
         setState(
@@ -145,7 +155,10 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (_result != null)
-                              WithdrawalReceipt(_result!)
+                              WithdrawalReceipt(
+                                _result!,
+                                donation: _donationResult,
+                              )
                             else
                               Card(
                                 child: Padding(
@@ -163,7 +176,7 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
                                       const SizedBox(height: 24),
                                       Text(
                                         AppFormatters.moeda(
-                                          _request!.cents / 100,
+                                          _request!.netWithdrawalCents / 100,
                                         ),
                                         style: Theme.of(context)
                                             .textTheme
@@ -176,6 +189,24 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
                                         Text(
                                           'Chave Pix: ${_request!.chavePix}',
                                         ),
+                                      if (_request!.donationCents > 0) ...[
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Doação solidária (${_request!.donationPercent}%): '
+                                          '${AppFormatters.moeda(_request!.donationCents / 100)}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primaryDark,
+                                          ),
+                                        ),
+                                        Text(
+                                          'Total debitado da carteira: ${AppFormatters.moeda(_request!.cents / 100)}',
+                                          style: const TextStyle(
+                                            fontSize: 12.5,
+                                            color: AppColors.textLight,
+                                          ),
+                                        ),
+                                      ],
                                       const Divider(height: 32),
                                       const Text(
                                         'O pedido será registrado no histórico da carteira. '

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_providers.dart';
+import '../../data/finance/doacao_data.dart';
 import '../../data/finance/finance_data.dart';
 import '../../data/finance/finance_repository.dart';
 
@@ -10,6 +11,10 @@ final financeRepositoryProvider = Provider<FinanceRepository>(
 
 final carteiraProvider = FutureProvider<CarteiraData>(
   (ref) => ref.read(financeRepositoryProvider).buscarCarteira(),
+);
+
+final doacoesProvider = FutureProvider<PainelDoacoesData>(
+  (ref) => ref.read(financeRepositoryProvider).buscarDoacoes(),
 );
 
 class PeriodoRelatorio {

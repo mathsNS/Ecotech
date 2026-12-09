@@ -3,12 +3,14 @@ import 'package:flutter/material.dart';
 import '../../../core/formatters/app_formatters.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/finance/doacao_data.dart';
 import '../../../data/finance/finance_data.dart';
 import '../../../shared/widgets/app_states.dart';
 
 class WithdrawalReceipt extends StatelessWidget {
-  const WithdrawalReceipt(this.withdrawal, {super.key});
+  const WithdrawalReceipt(this.withdrawal, {this.donation, super.key});
   final SaqueData withdrawal;
+  final DoacaoData? donation;
 
   @override
   Widget build(BuildContext context) => AppSectionCard(
@@ -61,6 +63,16 @@ class WithdrawalReceipt extends StatelessWidget {
         if (withdrawal.motivoRejeicao != null &&
             withdrawal.motivoRejeicao!.isNotEmpty)
           _LinhaRecibo('Motivo do estorno', withdrawal.motivoRejeicao!),
+        if (donation != null) ...[
+          _LinhaRecibo(
+            'Doação solidária',
+            '${AppFormatters.moeda(donation!.valor)} · ${donation!.causaTitulo}',
+          ),
+          _LinhaRecibo(
+            'Protocolo doação',
+            '${donation!.protocolo} (+${donation!.ecopointsBonus} EcoPoints)',
+          ),
+        ],
         _LinhaRecibo(
           'Status',
           withdrawal.status.isEmpty ? 'Pendente' : withdrawal.status,

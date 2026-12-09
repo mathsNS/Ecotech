@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
+import 'doacao_data.dart';
 import 'finance_data.dart';
 
 class FinanceRepository {
@@ -15,12 +16,15 @@ class FinanceRepository {
   Future<CarteiraData> buscarCarteira() async =>
       CarteiraData.fromJson(await _json('GET', '/api/v1/carteira'));
 
-  Future<({SaqueData saque, CarteiraData carteira})> solicitarSaque({
+  Future<({SaqueData saque, CarteiraData carteira, DoacaoData? doacao})>
+  solicitarSaque({
     required double valor,
     required String metodo,
     required String titular,
     required String idCliente,
     String chavePix = '',
+    double doacaoValor = 0,
+    String doacaoCausa = '',
   }) async {
     final json = await _json(
       'POST',
@@ -31,8 +35,12 @@ class FinanceRepository {
         'titular': titular,
         'id_cliente': idCliente,
         if (chavePix.isNotEmpty) 'chave_pix': chavePix,
+        if (doacaoValor > 0) 'doacao_valor': doacaoValor,
+        if (doacaoValor > 0 && doacaoCausa.isNotEmpty)
+          'doacao_causa': doacaoCausa,
       },
     );
+    final rawDoacao = json['doacao'];
     return (
       saque: SaqueData.fromJson(
         Map<String, dynamic>.from(json['saque'] as Map),
@@ -40,6 +48,38 @@ class FinanceRepository {
       carteira: CarteiraData.fromJson(
         Map<String, dynamic>.from(json['carteira'] as Map),
       ),
+      doacao: rawDoacao is Map
+          ? DoacaoData.fromJson(Map<String, dynamic>.from(rawDoacao))
+          : null,
+    );
+  }
+
+  Future<PainelDoacoesData> buscarDoacoes() async =>
+      PainelDoacoesData.fromJson(await _json('GET', '/api/v1/doacoes'));
+
+  Future<DoacaoResultadoData> realizarDoacao({
+    required String causa,
+    required double valor,
+    required String idCliente,
+  }) async {
+    final json = await _json(
+      'POST',
+      '/api/v1/doacoes',
+      data: {
+        'causa': causa,
+        'valor': valor,
+        'id_cliente': idCliente,
+      },
+    );
+    return DoacaoResultadoData(
+      doacao: DoacaoData.fromJson(
+        Map<String, dynamic>.from(json['doacao'] as Map),
+      ),
+      mensagem: '${json['mensagem'] ?? 'Doação confirmada!'}',
+      painel: PainelDoacoesData.fromJson(
+        Map<String, dynamic>.from((json['painel'] as Map?) ?? const {}),
+      ),
+      repetido: json['repetido'] == true,
     );
   }
 

@@ -28,6 +28,7 @@ import '../../features/communication/conversas_screen.dart';
 import '../../features/communication/notificacoes_screen.dart';
 import '../../features/dashboard/dashboard_screen.dart';
 import '../../features/finance/carteira_screen.dart';
+import '../../features/finance/doacoes_screen.dart';
 import '../../features/finance/relatorios_screen.dart';
 import '../../features/gamification/gamificacao_screen.dart';
 import '../../features/profile/perfil_screen.dart';
@@ -124,6 +125,7 @@ bool rotaPermitidaParaPerfil(String path, String tipo) {
   }
 
   if (limpo == '/carteira' ||
+      limpo == '/doacoes' ||
       limpo == '/gamificacao' ||
       limpo == '/pontos' ||
       limpo == '/entregas' ||
@@ -225,6 +227,10 @@ final List<RouteBase> appRoutes = [
   GoRoute(
     path: '/gamificacao',
     builder: (context, state) => const GamificacaoScreen(),
+  ),
+  GoRoute(
+    path: '/doacoes',
+    builder: (context, state) => const DoacoesScreen(),
   ),
   GoRoute(
     path: '/catalogo',

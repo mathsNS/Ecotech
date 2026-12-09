@@ -6,6 +6,7 @@ import '../../../core/formatters/app_formatters.dart';
 import '../../../core/formatters/input_masks.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../data/finance/doacao_data.dart';
 import '../../../data/finance/finance_data.dart';
 import '../../../data/finance/pix_favorites_storage.dart';
 import '../../../shared/widgets/app_controls.dart';
@@ -18,12 +19,25 @@ class WithdrawalRequest {
     required this.holder,
     this.chavePix = '',
     this.tipoChavePix = 'cpf',
+    this.donationPercent = 0,
+    this.donationCause = 'inclusao_digital',
   });
   final int cents;
   final MetodoSaqueData method;
   final String holder;
   final String chavePix;
   final String tipoChavePix;
+  final int donationPercent;
+  final String donationCause;
+
+  int get donationCents {
+    if (donationPercent <= 0) return 0;
+    final calc = (cents * donationPercent / 100).round();
+    if (calc < 100 || cents - calc < 100) return 0;
+    return calc;
+  }
+
+  int get netWithdrawalCents => cents - donationCents;
 }
 
 class WithdrawalForm extends StatefulWidget {
@@ -53,6 +67,8 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
   String? _method;
   String _tipoChavePix = 'cpf';
   bool _salvarFavorita = false;
+  int _doacaoPercentual = 0;
+  String _doacaoCausa = 'inclusao_digital';
   List<PixFavoriteKey> _favoritas = const [];
   int get _balance => (widget.wallet.saldo * 100).round();
 
@@ -68,6 +84,8 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
     );
     _chavePix = TextEditingController(text: widget.initial?.chavePix ?? '');
     _tipoChavePix = widget.initial?.tipoChavePix ?? 'cpf';
+    _doacaoPercentual = widget.initial?.donationPercent ?? 0;
+    _doacaoCausa = widget.initial?.donationCause ?? 'inclusao_digital';
     _method =
         widget.initial?.method.id ?? widget.wallet.metodos.firstOrNull?.id;
     _carregarFavoritas();
@@ -400,6 +418,115 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                         'Repasse Pix controlado pela equipe EcoTech após confirmação da empresa.',
                       ),
                     ]),
+                    _card([
+                      const Row(
+                        children: [
+                          Icon(
+                            LucideIcons.heartHandshake,
+                            size: 18,
+                            color: AppColors.primary,
+                          ),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Doar parte deste saque (opcional)',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textDark,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Destine uma pequena porcentagem para uma causa socioambiental e ganhe +5 EcoPoints por real doado.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textLight,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final pct in const [0, 5, 10])
+                            ChoiceChip(
+                              key: Key('saque_doacao_pct_$pct'),
+                              label: Text(pct == 0 ? 'Não doar' : '$pct%'),
+                              selected: _doacaoPercentual == pct,
+                              showCheckmark: false,
+                              selectedColor: AppColors.primary,
+                              backgroundColor: AppColors.canvas,
+                              side: BorderSide.none,
+                              labelStyle: TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: _doacaoPercentual == pct
+                                    ? Colors.white
+                                    : AppColors.textDark,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _doacaoPercentual = pct),
+                            ),
+                        ],
+                      ),
+                      if (_doacaoPercentual > 0) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          key: const Key('saque_doacao_causa'),
+                          isExpanded: true,
+                          initialValue: _doacaoCausa,
+                          decoration: const InputDecoration(
+                            labelText: 'Causa beneficiada',
+                          ),
+                          items: [
+                            for (final c in causasDoacaoPadrao)
+                              DropdownMenuItem(value: c.$1, child: Text(c.$2)),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setState(() => _doacaoCausa = v);
+                          },
+                        ),
+                        Builder(
+                          builder: (_) {
+                            final parsed = _parse(_amount.text) ?? 0;
+                            final doacaoC =
+                                (parsed * _doacaoPercentual / 100).round();
+                            if (doacaoC < 100 || parsed - doacaoC < 100) {
+                              return const Padding(
+                                padding: EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'A doação opcional requer pelo menos R\$ 1,00 destinados.',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textLight,
+                                  ),
+                                ),
+                              );
+                            }
+                            final pixC = parsed - doacaoC;
+                            final bonus = ((doacaoC / 100) * 5).round().clamp(
+                              5,
+                              999999,
+                            );
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: Text(
+                                'Você recebe: ${AppFormatters.moeda(pixC / 100)} · Doação: ${AppFormatters.moeda(doacaoC / 100)} (+$bonus EcoPoints)',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ]),
                     const SizedBox(height: 16),
                     Text(
                       'Saldo disponível: ${AppFormatters.moeda(widget.wallet.saldo)}',
@@ -442,6 +569,8 @@ class _WithdrawalFormState extends State<WithdrawalForm> {
                           holder: _holder.text.trim(),
                           chavePix: _method == 'Pix' ? chave : '',
                           tipoChavePix: _tipoChavePix,
+                          donationPercent: _doacaoPercentual,
+                          donationCause: _doacaoCausa,
                         ),
                       );
                     },

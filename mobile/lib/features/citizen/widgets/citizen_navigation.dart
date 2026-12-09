@@ -153,6 +153,12 @@ class _CitizenNavigationState extends ConsumerState<CitizenNavigation> {
         useGo: true,
       ),
       const NavFeatureShortcut(
+        icon: LucideIcons.heartHandshake,
+        title: 'Doações solidárias',
+        subtitle: 'Doe qualquer valor a partir de R\$ 1 e ganhe EcoPoints',
+        route: '/doacoes',
+      ),
+      const NavFeatureShortcut(
         icon: LucideIcons.trophy,
         title: 'Gamificação e EcoPoints',
         subtitle: 'Missões, check-in diário, selos, ranking e recompensas',

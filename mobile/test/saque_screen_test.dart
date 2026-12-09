@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:ecotech_mobile/core/api/api_exception.dart';
 import 'package:ecotech_mobile/core/theme/app_theme.dart';
 import 'package:ecotech_mobile/data/communication/communication_data.dart';
+import 'package:ecotech_mobile/data/finance/doacao_data.dart';
 import 'package:ecotech_mobile/data/finance/finance_data.dart';
 import 'package:ecotech_mobile/data/finance/finance_repository.dart';
 import 'package:ecotech_mobile/features/communication/communication_controller.dart';
@@ -15,7 +16,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'withdrawal_form_test.dart' show walletFixture, withdrawalField;
 
-typedef WithdrawalResult = ({SaqueData saque, CarteiraData carteira});
+typedef WithdrawalResult = ({
+  SaqueData saque,
+  CarteiraData carteira,
+  DoacaoData? doacao,
+});
 
 class PendingFinanceRepository extends FinanceRepository {
   CarteiraData wallet = walletFixture;
@@ -30,6 +35,8 @@ class PendingFinanceRepository extends FinanceRepository {
     required String titular,
     required String idCliente,
     String chavePix = '',
+    double doacaoValor = 0,
+    String doacaoCausa = '',
   }) {
     requests.add({
       'valor': valor,
@@ -37,6 +44,8 @@ class PendingFinanceRepository extends FinanceRepository {
       'titular': titular,
       'id_cliente': idCliente,
       if (chavePix.isNotEmpty) 'chave_pix': chavePix,
+      if (doacaoValor > 0) 'doacao_valor': doacaoValor,
+      if (doacaoValor > 0 && doacaoCausa.isNotEmpty) 'doacao_causa': doacaoCausa,
     });
     final request = Completer<WithdrawalResult>();
     pending.add(request);
@@ -160,6 +169,7 @@ void main() {
       repository.pending.single.complete((
         saque: receipt,
         carteira: repository.wallet,
+        doacao: null,
       ));
       await tester.pumpAndSettle();
       expect(find.text('Protocolo: pedido-123'), findsOneWidget);
@@ -203,6 +213,7 @@ void main() {
     repository.pending.last.complete((
       saque: receipt,
       carteira: repository.wallet,
+      doacao: null,
     ));
     await tester.pumpAndSettle();
     expect(find.text('Registro do saque'), findsOneWidget);
