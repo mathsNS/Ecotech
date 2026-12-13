@@ -11,6 +11,8 @@ import 'package:ecotech_mobile/features/communication/communication_controller.d
 import 'package:ecotech_mobile/features/dashboard/dashboard_controller.dart';
 import 'package:ecotech_mobile/features/dashboard/dashboard_screen.dart';
 
+import 'helpers/tela_compacta.dart';
+
 class _DashboardRepositoryFake implements DashboardRepository {
   _DashboardRepositoryFake(this.dados);
 
@@ -167,6 +169,40 @@ Future<void> _abrir(WidgetTester tester, String tipo) async {
 }
 
 void main() {
+  setUpAll(carregarFonteDoApp);
+  for (final tipo in ['cidadao', 'empresa', 'administrador']) {
+    for (final escala in [1.3, 1.5]) {
+      testWidgets('painel de $tipo em 320 px com fonte $escala', (
+        tester,
+      ) async {
+        configurarTelaCompacta(tester, escala);
+        await _abrir(tester, tipo);
+        if (tipo == 'cidadao') {
+          final saldo = find.text('R\$ 18,50');
+          expect(tester.getSize(saldo).height, lessThan(60));
+          expect(
+            tester.getTopLeft(find.text('EcoPoints')).dy,
+            greaterThan(tester.getBottomLeft(saldo).dy),
+          );
+        } else if (tipo == 'empresa') {
+          expect(find.text('R\$ 320,00'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Links Rápidos'),
+            380,
+            scrollable: find.byType(Scrollable).first,
+          );
+          expect(find.text('31/08/2026'), findsWidgets);
+        } else {
+          expect(
+            tester.getTopLeft(find.text('Solicitações')).dy,
+            greaterThan(tester.getBottomLeft(find.text('Total processado')).dy),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
   testWidgets('cidadão visualiza pontos, missão e tier', (tester) async {
     await _abrir(tester, 'cidadao');
 
@@ -239,5 +275,4 @@ void main() {
     expect(find.text('Receita EcoTech'), findsOneWidget);
     expect(find.text('Últimas solicitações do sistema'), findsOneWidget);
   });
-
 }

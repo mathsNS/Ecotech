@@ -2,6 +2,41 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_colors.dart';
 
+/// Mantém os indicadores lado a lado apenas quando a fonte cabe na largura.
+class DashboardColumns extends StatelessWidget {
+  const DashboardColumns({
+    required this.children,
+    required this.minWidth,
+    this.spacing = 10,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final double minWidth;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      if (constraints.maxWidth < minWidth * scale) {
+        return Column(
+          spacing: spacing,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        );
+      }
+      return IntrinsicHeight(
+        child: Row(
+          spacing: spacing,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final child in children) Expanded(child: child)],
+        ),
+      );
+    },
+  );
+}
+
 class MetricCard extends StatelessWidget {
   const MetricCard({
     required this.label,
@@ -25,22 +60,29 @@ class MetricCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Image.asset(asset, width: 28, height: 28),
+                Image.asset(
+                  asset,
+                  width: 24,
+                  height: 24,
+                  color: AppColors.primary,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     label,
-                    maxLines: 2,
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            Text(
-              value,
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontSize: 20),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                value,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontSize: 20),
+              ),
             ),
           ],
         ),

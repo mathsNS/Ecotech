@@ -21,11 +21,11 @@ class AppFormatters {
     return numero.toStringAsFixed(casas).replaceAll('.', ',');
   }
 
-  static String data(DateTime? valor, {bool curta = false}) {
+  static String data(DateTime? valor) {
     if (valor == null) return 'Data não informada';
     final dia = valor.day.toString().padLeft(2, '0');
     final mes = valor.month.toString().padLeft(2, '0');
-    return curta ? '$dia/$mes' : '$dia/$mes/${valor.year}';
+    return '$dia/$mes/${valor.year.toString().padLeft(4, '0')}';
   }
 
   static String hora(TimeOfDay? valor) {

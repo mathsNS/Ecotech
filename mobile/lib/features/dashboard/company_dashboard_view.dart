@@ -8,6 +8,7 @@ import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/dashboard/dashboard_data.dart';
+import '../../shared/widgets/dashboard_widgets.dart';
 
 const _pageBackground = AppColors.canvas;
 const _deepGreen = AppColors.primaryDark;
@@ -55,7 +56,7 @@ class CompanyDashboardView extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Sua empresa já processou ${_weight(weight)}kg de lixo eletrônico',
+                        'Sua empresa já processou ${AppFormatters.numero(weight)} kg de lixo eletrônico',
                         style: const TextStyle(
                           fontSize: 13.5,
                           color: Color(0xFF5D6268),
@@ -68,26 +69,22 @@ class CompanyDashboardView extends StatelessWidget {
                       const SizedBox(height: 26),
                       const Text('Ações rápidas', style: _SectionStyles.title),
                       const SizedBox(height: 14),
-                      const Row(
+                      const DashboardColumns(
+                        minWidth: 386,
                         children: [
-                          Expanded(
-                            child: _QuickAction(
-                              icon: Icons.location_on_outlined,
-                              title: 'Pontos de Coleta',
-                              subtitle: 'Gerencie entregas',
-                              button: 'Gerenciar',
-                              route: '/empresa/pontos',
-                            ),
+                          _QuickAction(
+                            icon: Icons.location_on_outlined,
+                            title: 'Pontos de Coleta',
+                            subtitle: 'Gerencie entregas',
+                            button: 'Gerenciar',
+                            route: '/empresa/pontos',
                           ),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: _QuickAction(
-                              icon: Icons.workspace_premium_outlined,
-                              title: 'Seu plano',
-                              subtitle: 'Veja e atualize',
-                              button: 'Ver planos',
-                              route: '/planos',
-                            ),
+                          _QuickAction(
+                            icon: Icons.workspace_premium_outlined,
+                            title: 'Seu plano',
+                            subtitle: 'Veja e atualize',
+                            button: 'Ver planos',
+                            route: '/planos',
                           ),
                         ],
                       ),
@@ -123,8 +120,6 @@ class CompanyDashboardView extends StatelessWidget {
       ),
     );
   }
-
-  static String _weight(double value) => value.toStringAsFixed(1);
 }
 
 abstract final class _SectionStyles {
@@ -202,27 +197,17 @@ class _PnrsHighlightCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Row(
+          DashboardColumns(
+            minWidth: 314,
             children: [
-              Expanded(
-                child: _PnrsStatTile(
-                  label: 'Destinação',
-                  value: '${weight.toStringAsFixed(1)} kg',
-                ),
+              _PnrsStatTile(
+                label: 'Destinação',
+                value: '${AppFormatters.numero(weight)} kg',
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PnrsStatTile(
-                  label: 'MTRs / Concluídas',
-                  value: '$finished',
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _PnrsStatTile(
-                  label: 'CO₂ evitado',
-                  value: '${co2Evitado.toStringAsFixed(1)} kg',
-                ),
+              _PnrsStatTile(label: 'MTRs / Concluídas', value: '$finished'),
+              _PnrsStatTile(
+                label: 'CO₂ evitado',
+                value: '${AppFormatters.numero(co2Evitado)} kg',
               ),
             ],
           ),
@@ -259,21 +244,17 @@ class _PnrsStatTile extends StatelessWidget {
       children: [
         Text(
           value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontSize: 14.5,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             color: _deepGreen,
           ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontSize: 10.5,
+            fontSize: 11,
             color: AppColors.textLight,
             fontWeight: FontWeight.w600,
           ),
@@ -362,22 +343,19 @@ class _MonthlySummary extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 25),
-          Row(
+          DashboardColumns(
+            minWidth: 275,
             children: [
-              Expanded(
-                child: _SummaryValue(
-                  label: 'Peso processado',
-                  value: '${AppFormatters.numero(weight, casas: 1)} kg',
-                  icon: LucideIcons.scale,
-                ),
+              _SummaryValue(
+                label: 'Peso processado',
+                value: '${AppFormatters.numero(weight, casas: 1)} kg',
+                icon: LucideIcons.scale,
               ),
-              Expanded(
-                child: _SummaryValue(
-                  label: 'Receita recebida',
-                  value: AppFormatters.moeda(metrics['saldo']),
-                  icon: LucideIcons.banknote,
-                  warm: true,
-                ),
+              _SummaryValue(
+                label: 'Receita recebida',
+                value: AppFormatters.moeda(metrics['saldo']),
+                icon: LucideIcons.banknote,
+                warm: true,
               ),
             ],
           ),
@@ -446,13 +424,16 @@ class _SummaryValue extends StatelessWidget {
         style: const TextStyle(color: Color(0xFFC5D9CE), fontSize: 11.5),
       ),
       const SizedBox(height: 5),
-      Text(
-        value,
-        maxLines: 1,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          maxLines: 1,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 24,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       const SizedBox(height: 11),
@@ -598,54 +579,70 @@ class _MonthlyChart extends StatelessWidget {
       0,
       (value, item) => math.max(value, item.pesoKg),
     );
-    return SizedBox(
-      height: 164,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: months.map((month) {
-          final active = month.pesoKg > 0;
-          final height = active && maxWeight > 0
-              ? math.max(38.0, 120 * month.pesoKg / maxWeight)
-              : 39.0;
-          return Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Text(
-                    active ? '${month.pesoKg.toStringAsFixed(0)} kg' : '-',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(11) / 11;
+        final width = math.max(
+          constraints.maxWidth,
+          months.length * 49.0 * scale,
+        );
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: width,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: months.map((month) {
+                final active = month.pesoKg > 0;
+                final height = active && maxWeight > 0
+                    ? math.max(38.0, 120 * month.pesoKg / maxWeight)
+                    : 39.0;
+                return Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          active
+                              ? '${month.pesoKg.toStringAsFixed(0)} kg'
+                              : '-',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: active
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Container(
+                          height: height,
+                          decoration: BoxDecoration(
+                            color: active
+                                ? const Color(0xFF398A62)
+                                : const Color(0xFFF0F3F5),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(11),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          month.mes,
+                          style: const TextStyle(
+                            fontSize: 9.5,
+                            color: Color(0xFF60666C),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 7),
-                  Container(
-                    height: height,
-                    decoration: BoxDecoration(
-                      color: active
-                          ? const Color(0xFF398A62)
-                          : const Color(0xFFF0F3F5),
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(11),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    month.mes,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      color: Color(0xFF60666C),
-                    ),
-                  ),
-                ],
-              ),
+                );
+              }).toList(),
             ),
-          );
-        }).toList(),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -658,56 +655,22 @@ class _ImpactMetrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final items = [
+      ('${AppFormatters.numero(metrics['co2_evitado_kg'])} kg', 'CO₂ evitado'),
       (
-        '${((metrics['co2_evitado_kg'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}kg',
-        'CO₂ evitado',
+        '${AppFormatters.numero(metrics['taxa_reciclagem_percentual'])}%',
+        'Taxa de reciclagem',
       ),
       (
-        '${((metrics['taxa_reciclagem_percentual'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}%',
-        'taxa de\nreciclagem',
-      ),
-      (
-        '${((metrics['peso_processado_kg'] as num?)?.toDouble() ?? 0).toStringAsFixed(1)}kg',
-        'peso processado',
+        '${AppFormatters.numero(metrics['peso_processado_kg'])} kg',
+        'Peso processado',
       ),
     ];
-    return Row(
+    return DashboardColumns(
+      minWidth: 316,
+      spacing: 8,
       children: [
-        for (var index = 0; index < items.length; index++) ...[
-          if (index > 0) const SizedBox(width: 8),
-          Expanded(
-            child: Container(
-              height: 76,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF2F6F4),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    items[index].$1,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    items[index].$2,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 9.5,
-                      height: 1.25,
-                      color: Color(0xFF5D6268),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        for (final (value, label) in items)
+          _PnrsStatTile(value: value, label: label),
       ],
     );
   }
@@ -737,7 +700,7 @@ class _CategoryProgress extends StatelessWidget {
                 ),
               ),
               Text(
-                '${category.pesoKg.toStringAsFixed(1)} kg',
+                '${AppFormatters.numero(category.pesoKg)} kg',
                 style: const TextStyle(
                   fontSize: 13,
                   color: Color(0xFF62686E),
@@ -861,7 +824,7 @@ class _ProcessingCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${request.pesoKg.toStringAsFixed(2)}kg - $location',
+                    '${AppFormatters.numero(request.pesoKg, casas: 2)} kg - $location',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -870,7 +833,10 @@ class _ProcessingCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -890,9 +856,9 @@ class _ProcessingCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 10),
+
                       Text(
-                        AppFormatters.data(request.dataCriacao, curta: true),
+                        AppFormatters.data(request.dataCriacao),
                         style: const TextStyle(
                           fontSize: 10.5,
                           color: Color(0xFF62686E),
@@ -947,7 +913,7 @@ class _QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 124,
+    constraints: const BoxConstraints(minHeight: 124),
     padding: const EdgeInsets.all(12),
     decoration: BoxDecoration(
       color: Colors.white,
@@ -974,8 +940,6 @@ class _QuickAction extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
@@ -984,8 +948,6 @@ class _QuickAction extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 10.5,
                       color: Color(0xFF62686E),
@@ -996,14 +958,14 @@ class _QuickAction extends StatelessWidget {
             ),
           ],
         ),
-        const Spacer(),
+        const SizedBox(height: 12),
         SizedBox(
           width: double.infinity,
-          height: 34,
           child: ElevatedButton(
             onPressed: () => context.push(route),
             style: ElevatedButton.styleFrom(
-              padding: EdgeInsets.zero,
+              minimumSize: const Size.fromHeight(40),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               backgroundColor: _deepGreen,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(11),
@@ -1011,10 +973,7 @@ class _QuickAction extends StatelessWidget {
             ),
             child: Text(
               button,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
           ),
         ),
@@ -1076,8 +1035,6 @@ class _WideQuickAction extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11,
                       color: AppColors.textLight,
@@ -1086,10 +1043,7 @@ class _WideQuickAction extends StatelessWidget {
                 ],
               ),
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AppColors.textMuted,
-            ),
+            const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
           ],
         ),
       ),
@@ -1152,7 +1106,10 @@ class _CompanyFooter extends StatelessWidget {
             const SizedBox(height: 21),
             Text(
               '© ${DateTime.now().year} EcoTech. Todos os direitos reservados.',
-              style: const TextStyle(color: AppColors.footerMuted, fontSize: 11.5),
+              style: const TextStyle(
+                color: AppColors.footerMuted,
+                fontSize: 11.5,
+              ),
             ),
           ],
         ),

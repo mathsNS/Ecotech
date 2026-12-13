@@ -202,18 +202,24 @@ class FloatingCurvedNavBar extends StatelessWidget {
                             ),
                             if (centerAction!.showLabel) ...[
                               const SizedBox(height: 5),
-                              Text(
-                                centerAction!.label,
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  height: 1.0,
-                                  fontWeight: centerAction!.selected
-                                      ? FontWeight.w800
-                                      : FontWeight.w600,
-                                  color: centerAction!.selected
-                                      ? AppColors.primary
-                                      : _inactiveColor,
+                              SizedBox(
+                                width: 70,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    centerAction!.label,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      height: 1.0,
+                                      fontWeight: centerAction!.selected
+                                          ? FontWeight.w800
+                                          : FontWeight.w600,
+                                      color: centerAction!.selected
+                                          ? AppColors.primary
+                                          : _inactiveColor,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -278,11 +284,7 @@ class _NavIconTile extends StatelessWidget {
                           fontSize: 9.5,
                           fontWeight: FontWeight.w700,
                         ),
-                        child: Icon(
-                          item.icon,
-                          size: 20,
-                          color: activeColor,
-                        ),
+                        child: Icon(item.icon, size: 20, color: activeColor),
                       ),
                     ),
                   ),
@@ -312,10 +314,7 @@ class _NavIconTile extends StatelessWidget {
 }
 
 class _FloatingBarPainter extends CustomPainter {
-  const _FloatingBarPainter({
-    required this.hasNotch,
-    required this.radius,
-  });
+  const _FloatingBarPainter({required this.hasNotch, required this.radius});
 
   final bool hasNotch;
   final double radius;
@@ -353,13 +352,9 @@ class _FloatingBarPainter extends CustomPainter {
     final r = math.min(radius, h / 2);
 
     if (!hasNotch) {
-      return Path()
-        ..addRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(0, 0, w, h),
-            Radius.circular(r),
-          ),
-        );
+      return Path()..addRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), Radius.circular(r)),
+      );
     }
 
     final cx = w / 2;
@@ -369,22 +364,8 @@ class _FloatingBarPainter extends CustomPainter {
     return Path()
       ..moveTo(r, 0)
       ..lineTo(cx - halfSpan, 0)
-      ..cubicTo(
-        cx - 35,
-        0,
-        cx - 31,
-        depth,
-        cx,
-        depth,
-      )
-      ..cubicTo(
-        cx + 31,
-        depth,
-        cx + 35,
-        0,
-        cx + halfSpan,
-        0,
-      )
+      ..cubicTo(cx - 35, 0, cx - 31, depth, cx, depth)
+      ..cubicTo(cx + 31, depth, cx + 35, 0, cx + halfSpan, 0)
       ..lineTo(w - r, 0)
       ..arcToPoint(Offset(w, r), radius: Radius.circular(r))
       ..lineTo(w, h - r)

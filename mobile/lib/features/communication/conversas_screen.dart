@@ -425,7 +425,7 @@ class _ConversaTile extends StatelessWidget {
     if (date.year != hoje.year ||
         date.month != hoje.month ||
         date.day != hoje.day) {
-      return AppFormatters.data(date, curta: true);
+      return AppFormatters.data(date);
     }
     return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }

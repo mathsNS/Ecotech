@@ -168,22 +168,18 @@ class _DashboardAdmin extends StatelessWidget {
     final m = dados.metricas;
     return Column(
       children: [
-        Row(
+        DashboardColumns(
+          minWidth: 326,
           children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: () => context.push('/empresa/operacoes'),
-                icon: const Icon(Icons.inventory_2_outlined),
-                label: const Text('Operações'),
-              ),
+            ElevatedButton.icon(
+              onPressed: () => context.push('/empresa/operacoes'),
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: const Text('Operações'),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: () => context.push('/relatorios'),
-                icon: const Icon(Icons.bar_chart_outlined),
-                label: const Text('Relatórios'),
-              ),
+            OutlinedButton.icon(
+              onPressed: () => context.push('/relatorios'),
+              icon: const Icon(Icons.bar_chart_outlined),
+              label: const Text('Relatórios'),
             ),
           ],
         ),
@@ -244,13 +240,28 @@ class _MetricGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final colunas = constraints.maxWidth >= 800 ? 4 : 2;
+      final escala = MediaQuery.textScalerOf(context).scale(14) / 14;
+      final larguraUtil = constraints.maxWidth / escala;
+      final colunas = larguraUtil >= 800
+          ? 4
+          : larguraUtil >= 340
+          ? 2
+          : 1;
       final largura = (constraints.maxWidth - (colunas - 1) * 12) / colunas;
       return Wrap(
         spacing: 12,
         runSpacing: 12,
         children: cards
-            .map((card) => SizedBox(width: largura, height: 132, child: card))
+            .map(
+              (card) => ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: largura,
+                  maxWidth: largura,
+                  minHeight: colunas == 1 ? 0 : 132 * escala,
+                ),
+                child: card,
+              ),
+            )
             .toList(),
       );
     },

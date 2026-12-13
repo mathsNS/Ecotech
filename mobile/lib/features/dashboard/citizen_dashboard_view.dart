@@ -90,24 +90,24 @@ class _CitizenDashboardViewState extends ConsumerState<CitizenDashboardView> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
+                        spacing: 10,
+                        overflowSpacing: 10,
                         children: [
-                          Expanded(
-                            child: Text(
-                              'Olá, $firstName!',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 29,
-                                height: 1.08,
-                                letterSpacing: -0.6,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.textDark,
-                              ),
+                          Text(
+                            'Olá, $firstName!',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 29,
+                              height: 1.08,
+                              letterSpacing: -0.6,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.textDark,
                             ),
                           ),
-                          const SizedBox(width: 10),
+
                           _TierSummary(
                             tier: '${metrics['tier'] ?? 'Bronze'}',
                             devices: devices,
@@ -130,7 +130,11 @@ class _CitizenDashboardViewState extends ConsumerState<CitizenDashboardView> {
                       else
                         Column(
                           children: [
-                            for (var i = 0; i < visibleIncentives.length; i++) ...[
+                            for (
+                              var i = 0;
+                              i < visibleIncentives.length;
+                              i++
+                            ) ...[
                               _IncentiveRow(visibleIncentives[i]),
                               if (i < visibleIncentives.length - 1)
                                 const Divider(
@@ -240,17 +244,17 @@ class _BalanceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            spacing: 12,
+            overflowSpacing: 16,
             children: [
-              Expanded(
-                child: _BalanceValue(
-                  icon: LucideIcons.wallet,
-                  iconColor: const Color(0xFFD6EFE1),
-                  label: 'Saldo disponível',
-                  value: AppFormatters.moeda(metrics['saldo']),
-                  large: true,
-                ),
+              _BalanceValue(
+                icon: LucideIcons.wallet,
+                iconColor: const Color(0xFFD6EFE1),
+                label: 'Saldo disponível',
+                value: AppFormatters.moeda(metrics['saldo']),
+                large: true,
               ),
               AppTapScale(
                 onTap: () => context.push('/gamificacao'),
@@ -307,11 +311,7 @@ class _BalanceCard extends StatelessWidget {
                   ),
                 ),
                 Spacer(),
-                Icon(
-                  LucideIcons.arrowUpRight,
-                  size: 18,
-                  color: Colors.white,
-                ),
+                Icon(LucideIcons.arrowUpRight, size: 18, color: Colors.white),
               ],
             ),
           ),
@@ -374,14 +374,17 @@ class _BalanceValue extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 8),
-      Text(
-        value,
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: large ? 32 : 24,
-          fontWeight: FontWeight.w800,
-          letterSpacing: large ? -0.6 : -0.3,
-          height: 1.05,
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          value,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: large ? 32 : 24,
+            fontWeight: FontWeight.w800,
+            letterSpacing: large ? -0.6 : -0.3,
+            height: 1.05,
+          ),
         ),
       ),
     ],
@@ -392,43 +395,43 @@ class _QuickActionsRow extends StatelessWidget {
   const _QuickActionsRow();
 
   @override
-  Widget build(BuildContext context) => const Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Expanded(
-        child: _QuickActionTile(
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final escala = MediaQuery.textScalerOf(context).scale(12) / 12;
+      final colunas = constraints.maxWidth >= 300 * escala ? 4 : 2;
+      final largura = (constraints.maxWidth - 8 * (colunas - 1)) / colunas;
+      const atalhos = [
+        _QuickActionTile(
           icon: LucideIcons.truck,
           label: 'Coleta\nem casa',
           route: '/solicitacoes/nova?tipo=domiciliar',
         ),
-      ),
-      SizedBox(width: 8),
-      Expanded(
-        child: _QuickActionTile(
+        _QuickActionTile(
           icon: LucideIcons.mapPin,
           label: 'Pontos\npróximos',
           route: '/pontos',
         ),
-      ),
-      SizedBox(width: 8),
-      Expanded(
-        child: _QuickActionTile(
+        _QuickActionTile(
           icon: LucideIcons.wallet,
           label: 'Carteira\nPix',
           route: '/carteira',
           useGo: true,
         ),
-      ),
-      SizedBox(width: 8),
-      Expanded(
-        child: _QuickActionTile(
+        _QuickActionTile(
           icon: LucideIcons.trophy,
           label: 'Missões',
           route: '/gamificacao',
           highlighted: true,
         ),
-      ),
-    ],
+      ];
+      return Wrap(
+        spacing: 8,
+        runSpacing: 18,
+        children: [
+          for (final atalho in atalhos) SizedBox(width: largura, child: atalho),
+        ],
+      );
+    },
   );
 }
 
@@ -501,146 +504,146 @@ class _MissionCard extends StatelessWidget {
       onTap: () => context.push('/gamificacao'),
       scale: 0.985,
       child: Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'MISSÃO ATUAL',
-                      style: TextStyle(
-                        color: AppColors.primary,
-                        fontSize: 11,
-                        letterSpacing: 0.6,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${mission['titulo'] ?? 'Recicle seus aparelhos'}',
-                      style: const TextStyle(
-                        fontSize: 19,
-                        letterSpacing: -0.3,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.textDark,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.secondary,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Text(
-                  '$current / $goal',
-                  style: const TextStyle(
-                    color: AppColors.primaryDark,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 11,
-              backgroundColor: AppColors.secondary,
-              valueColor: const AlwaysStoppedAnimation(AppColors.primary),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            remaining == 0
-                ? 'Missão concluída'
-                : 'Faltam só $remaining aparelhos para completar',
-            style: const TextStyle(
-              color: AppColors.textLight,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(
-              color: AppColors.goldSoft,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: AppShadows.subtle,
-            ),
-            child: Row(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: AppShadows.card,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(
-                    color: AppColors.gold,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    LucideIcons.gift,
-                    color: AppColors.goldText,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'PRÓXIMA RECOMPENSA',
+                        'MISSÃO ATUAL',
                         style: TextStyle(
-                          color: AppColors.goldText,
-                          fontSize: 10,
-                          letterSpacing: 0.5,
+                          color: AppColors.primary,
+                          fontSize: 11,
+                          letterSpacing: 0.6,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      const SizedBox(height: 3),
+                      const SizedBox(height: 6),
                       Text(
-                        '+${mission['recompensa_pontos'] ?? 0} EcoPoints ao completar',
+                        '${mission['titulo'] ?? 'Recicle seus aparelhos'}',
                         style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 19,
+                          letterSpacing: -0.3,
+                          fontWeight: FontWeight.w800,
                           color: AppColors.textDark,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(
-                  LucideIcons.chevronRight,
-                  size: 18,
-                  color: AppColors.goldText,
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 13,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.secondary,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Text(
+                    '$current / $goal',
+                    style: const TextStyle(
+                      color: AppColors.primaryDark,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 11,
+                backgroundColor: AppColors.secondary,
+                valueColor: const AlwaysStoppedAnimation(AppColors.primary),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              remaining == 0
+                  ? 'Missão concluída'
+                  : 'Faltam só $remaining aparelhos para completar',
+              style: const TextStyle(
+                color: AppColors.textLight,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              decoration: BoxDecoration(
+                color: AppColors.goldSoft,
+                borderRadius: BorderRadius.circular(18),
+                boxShadow: AppShadows.subtle,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      color: AppColors.gold,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      LucideIcons.gift,
+                      color: AppColors.goldText,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'PRÓXIMA RECOMPENSA',
+                          style: TextStyle(
+                            color: AppColors.goldText,
+                            fontSize: 10,
+                            letterSpacing: 0.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '+${mission['recompensa_pontos'] ?? 0} EcoPoints ao completar',
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    LucideIcons.chevronRight,
+                    size: 18,
+                    color: AppColors.goldText,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
     );
   }
 }
@@ -651,17 +654,18 @@ class _IncentivesHeader extends StatelessWidget {
   final int completed;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) => OverflowBar(
+    spacing: 8,
+    overflowSpacing: 6,
+    alignment: MainAxisAlignment.spaceBetween,
     children: [
-      const Expanded(
-        child: Text(
-          'Últimos incentivos',
-          style: TextStyle(
-            fontSize: 19,
-            letterSpacing: -0.3,
-            fontWeight: FontWeight.w800,
-            color: AppColors.textDark,
-          ),
+      const Text(
+        'Últimos incentivos',
+        style: TextStyle(
+          fontSize: 19,
+          letterSpacing: -0.3,
+          fontWeight: FontWeight.w800,
+          color: AppColors.textDark,
         ),
       ),
       AppTapScale(
