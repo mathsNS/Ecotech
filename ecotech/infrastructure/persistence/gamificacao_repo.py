@@ -141,6 +141,17 @@ class GamificacaoRepoMixin:
             'criado_em': agora,
         }
 
+    def saldos_ecopoints(self, usuario_id: str) -> tuple[int, int, int]:
+        cidadao = self.buscar_cidadao(usuario_id)
+        pontos = int(cidadao['pontos'] or 0) if cidadao else 0
+        pontos_ledger = self.conn.execute(
+            "SELECT COALESCE(SUM(pontos), 0) FROM transacao_pontos WHERE usuario_id = ?",
+            (usuario_id,),
+        ).fetchone()[0]
+        movs = self.buscar_resumo_movimentos_gamificacao(usuario_id)
+        acumulados = max(pontos, pontos_ledger) + movs['ganhos']
+        return max(0, acumulados - movs['gastos']), acumulados, movs['gastos']
+
     def registrar_resgate_recompensa(
         self,
         *,
@@ -150,11 +161,39 @@ class GamificacaoRepoMixin:
         categoria: str,
         custo_ecopoints: int,
         codigo_voucher: str,
+        unica: bool,
+        id_cliente: str = '',
     ) -> dict:
         agora = datetime.now(timezone.utc).isoformat()
-        resgate_id = f'resg-{uuid.uuid4().hex[:12]}'
+        if not isinstance(id_cliente, str) or len(id_cliente) > 100:
+            raise ValueError('Chave de idempotência inválida.')
+        chave = id_cliente.strip()
+        identificador = uuid.uuid5(uuid.NAMESPACE_URL, f'ecotech:resgate:{usuario_id}:{chave}') if chave else uuid.uuid4()
+        resgate_id = f'resg-{identificador.hex}'
         mov_id = f'gmov-{uuid.uuid4().hex[:12]}'
-        with self.conn:
+        with self.transacao_imediata():
+            if chave:
+                existente = self.conn.execute(
+                    "SELECT * FROM gamificacao_resgate WHERE id = ? AND usuario_id = ?",
+                    (resgate_id, usuario_id),
+                ).fetchone()
+                if existente:
+                    if existente['recompensa_codigo'] != recompensa_codigo:
+                        raise ValueError('Chave já utilizada para outra recompensa.')
+                    item = dict(existente)
+                    item.pop('usuario_id')
+                    item['repetido'] = True
+                    return item
+            if unica and self.conn.execute(
+                "SELECT 1 FROM gamificacao_resgate WHERE usuario_id = ? AND recompensa_codigo = ?",
+                (usuario_id, recompensa_codigo),
+            ).fetchone():
+                raise FileExistsError('Você já desbloqueou este selo exclusivo.')
+            saldo, _, _ = self.saldos_ecopoints(usuario_id)
+            if saldo < custo_ecopoints:
+                raise ValueError(
+                    f'Saldo insuficiente: você tem {saldo} EcoPoints e precisa de {custo_ecopoints}.'
+                )
             self.conn.execute(
                 """
                 INSERT INTO gamificacao_resgate (
@@ -238,7 +277,10 @@ class GamificacaoRepoMixin:
             SELECT
                 u.id,
                 u.nome,
-                COALESCE(c.pontos, 0) AS pontos_base,
+                MAX(COALESCE(c.pontos, 0), (
+                    SELECT COALESCE(SUM(t.pontos), 0) FROM transacao_pontos t
+                    WHERE t.usuario_id = u.id
+                )) AS pontos_base,
                 COALESCE((
                     SELECT SUM(CASE WHEN gm.pontos_delta > 0 THEN gm.pontos_delta ELSE 0 END)
                     FROM gamificacao_movimento gm

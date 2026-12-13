@@ -404,18 +404,9 @@ class ServicoGamificacao:
         self._dados = dados
         self._servico_descarte = servico_descarte
 
-    def _calcular_saldos(self, usuario_id: str) -> tuple[int, int, int]:
-        cidadao = self._dados.buscar_cidadao(usuario_id)
-        pontos_base = int(cidadao['pontos'] or 0) if cidadao else 0
-        movs = self._dados.buscar_resumo_movimentos_gamificacao(usuario_id)
-        acumulados = max(0, pontos_base + movs['ganhos'])
-        gastos = max(0, movs['gastos'])
-        disponivel = max(0, acumulados - gastos)
-        return disponivel, acumulados, gastos
-
     def obter_painel(self, usuario_id: str, *, hoje: date | None = None) -> dict:
         data_ref = hoje or _data_hoje_local()
-        saldo_ecopoints, acumulados, gastos = self._calcular_saldos(usuario_id)
+        saldo_ecopoints, acumulados, gastos = self._dados.saldos_ecopoints(usuario_id)
         tier = calcular_tier_gamificacao(acumulados)
         multiplicador = float(tier['multiplicador'])
 
@@ -541,7 +532,9 @@ class ServicoGamificacao:
             'painel': self.obter_painel(usuario_id),
         }
 
-    def resgatar_recompensa(self, usuario_id: str, codigo_recompensa: str) -> dict:
+    def resgatar_recompensa(
+        self, usuario_id: str, codigo_recompensa: str, id_cliente: str = ''
+    ) -> dict:
         item = next(
             (r for r in CATALOGO_RECOMPENSAS if r['codigo'] == codigo_recompensa),
             None,
@@ -549,18 +542,7 @@ class ServicoGamificacao:
         if item is None:
             raise KeyError('Recompensa não encontrada no catálogo.')
 
-        painel = self.obter_painel(usuario_id)
-        if item['unica'] and any(
-            r['recompensa_codigo'] == codigo_recompensa for r in painel['resgates']
-        ):
-            raise FileExistsError('Você já desbloqueou este selo exclusivo.')
-
-        saldo = int(painel['resumo']['saldo_ecopoints'])
         custo = int(item['custo_ecopoints'])
-        if saldo < custo:
-            raise ValueError(
-                f'Saldo insuficiente: você tem {saldo} EcoPoints e precisa de {custo}.'
-            )
 
         voucher = (
             item['prefixo_voucher']
@@ -574,6 +556,8 @@ class ServicoGamificacao:
             categoria=item['categoria'],
             custo_ecopoints=custo,
             codigo_voucher=voucher,
+            unica=item['unica'],
+            id_cliente=id_cliente,
         )
         return {
             'resgate': resgate,

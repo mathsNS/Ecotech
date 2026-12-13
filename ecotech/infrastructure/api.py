@@ -896,13 +896,7 @@ def criar_blueprint_api_v1(
             except (TypeError, ValueError):
                 return f'{item["data"]} {item["hora"]}'.strip()
 
-        movs_gamif = dados.buscar_resumo_movimentos_gamificacao(usuario_id)
-        ecopoints_disponiveis = max(
-            0,
-            max(pontos, ledger['ecopoints_ledger'])
-            + movs_gamif['ganhos']
-            - movs_gamif['gastos'],
-        )
+        ecopoints_disponiveis, _, _ = dados.saldos_ecopoints(usuario_id)
         return {
             'saldo': saldo,
             'saldo_disponivel': saldo,
@@ -4124,8 +4118,9 @@ def criar_blueprint_api_v1(
             return bloqueio
         usuario = _usuario_token_dict()
         try:
+            payload = request.get_json(silent=True) or {}
             resultado = servico_gamificacao.resgatar_recompensa(
-                usuario['id'], codigo_recompensa
+                usuario['id'], codigo_recompensa, payload.get('id_cliente', '')
             )
         except KeyError as exc:
             return jsonify({'erro': str(exc).strip("'")}), 404
@@ -4133,7 +4128,7 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': str(exc)}), 409
         except ValueError as exc:
             return jsonify({'erro': str(exc)}), 400
-        return jsonify(resultado), 201
+        return jsonify(resultado), 200 if resultado['resgate'].get('repetido') else 201
 
     @bp.route('/doacoes', methods=['GET', 'POST'])
     @requer_autenticacao_api

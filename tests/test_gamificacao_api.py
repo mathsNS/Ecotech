@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
 from ecotech.infrastructure.web import criar_app
 
@@ -28,6 +30,43 @@ def _login(client, tipo: str, credencial: str, senha: str) -> dict[str, str]:
     )
     assert resp.status_code == 200, resp.get_json()
     return {'Authorization': f"Bearer {resp.get_json()['access_token']}"}
+
+
+def test_resgates_concorrentes_preservam_saldo_tier_e_selo_unico(tmp_path, monkeypatch):
+    app, path = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    headers = _login(client, 'cidadao', '12345678909', 'cidadao123')
+
+    def resgatar(codigo, chaves):
+        barreira = Barrier(2, timeout=10)
+
+        def enviar(chave):
+            barreira.wait()
+            return app.test_client().post(
+                f'/api/v1/gamificacao/recompensas/{codigo}/resgatar',
+                headers=headers, json={'id_cliente': chave},
+            )
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            return list(pool.map(enviar, chaves))
+
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE cidadao SET pontos = 300 WHERE id_usuario = 'user-1'")
+    pedidos = resgatar('plantio_arvore_nativa', ['a', 'b'])
+    assert sorted(r.status_code for r in pedidos) == [201, 400]
+    with sqlite3.connect(path) as conn:
+        conn.execute("UPDATE cidadao SET pontos = 1500 WHERE id_usuario = 'user-1'")
+    repetidos = resgatar('cupom_cafe_verde', ['c', 'c'])
+    assert sorted(r.status_code for r in repetidos) == [200, 201]
+    assert len({r.get_json()['resgate']['codigo_voucher'] for r in repetidos}) == 1
+    selos = resgatar('selo_embaixador_verde', ['d', 'e'])
+    assert sorted(r.status_code for r in selos) == [201, 409]
+    painel = client.get('/api/v1/gamificacao', headers=headers).get_json()
+    assert painel['tier']['nome'] == 'Platina'
+    assert painel['resumo']['saldo_ecopoints'] == 600
+    carteira = client.get('/api/v1/carteira', headers=headers).get_json()
+    assert carteira['saldo'] == 0
+    assert carteira['ecopoints'] == 600
 
 
 def test_gamificacao_painel_checkin_e_multiplicador_tier(tmp_path, monkeypatch):
