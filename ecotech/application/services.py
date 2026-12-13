@@ -262,11 +262,11 @@ class ServicoDescarte:
 
     def avancar_estado_solicitacao(self, solicitacao: SolicitacaoDescarte):
         """Avança para o próximo estado (padrão State)."""
+        anterior = solicitacao.estado.obter_nome().upper().replace(' ', '_')
         solicitacao.avancar_estado()
         if self._dados:
             estado = solicitacao.estado.obter_nome().upper().replace(' ', '_')
-            self._dados.atualizar_solicitacao(solicitacao.id, estado)
-            # crédito de pontos é feito pela camada web após calcular valor_final × 10%
+            self._dados.atualizar_solicitacao(solicitacao.id, estado, estado_anterior=anterior)
 
     def cancelar_solicitacao(self, solicitacao: SolicitacaoDescarte, motivo: str = ""):
         """Cancela uma solicitação com motivo opcional."""

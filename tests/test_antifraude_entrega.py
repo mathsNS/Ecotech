@@ -66,6 +66,17 @@ def test_qr_exige_foto_valida_janela_e_confirma_bilateralmente(tmp_path, monkeyp
             agora=inicio.isoformat(),
         )
 
+    for foto, peso, mensagem in [('inexistente', 1, 'Foto'), ('foto-ent-1', 1.2, 'justificativa')]:
+        with pytest.raises(ValueError, match=mensagem):
+            dados.confirmar_entrega_antifraude(
+                sol.id, emp.id, comp['token_qr'], foto_entrega_id=foto,
+                peso_aferido_kg=peso, agora=inicio.isoformat(),
+            )
+        atual = dados.buscar_solicitacao(sol.id)
+        assert atual['estado'] == 'SOLICITADO'
+        assert not atual['entrega_token_usado_em']
+        assert not dados.listar_historico_pesagem(sol.id)
+
     # Codigo de contingencia valido dentro da margem (-15 min) + foto + peso -> confirma!
     res = dados.confirmar_entrega_antifraude(
         sol.id, emp.id, comp['codigo_contingencia'].lower().replace('-', ''),

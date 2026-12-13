@@ -32,6 +32,19 @@ def _preparar_solicitacao(tmp_path, monkeypatch, peso_estimado=2.0):
     return dados, adm, cid, emp, sol
 
 
+def test_peso_quase_no_limiar_e_foto_de_outra_solicitacao(tmp_path, monkeypatch):
+    dados, _, cid, emp, sol = _preparar_solicitacao(tmp_path, monkeypatch, peso_estimado=10)
+    outra = SolicitacaoDescarte('outra', cid, ponto_coleta=sol.ponto_coleta)
+    dados.salvar_solicitacao(outra)
+    dados.salvar_foto_solicitacao('outra-foto', outra.id, 'a.png', 'image/png', b'img', '2026-01-01')
+    with pytest.raises(ValueError, match='Foto'):
+        dados.registrar_pesagem_auditada(
+            sol.id, 12, emp.id, 'empresa', justificativa='Peso', foto_id='outra-foto'
+        )
+    peso = dados.registrar_pesagem_auditada(sol.id, 11.999, emp.id, 'empresa')
+    assert not peso['divergencia_relevante']
+
+
 def test_divergencia_maior_que_20_exige_justificativa_e_foto_e_preserva_historico(tmp_path, monkeypatch):
     dados, _, cid, emp, sol = _preparar_solicitacao(tmp_path, monkeypatch, peso_estimado=2.0)
 

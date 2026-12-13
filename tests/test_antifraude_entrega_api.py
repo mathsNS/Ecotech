@@ -95,6 +95,11 @@ def test_api_qr_entrega_bloqueia_empresa_e_confirma_bilateralmente_com_foto(tmp_
     assert comp['token_qr'].startswith('ECOTECH:')
     assert comp['codigo_contingencia'].startswith('ECO-')
 
+    atalho = client.post(
+        f'/api/v1/operacoes/{sol_id}/avancar', headers=h_emp, json={'peso_kg': '0.3'},
+    )
+    assert atalho.status_code == 409
+
     # Confirmacao sem foto -> 400
     sem_foto = client.post(
         f'/api/v1/operacoes/{sol_id}/confirmar-entrega',
@@ -103,6 +108,15 @@ def test_api_qr_entrega_bloqueia_empresa_e_confirma_bilateralmente_com_foto(tmp_
     )
     assert sem_foto.status_code == 400
     assert 'foto' in sem_foto.get_json()['erro'].lower()
+
+    rejeitada = client.post(
+        f'/api/v1/operacoes/{sol_id}/confirmar-entrega', headers=h_emp,
+        data={'codigo': comp['token_qr'], 'peso_kg': '0.6',
+              'foto': (io.BytesIO(PNG_MINIMO), 'entrega.png')},
+    )
+    assert rejeitada.status_code == 400
+    detalhe = client.get(f'/api/v1/solicitacoes/{sol_id}', headers=h_cid).get_json()
+    assert not detalhe['fotos']
 
     # Confirmacao com codigo + foto + peso -> 200 e estado Coletado + confirmado_cidadao
     ok = client.post(

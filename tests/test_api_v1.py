@@ -257,7 +257,12 @@ def test_pontos_coleta_e_criacao_com_peso_estimado_e_foto(client):
     assert {"empresa", "capacidade_kg", "ocupacao_kg"} <= pontos[0].keys()
 
     dados = _dados_nova_solicitacao(pontos[0]["id"])
-    dados["fotos"] = (io.BytesIO(b"\x89PNG\r\n\x1a\nconteudo"), "produto.png")
+    from PIL import Image
+
+    foto_png = io.BytesIO()
+    Image.new('RGB', (2, 2)).save(foto_png, format='PNG')
+    foto_png.seek(0)
+    dados["fotos"] = (foto_png, "produto.png")
     resp = client.post(
         "/api/v1/solicitacoes",
         headers=headers,
@@ -452,13 +457,13 @@ def test_empresa_gerencia_ponto_e_confirma_entrega_com_peso_aferido(
     assert entrega['pode_confirmar'] is True
     assert entrega['peso_confirmado_kg'] is None
 
-    confirmada = client.post(
-        f"/api/v1/empresa/pontos/{ponto['id']}/solicitacoes/"
-        f"{solicitacao_id}/confirmar",
-        headers=headers_empresa, json={'peso_kg': '0,55'},
-    )
+    url = f"/api/v1/empresa/pontos/{ponto['id']}/solicitacoes/{solicitacao_id}/confirmar"
+    for peso in ('0,55', '0,48', '0,32', 'NaN'):
+        bloqueada = client.post(url, headers=headers_empresa, json={'peso_kg': peso})
+        assert bloqueada.status_code == 400
+    confirmada = client.post(url, headers=headers_empresa, json={'peso_kg': '0,45'})
     assert confirmada.status_code == 200, confirmada.get_json()
-    assert confirmada.get_json()['peso_confirmado_kg'] == 0.55
+    assert confirmada.get_json()['peso_confirmado_kg'] == 0.45
 
     desativado = client.delete(
         f"/api/v1/empresa/pontos/{ponto['id']}", headers=headers_empresa

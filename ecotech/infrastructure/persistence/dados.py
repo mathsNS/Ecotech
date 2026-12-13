@@ -573,15 +573,32 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
     # -------------------
 
     def atualizar_solicitacao(self, id_solicitacao: str, estado: str,
-                               metodo_tratamento=None) -> None:
-        """Atualiza estado e opcionalmente o método de tratamento de uma solicitação."""
-        with self.conn:
+                               metodo_tratamento=None, estado_anterior=None) -> None:
+        """Impede que uma transição concorrente sobrescreva o estado persistido."""
+        with self.transacao_imediata():
+            if estado_anterior is not None:
+                atual = self.buscar_solicitacao(id_solicitacao)
+                if not atual or atual['estado'] != estado_anterior:
+                    raise ValueError('A operação mudou. Atualize a tela e tente novamente.')
+                if estado_anterior == 'SOLICITADO' and atual['entrega_token_qr']:
+                    raise ValueError('Confirme a entrega com o QR Code ou código de contingência.')
             self.conn.execute("""
             UPDATE solicitacao_descarte
                SET estado = ?,
                    metodo_tratamento = COALESCE(?, metodo_tratamento)
              WHERE id = ?
             """, (estado, metodo_tratamento, id_solicitacao))
+
+    def ocupar_ponto(self, id_ponto, peso):
+        with self.transacao_imediata():
+            alteracao = self.conn.execute("""
+                UPDATE ponto_coleta
+                SET ocupacao_atual_kg = COALESCE(ocupacao_atual_kg, 0) + ?
+                WHERE id = ? AND ativo = 1
+                  AND COALESCE(ocupacao_atual_kg, 0) + ? <= capacidade_kg
+            """, (peso, id_ponto, peso))
+            if not alteracao.rowcount:
+                raise ValueError('Ponto inativo ou sem capacidade disponível.')
 
     def atualizar_localizacao_coleta(
         self, id_solicitacao: str, latitude: float, longitude: float,
@@ -1303,10 +1320,17 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
             WHERE m.id=?""", (id_mensagem,)).fetchone()
 
     def salvar_foto_solicitacao(self, foto_id, solicitacao_id, nome, mime_type, conteudo, agora):
-        with self.conn:
+        with self.transacao_imediata():
             self.conn.execute("""INSERT INTO solicitacao_foto
                 (id,solicitacao_id,nome_arquivo,mime_type,tamanho,conteudo,criada_em)
                 VALUES(?,?,?,?,?,?,?)""", (foto_id,solicitacao_id,nome,mime_type,len(conteudo),conteudo,agora))
+
+    def validar_foto_da_solicitacao(self, solicitacao_id, foto_id):
+        if not isinstance(foto_id, str) or not self.conn.execute(
+            "SELECT 1 FROM solicitacao_foto WHERE solicitacao_id = ? AND id = ?",
+            (solicitacao_id, foto_id),
+        ).fetchone():
+            raise ValueError('Foto não encontrada para esta solicitação.')
 
     def listar_fotos_solicitacao(self, solicitacao_id):
         return self.conn.execute("""SELECT id,nome_arquivo,mime_type,tamanho,criada_em
@@ -1616,14 +1640,11 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
                 (round(float(peso_kg),3), 1 if informado_cidadao else 0, id_sol))
 
     def confirmar_peso_solicitacao(self, id_sol, peso_kg, usuario_id, agora):
-        peso = round(float(peso_kg), 3)
-        if peso <= 0:
-            raise ValueError('O peso aferido deve ser maior que zero.')
-        with self.conn:
-            self.conn.execute("""UPDATE solicitacao_descarte SET peso_confirmado_kg=?,
-                peso_confirmado_por=?,peso_confirmado_em=? WHERE id=?""",
-                (peso,usuario_id,agora,id_sol))
-        return peso
+        usuario = self.buscar_usuario(usuario_id)
+        res = self.registrar_pesagem_auditada(
+            id_sol, peso_kg, usuario_id, usuario['tipo'], agora=agora
+        )
+        return res['peso_confirmado_kg']
 
     def buscar_todos_cidadaos_admin(self):
         c = self.conn.cursor()
@@ -1678,7 +1699,7 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         if quem not in ('cidadao', 'empresa'):
             raise ValueError("quem deve ser 'cidadao' ou 'empresa'")
         col = f'confirmado_{quem}'
-        with self.conn:
+        with self.transacao_imediata():
             self.conn.execute(f"UPDATE solicitacao_descarte SET {col} = 1 WHERE id = ?", (id_sol,))
 
     def buscar_confirmacoes_solicitacao(self, id_sol: str) -> dict:
@@ -1860,6 +1881,11 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         self.conn.commit()
         try:
             self.conn.execute("BEGIN IMMEDIATE")
+            atual = self.buscar_solicitacao(id_sol)
+            if not atual or atual['estado'] != 'EM_PROCESSAMENTO':
+                raise ValueError('Esta operação não está mais em processamento.')
+            if atual['status_peso'] == 'em_disputa' or self.tem_pesagem_divergente_pendente(id_sol):
+                raise ValueError('Operação pausada por divergência de peso.')
             self.conn.execute(
                 "UPDATE solicitacao_descarte SET estado = ? WHERE id = ?",
                 (estado_db, id_sol),

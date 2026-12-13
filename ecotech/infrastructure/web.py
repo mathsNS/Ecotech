@@ -1077,26 +1077,20 @@ def criar_app() -> Flask:
             or ''
         )
         peso_str = str(peso_raw).strip().replace(',', '.')
-        if peso_str:
-            try:
-                peso_confirmado = dados.confirmar_peso_solicitacao(
-                    sol.id, peso_str, usuario['id'], datetime.now().isoformat(timespec='seconds')
-                )
-                sol.confirmar_peso(peso_confirmado)
-            except (ValueError, TypeError) as exc:
-                return jsonify({'erro': str(exc)}), 400
+        try:
+            with dados.transacao_imediata():
+                if peso_str:
+                    peso_confirmado = dados.confirmar_peso_solicitacao(
+                        sol.id, peso_str, usuario['id'], datetime.now().isoformat(timespec='seconds')
+                    )
+                    sol.confirmar_peso(peso_confirmado)
+                dados.confirmar_solicitacao(sol.id, 'empresa')
+                servico_descarte.avancar_estado_solicitacao(sol)
+                if sol.ponto_coleta:
+                    dados.ocupar_ponto(sol.ponto_coleta.id, sol.peso_confirmado_kg or sol.calcular_peso_total())
+        except (ValueError, TypeError) as exc:
+            return jsonify({'erro': str(exc)}), 400
 
-        dados.confirmar_solicitacao(sol.id, 'empresa')
-
-        # avança para Coletado
-        servico_descarte.avancar_estado_solicitacao(sol)
-
-        # atualiza capacidade real do ponto de coleta
-        if sol.ponto_coleta:
-            peso = sol.calcular_peso_total()
-            nova_ocp = sol.ponto_coleta.ocupacao_atual_kg + peso
-            dados.atualizar_ocupacao_ponto(sol.ponto_coleta.id, nova_ocp)
-            sol.ponto_coleta.ocupacao_atual_kg = nova_ocp
 
         # notifica o cidadão
         dados.salvar_notificacao(
@@ -1655,6 +1649,8 @@ def criar_app() -> Flask:
 
         # se EmProcessamento, exige método de tratamento e avalia o produto
         estado_atual = sol.estado.obter_nome()
+        if estado_atual == 'Solicitado' and dados.buscar_solicitacao(sol.id)['entrega_token_qr']:
+            return jsonify({'erro': 'Confirme a entrega com o QR Code ou código de contingência.'}), 409
         if estado_atual == 'Solicitado' and sol.peso_confirmado_kg is None:
             peso_aferido = request.form.get('peso_aferido_kg', '').strip()
             if not peso_aferido:
@@ -1667,6 +1663,9 @@ def criar_app() -> Flask:
             except ValueError as exc:
                 return jsonify({'erro': str(exc)}), 400
         if estado_atual == 'Em Processamento':
+            atual = dados.buscar_solicitacao(sol.id)
+            if atual['status_peso'] == 'em_disputa' or dados.tem_pesagem_divergente_pendente(sol.id):
+                return jsonify({'erro': 'Operação pausada por divergência de peso.'}), 409
             metodo_str = request.form.get('metodo', '').strip()
             if not metodo_str:
                 return jsonify({'erro': 'Informe o método de tratamento'}), 400
@@ -1788,11 +1787,17 @@ def criar_app() -> Flask:
                     if bonus > 0:
                         bonus_msg = f' Bônus Enterprise: +{bonus} pontos extras!'
                         notificacao_msg += bonus_msg
+            except ValueError as exc:
+                sol._estado = estado_previo
+                return jsonify({'erro': str(exc)}), 409
             except Exception:
                 sol._estado = estado_previo
                 raise
         else:
-            servico_descarte.avancar_estado_solicitacao(sol)
+            try:
+                servico_descarte.avancar_estado_solicitacao(sol)
+            except ValueError as exc:
+                return jsonify({'erro': str(exc)}), 409
             novo_estado = sol.estado.obter_nome()
 
         dados.salvar_notificacao(

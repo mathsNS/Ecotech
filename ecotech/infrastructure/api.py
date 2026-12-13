@@ -1226,6 +1226,12 @@ def criar_blueprint_api_v1(
         dados.marcar_concluida_em(solicitacao.id, mtr_status=status_mtr_fin)
         return empresa_id, plano
 
+    def _foto_recebimento():
+        arquivos = request.files.getlist('foto') + request.files.getlist('fotos')
+        if len(arquivos) > 1:
+            raise ValueError('Envie apenas uma foto por aferição.')
+        return ler_foto_validada(arquivos[0]) if arquivos else None
+
     def _validar_fotos(arquivos):
         fotos = []
         validos = [a for a in arquivos if a and a.filename]
@@ -2069,19 +2075,12 @@ def criar_blueprint_api_v1(
             return erro
         try:
             agora = datetime.now().isoformat(timespec='seconds')
+            foto = _foto_recebimento()
             if request.content_type and 'multipart/form-data' in request.content_type:
                 codigo = str(request.form.get('codigo') or '').strip()
                 peso_raw = str(request.form.get('peso_kg') or '').strip().replace(',', '.')
                 justificativa = str(request.form.get('justificativa') or '').strip()
-                foto_id = request.form.get('foto_id') or None
-                arquivos = [f for f in request.files.getlist('foto') if f and f.filename]
-                if arquivos:
-                    validadas = _validar_fotos(arquivos[:1])
-                    nome_arq, mime, conteudo = validadas[0]
-                    foto_id = str(uuid.uuid4())
-                    dados.salvar_foto_solicitacao(
-                        foto_id, solicitacao.id, nome_arq, mime, conteudo, agora
-                    )
+                foto_id = str(uuid.uuid4()) if foto else request.form.get('foto_id') or None
             else:
                 payload = request.get_json(silent=True) or {}
                 codigo = str(payload.get('codigo') or '').strip()
@@ -2090,15 +2089,18 @@ def criar_blueprint_api_v1(
                 foto_id = payload.get('foto_id') or None
 
             peso_val = float(peso_raw) if peso_raw else None
-            res = dados.confirmar_entrega_antifraude(
-                solicitacao_id=solicitacao.id,
-                empresa_id=request.usuario_token['sub'],
-                codigo_informado=codigo,
-                foto_entrega_id=foto_id,
-                peso_aferido_kg=peso_val,
-                justificativa_peso=justificativa,
-                agora=agora,
-            )
+            with dados.transacao_imediata():
+                if foto:
+                    dados.salvar_foto_solicitacao(foto_id, solicitacao.id, *foto, agora)
+                res = dados.confirmar_entrega_antifraude(
+                    solicitacao_id=solicitacao.id,
+                    empresa_id=request.usuario_token['sub'],
+                    codigo_informado=codigo,
+                    foto_entrega_id=foto_id,
+                    peso_aferido_kg=peso_val,
+                    justificativa_peso=justificativa,
+                    agora=agora,
+                )
             u_cid = dados.buscar_usuario(solicitacao.usuario.id)
             if u_cid and u_cid['email']:
                 notificador_externo.notificar_coleta_confirmada(
@@ -2337,14 +2339,12 @@ def criar_blueprint_api_v1(
             if ponto is None or not ponto.pode_receber(peso):
                 raise ValueError('O ponto nao possui capacidade para este peso')
             agora = datetime.now().isoformat(timespec='seconds')
-            dados.confirmar_peso_solicitacao(
-                solicitacao_id, peso, empresa_id, agora
-            )
-            solicitacao.confirmar_peso(peso)
-            dados.confirmar_solicitacao(solicitacao_id, 'empresa')
-            servico_descarte.avancar_estado_solicitacao(solicitacao)
-            ponto.adicionar_ocupacao(peso)
-            dados.atualizar_ocupacao_ponto(id_ponto, ponto.ocupacao_atual_kg)
+            with dados.transacao_imediata():
+                peso = dados.confirmar_peso_solicitacao(solicitacao_id, peso, empresa_id, agora)
+                solicitacao.confirmar_peso(peso)
+                dados.confirmar_solicitacao(solicitacao_id, 'empresa')
+                servico_descarte.avancar_estado_solicitacao(solicitacao)
+                dados.ocupar_ponto(id_ponto, peso)
             dados.salvar_historico_rastreamento(
                 solicitacao_id, 'Recebimento e peso confirmados pela empresa'
             )
@@ -3694,35 +3694,29 @@ def criar_blueprint_api_v1(
             }), 409
         try:
             agora = datetime.now().isoformat(timespec='seconds')
+            foto = _foto_recebimento()
             if request.content_type and 'multipart/form-data' in request.content_type:
                 peso_raw = request.form.get('peso_kg', '')
                 justificativa = request.form.get('justificativa', '')
-                foto_id = request.form.get('foto_id') or None
-                arquivos = [f for f in request.files.getlist('foto') if f and f.filename]
-                if not arquivos:
-                    arquivos = [f for f in request.files.getlist('fotos') if f and f.filename]
-                if arquivos:
-                    validadas = _validar_fotos(arquivos[:1])
-                    nome_arq, mime, conteudo = validadas[0]
-                    foto_id = str(uuid.uuid4())
-                    dados.salvar_foto_solicitacao(
-                        foto_id, solicitacao.id, nome_arq, mime, conteudo, agora
-                    )
+                foto_id = str(uuid.uuid4()) if foto else request.form.get('foto_id') or None
             else:
                 payload = request.get_json(silent=True) or {}
                 peso_raw = payload.get('peso_kg', '')
                 justificativa = str(payload.get('justificativa', '') or '')
                 foto_id = payload.get('foto_id') or None
 
-            res = dados.registrar_pesagem_auditada(
-                solicitacao_id=solicitacao.id,
-                peso_aferido_kg=float(str(peso_raw).replace(',', '.')),
-                autor_id=request.usuario_token['sub'],
-                autor_tipo=request.usuario_token['tipo'],
-                justificativa=justificativa,
-                foto_id=foto_id,
-                agora=agora,
-            )
+            with dados.transacao_imediata():
+                if foto:
+                    dados.salvar_foto_solicitacao(foto_id, solicitacao.id, *foto, agora)
+                res = dados.registrar_pesagem_auditada(
+                    solicitacao_id=solicitacao.id,
+                    peso_aferido_kg=float(str(peso_raw).replace(',', '.')),
+                    autor_id=request.usuario_token['sub'],
+                    autor_tipo=request.usuario_token['tipo'],
+                    justificativa=justificativa,
+                    foto_id=foto_id,
+                    agora=agora,
+                )
             solicitacao.confirmar_peso(res['peso_confirmado_kg'])
             return jsonify(res)
         except (TypeError, ValueError) as exc:
@@ -3799,6 +3793,8 @@ def criar_blueprint_api_v1(
         if not solicitacao.estado.pode_avancar():
             return jsonify({'erro': 'A operacao ja esta em estado final'}), 409
         raw_disputa = dados.buscar_solicitacao(solicitacao.id)
+        if solicitacao.estado.obter_nome() == 'Solicitado' and raw_disputa['entrega_token_qr']:
+            return jsonify({'erro': 'Confirme a entrega com o QR Code ou código de contingência.'}), 409
         if solicitacao.estado.obter_nome() == 'Em Processamento' and raw_disputa:
             status_peso_atual = str(raw_disputa['status_peso'] or '').lower()
             if status_peso_atual == 'em_disputa':

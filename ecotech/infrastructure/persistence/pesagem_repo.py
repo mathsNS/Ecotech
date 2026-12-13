@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+from decimal import Decimal
 import uuid
 from datetime import datetime, timedelta
 
@@ -24,16 +26,14 @@ class AuditoriaPesoRepoMixin:
         agora: str | None = None,
     ) -> dict:
         peso = round(float(peso_aferido_kg), 3)
-        if peso <= 0:
+        if not math.isfinite(peso) or peso <= 0:
             raise ValueError('O peso aferido deve ser maior que zero.')
         agora_iso = agora or datetime.now().isoformat(timespec='seconds')
         agora_dt = datetime.fromisoformat(agora_iso)
         ts = agora_dt.strftime('%d/%m/%Y %H:%M:%S')
         justificativa_limpa = (justificativa or '').strip()[:500]
 
-        self.conn.commit()
-        try:
-            self.conn.execute("BEGIN IMMEDIATE")
+        with self.transacao_imediata():
             sol = self.conn.execute("""
                 SELECT sd.*, COALESCE(sd.empresa_responsavel_id, pc.id_empresa) AS empresa_efetiva_id
                 FROM solicitacao_descarte sd
@@ -42,7 +42,12 @@ class AuditoriaPesoRepoMixin:
             """, (solicitacao_id,)).fetchone()
             if not sol:
                 raise LookupError('Solicitação não encontrada.')
-
+            if autor_tipo == 'empresa' and sol['empresa_efetiva_id'] != autor_id:
+                raise ValueError('Empresa sem atribuição para esta pesagem.')
+            if sol['status_peso'] == 'em_disputa' or self.tem_pesagem_divergente_pendente(solicitacao_id):
+                raise ValueError('Aguarde a resolução da divergência de peso.')
+            if foto_id:
+                self.validar_foto_da_solicitacao(solicitacao_id, foto_id)
             estimado = float(sol['peso_estimado_kg'] or 0.0)
             if estimado <= 0:
                 estimado = self._peso_solicitacao_interno(solicitacao_id)
@@ -52,7 +57,8 @@ class AuditoriaPesoRepoMixin:
                 if estimado > 0 else 0.0
             )
             divergencia_relevante = (
-                estimado > 0 and abs(diferenca_pct) >= self.LIMIAR_DIVERGENCIA_PERCENTUAL
+                estimado > 0 and abs(Decimal(str(peso)) - Decimal(str(estimado))) * 100
+                >= Decimal(str(estimado)) * Decimal(str(self.LIMIAR_DIVERGENCIA_PERCENTUAL))
             )
             if divergencia_relevante:
                 if not justificativa_limpa:
@@ -106,7 +112,6 @@ class AuditoriaPesoRepoMixin:
                 f'{self.PRAZO_APROVACAO_PESO_HORAS}h.',
                 f'solicitacao:{solicitacao_id}:pesagem:{registro_id}',
             ))
-            self.conn.commit()
             return {
                 'id': registro_id,
                 'solicitacao_id': solicitacao_id,
@@ -121,10 +126,6 @@ class AuditoriaPesoRepoMixin:
                 'status_peso': 'pendente_aprovacao',
                 'prazo_aprovacao_em': prazo_em,
             }
-        except Exception:
-            if self.conn.in_transaction:
-                self.conn.rollback()
-            raise
 
     def responder_pesagem_cidadao(
         self,

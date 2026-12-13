@@ -97,8 +97,12 @@ class AntifraudeEntregaRepoMixin:
                     SET entrega_token_qr = ?,
                         entrega_codigo_contingencia = ?,
                         entrega_token_gerado_em = ?
-                    WHERE id = ?
+                    WHERE id = ? AND (entrega_token_qr IS NULL OR entrega_codigo_contingencia IS NULL)
                 """, (token_qr, codigo, gerado_em, solicitacao_id))
+                token_qr, codigo, gerado_em = self.conn.execute("""
+                    SELECT entrega_token_qr, entrega_codigo_contingencia, entrega_token_gerado_em
+                    FROM solicitacao_descarte WHERE id = ?
+                """, (solicitacao_id,)).fetchone()
 
         ini, fim = self._janela_efetiva_solicitacao(solicitacao_id)
         margem = timedelta(minutes=self.MARGEM_JANELA_ENTREGA_MINUTOS)
@@ -131,14 +135,14 @@ class AntifraudeEntregaRepoMixin:
         agora_dt = datetime.fromisoformat(agora_iso)
         ts = agora_dt.strftime('%d/%m/%Y %H:%M:%S')
         codigo_raw = str(codigo_informado or '').strip()
+        if not codigo_raw.isascii():
+            raise ValueError('Código de entrega inválido.')
         if not codigo_raw:
             raise ValueError('Leia o QR Code ou informe o código de contingência do cidadão.')
         if not foto_entrega_id:
             raise ValueError('É obrigatório anexar a foto do equipamento no ato da entrega.')
 
-        self.conn.commit()
-        try:
-            self.conn.execute("BEGIN IMMEDIATE")
+        with self.transacao_imediata():
             sol = self.conn.execute("""
                 SELECT sd.*, pc.id_empresa AS ponto_empresa_id
                 FROM solicitacao_descarte sd
@@ -157,6 +161,7 @@ class AntifraudeEntregaRepoMixin:
             if not sol['entrega_token_qr'] or not sol['entrega_codigo_contingencia']:
                 raise ValueError('Gere o QR Code de entrega antes de validar o recebimento.')
 
+            self.validar_foto_da_solicitacao(solicitacao_id, foto_entrega_id)
             bate_qr = hmac.compare_digest(codigo_raw, str(sol['entrega_token_qr']))
             bate_curto = hmac.compare_digest(
                 self._normalizar_codigo(codigo_raw),
@@ -213,23 +218,17 @@ class AntifraudeEntregaRepoMixin:
                 f'Entrega da coleta #{solicitacao_id[:8]} confirmada com QR Code e foto do equipamento.',
                 f'solicitacao:{solicitacao_id}:entrega_confirmada',
             ))
-            self.conn.commit()
-        except Exception:
-            if self.conn.in_transaction:
-                self.conn.rollback()
-            raise
-
-        resultado_peso = None
-        if peso_aferido_kg is not None:
-            resultado_peso = self.registrar_pesagem_auditada(
-                solicitacao_id=solicitacao_id,
-                peso_aferido_kg=peso_aferido_kg,
-                autor_id=empresa_id,
-                autor_tipo='empresa',
-                justificativa=justificativa_peso,
-                foto_id=foto_peso_id or foto_entrega_id,
-                agora=agora_iso,
-            )
+            resultado_peso = None
+            if peso_aferido_kg is not None:
+                resultado_peso = self.registrar_pesagem_auditada(
+                    solicitacao_id=solicitacao_id,
+                    peso_aferido_kg=peso_aferido_kg,
+                    autor_id=empresa_id,
+                    autor_tipo='empresa',
+                    justificativa=justificativa_peso,
+                    foto_id=foto_peso_id or foto_entrega_id,
+                    agora=agora_iso,
+                )
 
         return {
             'solicitacao_id': solicitacao_id,
