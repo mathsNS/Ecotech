@@ -16,8 +16,21 @@ class TokenStorage {
   bool _refreshCarregado = false;
 
   String? get tokenEmMemoria => _tokenCache;
+  int _sessao = 0;
+  int get sessao => _sessao;
+
+  Future<void> salvarRenovacao(String access, String refresh) async {
+    _tokenCache = access;
+    _refreshCache = refresh;
+    _tokenCarregado = _refreshCarregado = true;
+    await Future.wait([
+      _storage.write(key: _chaveRefresh, value: refresh),
+      _storage.write(key: _chaveToken, value: access),
+    ]);
+  }
 
   Future<void> salvar(String token, {bool persistir = true}) async {
+    _sessao++;
     _tokenCache = token;
     _tokenCarregado = true;
     if (persistir) {
@@ -32,7 +45,8 @@ class TokenStorage {
 
   Future<String?> ler() async {
     if (_tokenCarregado) return _tokenCache;
-    _tokenCache = await _storage.read(key: _chaveToken);
+    final lido = await _storage.read(key: _chaveToken);
+    if (!_tokenCarregado) _tokenCache = lido;
     _tokenCarregado = true;
     return _tokenCache;
   }
@@ -45,7 +59,8 @@ class TokenStorage {
 
   Future<String?> lerRefresh() async {
     if (_refreshCarregado) return _refreshCache;
-    _refreshCache = await _storage.read(key: _chaveRefresh);
+    final lido = await _storage.read(key: _chaveRefresh);
+    if (!_refreshCarregado) _refreshCache = lido;
     _refreshCarregado = true;
     return _refreshCache;
   }
@@ -57,6 +72,7 @@ class TokenStorage {
   }
 
   Future<void> limpar() async {
+    _sessao++;
     _tokenCache = null;
     _tokenCarregado = true;
     _refreshCache = null;

@@ -35,6 +35,9 @@ class _MemoriaTokenStorage extends TokenStorage {
   Future<String?> ler() async => valor;
 
   @override
+  Future<String?> lerRefresh() async => null;
+
+  @override
   Future<void> limpar() async {
     valor = null;
     limpezas++;

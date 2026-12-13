@@ -19,7 +19,7 @@ final unauthorizedSignalProvider = Provider<StreamController<void>>((ref) {
 final apiClientProvider = Provider<ApiClient>((ref) {
   final tokenStorage = ref.watch(tokenStorageProvider);
   final unauthorizedSignal = ref.watch(unauthorizedSignalProvider);
-  return ApiClient(
+  final client = ApiClient(
     tokenStorage: tokenStorage,
     onUnauthorized: () async {
       if (!unauthorizedSignal.isClosed) {
@@ -27,4 +27,6 @@ final apiClientProvider = Provider<ApiClient>((ref) {
       }
     },
   );
+  ref.onDispose(() => client.dio.close(force: true));
+  return client;
 });

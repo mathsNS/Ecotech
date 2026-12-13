@@ -8,11 +8,10 @@ import '../models/usuario.dart';
 /// Fala com /api/v1/auth/*. Nenhuma regra de negocio aqui, so tradução HTTP.
 class AuthRepository {
   AuthRepository({ApiClient? apiClient, TokenStorage? tokenStorage})
-    : _apiClient = apiClient ?? ApiClient(),
-      _tokenStorage = tokenStorage ?? TokenStorage();
+    : _apiClient = apiClient ?? ApiClient(tokenStorage: tokenStorage);
 
   final ApiClient _apiClient;
-  final TokenStorage _tokenStorage;
+  TokenStorage get _tokenStorage => _apiClient.tokenStorage;
 
   Future<Usuario> login({
     required String tipo,
@@ -58,6 +57,7 @@ class AuthRepository {
   Future<void> limparSessaoLocal() => _tokenStorage.limpar();
 
   Future<Usuario?> usuarioAtual() async {
+    final sessao = _tokenStorage.sessao;
     final token = await _tokenStorage.ler();
     final refresh = await _tokenStorage.lerRefresh();
     if (token == null && refresh == null) return null;
@@ -65,24 +65,26 @@ class AuthRepository {
     if (token != null) {
       try {
         final resposta = await _apiClient.dio.get('/api/v1/auth/me');
+        if (sessao != _tokenStorage.sessao) return null;
         return Usuario.fromJson(resposta.data as Map<String, dynamic>);
       } on DioException catch (erro) {
         if (erro.response?.statusCode != 401) rethrow;
       }
     }
 
+    if (sessao != _tokenStorage.sessao) return null;
     if (refresh != null && refresh.isNotEmpty) {
-      try {
-        final corpo = await _post('/api/v1/auth/refresh', {
-          'refresh_token': refresh,
-        });
-        return await _salvarTokenERetornarUsuario(corpo);
-      } catch (_) {
-        // Refresh invalido ou expirado -> limpa sessao local.
+      final renovado = await _apiClient.renovarToken(
+        token == null ? null : 'Bearer $token',
+      );
+      if (sessao != _tokenStorage.sessao) return null;
+      if (renovado != null) {
+        final resposta = await _apiClient.dio.get('/api/v1/auth/me');
+        if (sessao != _tokenStorage.sessao) return null;
+        return Usuario.fromJson(resposta.data as Map<String, dynamic>);
       }
     }
-
-    await _tokenStorage.limpar();
+    if (sessao == _tokenStorage.sessao) await _tokenStorage.limpar();
     return null;
   }
 
