@@ -111,8 +111,8 @@ class _OverridesAdminScreenState extends ConsumerState<OverridesAdminScreen> {
       await ref
           .read(adminRepositoryProvider)
           .decidirOverride(item.solicitacaoId, decisao);
-      ref.invalidate(overridesAdminProvider);
       if (mounted) {
+        ref.invalidate(overridesAdminProvider);
         AppToast.show(
           context,
           aprovar ? 'Override aprovado.' : 'Override rejeitado.',

@@ -266,6 +266,7 @@ class _NotificacoesScreenState extends ConsumerState<NotificacoesScreen> {
     setState(() => _marcandoTodas = true);
     try {
       await ref.read(communicationRepositoryProvider).marcarNotificacoesLidas();
+      if (!mounted) return;
       ref.invalidate(notificacoesProvider);
       ref.invalidate(badgesProvider);
     } catch (error) {
@@ -281,6 +282,7 @@ class _NotificacoesScreenState extends ConsumerState<NotificacoesScreen> {
         await ref
             .read(communicationRepositoryProvider)
             .marcarNotificacoesLidas(id: notificacao.id);
+        if (!mounted) return;
         ref.invalidate(notificacoesProvider);
         ref.invalidate(badgesProvider);
       }

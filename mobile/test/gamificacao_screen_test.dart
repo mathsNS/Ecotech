@@ -6,6 +6,7 @@ import 'package:ecotech_mobile/core/api/api_client.dart';
 import 'package:ecotech_mobile/core/theme/app_theme.dart';
 import 'package:ecotech_mobile/data/gamification/gamificacao_data.dart';
 import 'package:ecotech_mobile/data/gamification/gamificacao_repository.dart';
+import 'package:ecotech_mobile/features/gamification/gamificacao_controller.dart';
 import 'package:ecotech_mobile/features/gamification/gamificacao_screen.dart';
 
 class _FakeGamificacaoRepository extends GamificacaoRepository {
@@ -200,6 +201,27 @@ class _FakeGamificacaoRepository extends GamificacaoRepository {
 }
 
 void main() {
+  test(
+    'check-in concluído após fechar a tela não usa o provider descartado',
+    () async {
+      final container = ProviderContainer(
+        overrides: [
+          gamificacaoRepositoryProvider.overrideWithValue(
+            _FakeGamificacaoRepository(),
+          ),
+        ],
+      );
+      container.listen(gamificacaoControllerProvider, (_, _) {});
+      await container.read(gamificacaoControllerProvider.future);
+      final acao = container
+          .read(gamificacaoControllerProvider.notifier)
+          .fazerCheckin();
+      container.dispose();
+
+      expect((await acao).painel.checkin.jaFezHoje, isTrue);
+    },
+  );
+
   testWidgets(
     'gamificação executa check-in, resgate de missão, troca na loja, selos e ranking',
     (tester) async {
@@ -219,7 +241,9 @@ void main() {
       expect(find.text('Prata · 1,15x'), findsOneWidget);
 
       // 1) Check-in diário
-      await tester.ensureVisible(find.byKey(const Key('gamificacao_btn_checkin')));
+      await tester.ensureVisible(
+        find.byKey(const Key('gamificacao_btn_checkin')),
+      );
       await tester.tap(find.byKey(const Key('gamificacao_btn_checkin')));
       await tester.pumpAndSettle();
       expect(find.text('462'), findsOneWidget);

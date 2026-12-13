@@ -241,8 +241,8 @@ class _SaquesPendentesCard extends ConsumerWidget {
             protocolo: acao == 'pagar' ? texto : '',
             motivo: acao == 'estornar' ? texto : '',
           );
-      ref.invalidate(despachoAdminProvider);
       if (context.mounted) {
+        ref.invalidate(despachoAdminProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -334,8 +334,8 @@ class _DisputasPesoCard extends ConsumerWidget {
             pesoFinalKg: res.peso,
             justificativa: res.justificativa,
           );
-      ref.invalidate(despachoAdminProvider);
       if (context.mounted) {
+        ref.invalidate(despachoAdminProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Disputa de peso resolvida.')),
         );
@@ -405,8 +405,8 @@ class _AlertasSubfaturamentoCard extends ConsumerWidget {
                         await ref
                             .read(adminRepositoryProvider)
                             .resolverSubfaturamento(item.id, nota: nota);
-                        ref.invalidate(despachoAdminProvider);
                         if (context.mounted) {
+                          ref.invalidate(despachoAdminProvider);
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
                               content: Text('Alerta marcado como revisado.'),

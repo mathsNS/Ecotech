@@ -12,15 +12,21 @@ final gamificacaoControllerProvider =
 
 class GamificacaoController
     extends AutoDisposeAsyncNotifier<GamificacaoPainel> {
+  bool _ativo = false;
+
   @override
-  Future<GamificacaoPainel> build() =>
-      ref.watch(gamificacaoRepositoryProvider).obterPainel();
+  Future<GamificacaoPainel> build() {
+    _ativo = true;
+    ref.onDispose(() => _ativo = false);
+    return ref.watch(gamificacaoRepositoryProvider).obterPainel();
+  }
 
   Future<void> recarregar() async {
     state = const AsyncLoading();
-    state = await AsyncValue.guard(
+    final resultado = await AsyncValue.guard(
       () => ref.read(gamificacaoRepositoryProvider).obterPainel(),
     );
+    if (_ativo) state = resultado;
   }
 
   void _sincronizarOutrosPaineis() {
@@ -32,6 +38,7 @@ class GamificacaoController
     final resultado = await ref
         .read(gamificacaoRepositoryProvider)
         .fazerCheckin();
+    if (!_ativo) return resultado;
     state = AsyncData(resultado.painel);
     _sincronizarOutrosPaineis();
     return resultado;
@@ -41,6 +48,7 @@ class GamificacaoController
     final resultado = await ref
         .read(gamificacaoRepositoryProvider)
         .resgatarMissao(codigo);
+    if (!_ativo) return resultado;
     state = AsyncData(resultado.painel);
     _sincronizarOutrosPaineis();
     return resultado;
@@ -50,6 +58,7 @@ class GamificacaoController
     final resultado = await ref
         .read(gamificacaoRepositoryProvider)
         .resgatarRecompensa(codigo);
+    if (!_ativo) return resultado;
     state = AsyncData(resultado.painel);
     _sincronizarOutrosPaineis();
     return resultado;

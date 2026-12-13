@@ -337,12 +337,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     await ref
         .read(communicationRepositoryProvider)
         .marcarConversaLida(widget.solicitacaoId);
+    if (!mounted) return;
     ref.invalidate(badgesProvider);
     ref.invalidate(conversasProvider);
   }
 
   void _irAoFim() {
-    if (!_scroll.hasClients) return;
+    if (!mounted || !_scroll.hasClients) return;
     _scroll.animateTo(
       _scroll.position.maxScrollExtent,
       duration: const Duration(milliseconds: 250),

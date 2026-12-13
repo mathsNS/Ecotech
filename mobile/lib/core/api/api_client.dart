@@ -55,8 +55,9 @@ class ApiClient {
                 final token = await renovarToken(enviado);
                 if (token != null && sessao == _tokenStorage.sessao) {
                   req.extra['_retried_refresh'] = true;
-                  if (req.data is FormData)
+                  if (req.data is FormData) {
                     req.data = (req.data as FormData).clone();
+                  }
                   handler.resolve(await dio.fetch<dynamic>(req));
                   return;
                 }

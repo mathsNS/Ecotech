@@ -76,6 +76,7 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
   }
 
   Future<void> _confirmarTroca(GamificacaoRecompensa item) async {
+    if (_recompensaEmResgate != null) return;
     final confirmado = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -153,7 +154,11 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
                   Expanded(
                     child: FilledButton(
                       key: const Key('gamificacao_confirmar_troca'),
-                      onPressed: () => Navigator.pop(sheetCtx, true),
+                      onPressed: () {
+                        if (ModalRoute.of(sheetCtx)?.isCurrent == true) {
+                          Navigator.pop(sheetCtx, true);
+                        }
+                      },
                       style: FilledButton.styleFrom(
                         backgroundColor: AppColors.primary,
                       ),
@@ -167,7 +172,7 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
         ),
       ),
     );
-    if (confirmado != true || !mounted) return;
+    if (confirmado != true || !mounted || _recompensaEmResgate != null) return;
 
     setState(() => _recompensaEmResgate = item.codigo);
     GamificacaoAcaoResult? resultado;

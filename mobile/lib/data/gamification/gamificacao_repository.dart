@@ -15,10 +15,15 @@ class GamificacaoRepository {
 
   final ApiClient _api;
 
-  Future<Map<String, dynamic>> _json(String method, String path) async {
+  Future<Map<String, dynamic>> _json(
+    String method,
+    String path, {
+    Map<String, dynamic>? data,
+  }) async {
     try {
       final resp = await _api.dio.request<dynamic>(
         path,
+        data: data,
         options: Options(method: method),
       );
       if (resp.data is Map<String, dynamic>) {
@@ -71,6 +76,7 @@ class GamificacaoRepository {
     final json = await _json(
       'POST',
       '/api/v1/gamificacao/recompensas/$codigo/resgatar',
+      data: {'id_cliente': 'loja-${DateTime.now().microsecondsSinceEpoch}'},
     );
     final resgateJson = json['resgate'] as Map<String, dynamic>?;
     return GamificacaoAcaoResult(

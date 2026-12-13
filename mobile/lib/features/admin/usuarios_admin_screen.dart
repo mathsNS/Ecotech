@@ -214,8 +214,8 @@ class _UsuariosAdminScreenState extends ConsumerState<UsuariosAdminScreen> {
     if (dados == null || !mounted) return;
     try {
       await ref.read(adminRepositoryProvider).cadastrarUsuario(dados);
-      ref.invalidate(usuariosAdminProvider);
       if (mounted) {
+        ref.invalidate(usuariosAdminProvider);
         AppToast.show(
           context,
           'Usuário cadastrado com sucesso.',
@@ -244,6 +244,7 @@ class _UsuariosAdminScreenState extends ConsumerState<UsuariosAdminScreen> {
     if (confirmar != true) return;
     try {
       await ref.read(adminRepositoryProvider).desativarUsuario(usuario.id);
+      if (!mounted) return;
       ref.invalidate(usuariosAdminProvider);
     } catch (error) {
       _erro(error);

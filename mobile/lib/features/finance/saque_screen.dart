@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/finance/doacao_data.dart';
 import '../../data/finance/finance_data.dart';
 import '../communication/communication_controller.dart';
+import '../dashboard/dashboard_controller.dart';
 import '../gamification/gamificacao_controller.dart';
 import 'finance_controller.dart';
 import 'widgets/withdrawal_form.dart';
@@ -62,6 +63,7 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
           );
       if (!mounted) return;
       ref.invalidate(carteiraProvider);
+      ref.invalidate(dashboardControllerProvider);
       ref.invalidate(doacoesProvider);
       ref.invalidate(gamificacaoControllerProvider);
       ref.invalidate(notificacoesProvider);

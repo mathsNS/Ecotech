@@ -315,6 +315,7 @@ class _PontoCard extends ConsumerWidget {
       await ref
           .read(companyRepositoryProvider)
           .definirAtividadePonto(ponto.id, ativa);
+      if (!context.mounted) return;
       ref.invalidate(pontosEmpresaProvider);
     } catch (error) {
       if (!context.mounted) return;
@@ -375,8 +376,8 @@ class _EntregaTile extends ConsumerWidget {
       await ref
           .read(companyRepositoryProvider)
           .confirmarEntrega(pontoId, entrega.id, peso);
-      ref.invalidate(pontosEmpresaProvider);
       if (!context.mounted) return;
+      ref.invalidate(pontosEmpresaProvider);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Recebimento confirmado.')));

@@ -105,8 +105,8 @@ class PrecosAdminScreen extends ConsumerWidget {
         valorBase: valores.base,
         valorMinimo: valores.minimo,
       );
-      ref.invalidate(precosAdminProvider);
       if (context.mounted) {
+        ref.invalidate(precosAdminProvider);
         AppToast.show(
           context,
           'Preço atualizado com sucesso.',

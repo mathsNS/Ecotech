@@ -302,6 +302,7 @@ class _BaseCard extends ConsumerWidget {
       await ref
           .read(companyRepositoryProvider)
           .definirAtividadeBase(base.id, !base.ativa);
+      if (!context.mounted) return;
       ref.invalidate(basesEmpresaProvider);
       ref.invalidate(oportunidadesEmpresaProvider);
     } catch (error) {

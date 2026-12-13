@@ -272,9 +272,9 @@ class _OportunidadeCardState extends ConsumerState<_OportunidadeCard> {
             widget.oportunidade.id,
             valorProposto: valorProposto,
           );
+      if (!mounted) return;
       ref.invalidate(oportunidadesEmpresaProvider);
       ref.invalidate(dashboardControllerProvider);
-      if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
@@ -431,6 +431,7 @@ class _OportunidadeCardState extends ConsumerState<_OportunidadeCard> {
       await ref
           .read(companyRepositoryProvider)
           .recusarOportunidade(widget.oportunidade.id, motivo: motivo);
+      if (!mounted) return;
       ref.invalidate(oportunidadesEmpresaProvider);
     } catch (error) {
       _mensagemErro(error);

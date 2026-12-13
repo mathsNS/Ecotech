@@ -153,10 +153,10 @@ class _AgendaScreenState extends ConsumerState<AgendaScreen> {
     setState(() => _processando = true);
     try {
       await acao();
-      ref.invalidate(agendaProvider(widget.solicitacaoId));
-      ref.invalidate(notificacoesProvider);
-      ref.invalidate(badgesProvider);
       if (mounted) {
+        ref.invalidate(agendaProvider(widget.solicitacaoId));
+        ref.invalidate(notificacoesProvider);
+        ref.invalidate(badgesProvider);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(sucesso)));
