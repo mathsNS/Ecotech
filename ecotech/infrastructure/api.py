@@ -211,21 +211,7 @@ def criar_blueprint_api_v1(
     def _dashboard_cidadao(usuario_id: str, solicitacoes):
         cidadao = dados.buscar_cidadao(usuario_id)
         pontos = int(cidadao['pontos'] or 0) if cidadao else 0
-        total_sacado = sum(
-            float(saque['valor'])
-            for saque in servico_saque.listar_saques(usuario_id)
-            if str(saque.get('status') or '').lower() not in ('cancelado', 'estornado')
-        )
-        total_doado = dados.buscar_total_doado_usuario(usuario_id)
-        saldo = max(
-            round(
-                pontos * servico_saque.TAXA_REAIS_POR_PONTO
-                - total_sacado
-                - total_doado,
-                2,
-            ),
-            0.0,
-        )
+        saldo = dados.obter_resumo_ledger_cidadao(usuario_id)['saldo_disponivel']
         tier = servico_descarte.calcular_info_tier(pontos)
         painel_gamif = ServicoGamificacao(dados, servico_descarte).obter_painel(
             usuario_id
@@ -896,21 +882,9 @@ def criar_blueprint_api_v1(
         usuario = dados.buscar_usuario(usuario_id)
         pontos = int(cidadao['pontos'] or 0) if cidadao else 0
         saques = [dict(item) for item in servico_saque.listar_saques(usuario_id)]
-        total_reservado = sum(
-            float(item['valor']) for item in saques
-            if str(item.get('status') or '').lower() not in ('cancelado', 'estornado')
-        )
         total_doado = dados.buscar_total_doado_usuario(usuario_id)
-        saldo = max(
-            round(
-                pontos * servico_saque.TAXA_REAIS_POR_PONTO
-                - total_reservado
-                - total_doado,
-                2,
-            ),
-            0.0,
-        )
         ledger = dados.obter_resumo_ledger_cidadao(usuario_id)
+        saldo = ledger['saldo_disponivel']
         extrato = dados.listar_extrato_carteira_cidadao(usuario_id)
         def data_hora_iso(item):
             if item.get('criado_em'):
@@ -1240,18 +1214,12 @@ def criar_blueprint_api_v1(
             valor_ecotech=valor_ecotech,
             bonus_pontos=bonus,
             mensagem_historico=mensagem_historico,
+            valor_avaliado=valor_total if is_cidadao else 0,
+            peso_kg=solicitacao.calcular_peso_total(),
         )
         if entrega_criada and is_cidadao and (pontos + bonus) > 0:
             solicitacao.usuario.adicionar_pontos(pontos + bonus)
-        if entrega_criada and is_cidadao:
-            dados.registrar_credito_coleta_ledger(
-                usuario_id=solicitacao.usuario.id,
-                solicitacao_id=solicitacao.id,
-                valor_avaliado_reais=valor_total,
-                peso_kg=solicitacao.calcular_peso_total(),
-                bonus_pontos=bonus,
-            )
-        if entrega_criada and empresa_id and valor_total > 0:
+        if entrega_criada and is_cidadao and empresa_id and valor_total > 0:
             dados.avaliar_subfaturamento_e_penalizar(
                 solicitacao_id=solicitacao.id,
                 empresa_id=empresa_id,
@@ -2909,40 +2877,18 @@ def criar_blueprint_api_v1(
                 return jsonify({'erro': 'Valor de doacao invalido'}), 400
             if doacao_valor > 0 and not doacao_causa:
                 return jsonify({'erro': 'Selecione uma causa para a doacao'}), 400
-            carteira = _carteira_json(request.usuario_token['sub'])
-            if doacao_valor > 0 and round(valor + doacao_valor, 2) > round(carteira['saldo'], 2):
-                return jsonify({
-                    'erro': f"Saldo insuficiente para saque + doacao. Disponivel: R$ {carteira['saldo']:.2f}"
-                }), 400
             resultado = servico_saque.solicitar_saque(
                 request.usuario_token['sub'],
                 valor,
                 metodo,
-                carteira['saldo'],
                 chave_idempotencia=payload.get('id_cliente'),
                 titular=titular,
+                chave_pix=chave_pix,
+                doacao_valor=doacao_valor,
+                doacao_causa=doacao_causa,
             )
-            doacao_registrada = None
+            doacao_registrada = resultado.get('doacao')
             if not resultado.get('repetido'):
-                dados.atualizar_dados_saque_pix(
-                    resultado['id'], request.usuario_token['sub'], chave_pix, valor
-                )
-                resultado['chave_pix'] = chave_pix
-                if doacao_valor > 0:
-                    chave_doacao = (
-                        f"saque-doacao:{payload.get('id_cliente')}"
-                        if payload.get('id_cliente')
-                        else f"saque-doacao:{resultado['id']}"
-                    )
-                    doacao_registrada = dados.registrar_doacao_atomica(
-                        usuario_id=request.usuario_token['sub'],
-                        causa_codigo=doacao_causa,
-                        valor_reais=doacao_valor,
-                        taxa_reais_por_ponto=servico_saque.TAXA_REAIS_POR_PONTO,
-                        origem='saque_pix',
-                        saque_id=resultado['id'],
-                        id_cliente=chave_doacao,
-                    )
                 dados.salvar_notificacao(
                     request.usuario_token['sub'],
                     f'Saque de R$ {valor:.2f} solicitado com sucesso.',
@@ -4211,7 +4157,6 @@ def criar_blueprint_api_v1(
                 usuario_id=usuario['id'],
                 causa_codigo=causa,
                 valor_reais=valor,
-                taxa_reais_por_ponto=servico_saque.TAXA_REAIS_POR_PONTO,
                 origem='carteira',
                 id_cliente=id_cliente,
             )
@@ -4250,6 +4195,8 @@ def criar_blueprint_api_v1(
             doacao = dados.marcar_doacao_repassada_admin(doacao_id, admin['id'])
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 409
         return jsonify({
             'doacao': doacao,
             'repetido': bool(doacao.get('repetido')),

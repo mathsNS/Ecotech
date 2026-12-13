@@ -2,6 +2,7 @@ import json
 import sqlite3
 import threading
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
 from werkzeug.security import generate_password_hash
 from ...domain.usuarios import Cidadao, Empresa, Administrador
@@ -14,7 +15,7 @@ from .horarios_repo import HorariosPontoRepoMixin
 from .pesagem_repo import AuditoriaPesoRepoMixin
 from .entrega_antifraude_repo import AntifraudeEntregaRepoMixin
 from .sessao_repo import SessaoSegurancaRepoMixin
-from .ledger_repo import LedgerFinanceiroRepoMixin
+from .ledger_repo import LedgerFinanceiroRepoMixin, centavos_para_reais, reais_para_centavos
 from .anticonluio_repo import AnticonluioRepoMixin
 from .mtr_operacional_repo import CadastroOperacionalMtrRepoMixin
 from .inconsistencias_repo import InconsistenciasAdminRepoMixin
@@ -51,6 +52,17 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
             conn = self._abrir_conexao()
             self._local.conn = conn
         return conn
+
+    @contextmanager
+    def transacao_imediata(self):
+        """Só a operação externa confirma ou desfaz os lançamentos relacionados."""
+        conn = self.conn
+        if conn.in_transaction:
+            yield
+            return
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            yield
 
     @conn.setter
     def conn(self, value: sqlite3.Connection) -> None:
@@ -461,68 +473,51 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         data: str,
         hora: str,
         status: str,
-        taxa_reais_por_ponto: float,
         titular: str = '',
         criado_em: str = None,
-        saldo_disponivel_externo: float = None,
+        chave_pix: str = '',
+        doacao_valor: float = 0,
+        doacao_causa: str = '',
     ) -> dict:
         """Valida saldo/idempotencia e registra saque em transacao BEGIN IMMEDIATE."""
         criado = criado_em or datetime.now().isoformat(timespec='seconds')
-        valor_arredondado = round(float(valor), 2)
-        self.conn.commit()
-        try:
-            self.conn.execute("BEGIN IMMEDIATE")
+        valor_c = reais_para_centavos(valor)
+        doacao_c = reais_para_centavos(doacao_valor)
+        if valor_c <= 0 or doacao_valor < 0 or (doacao_valor and doacao_c == 0):
+            raise ValueError('Valor de saque ou doação inválido.')
+        if len(chave_pix) > 140 or len(titular) > 150:
+            raise ValueError('Chave Pix ou titular muito longo.')
+        with self.transacao_imediata():
             existente = self.conn.execute(
                 "SELECT * FROM saque WHERE id = ? AND id_usuario = ?",
                 (id_saque, id_usuario),
             ).fetchone()
             if existente:
+                doacao = self.conn.execute(
+                    "SELECT * FROM doacao_causa WHERE saque_id = ? AND usuario_id = ?",
+                    (id_saque, id_usuario),
+                ).fetchone()
                 if (
-                    round(float(existente['valor']), 2) != valor_arredondado
+                    reais_para_centavos(existente['valor']) != valor_c
                     or existente['metodo'] != metodo
+                    or existente['titular'] != titular
+                    or existente['chave_pix'] != chave_pix
+                    or (doacao['valor_centavos'] if doacao else 0) != doacao_c
+                    or (doacao and doacao['causa_codigo'] != doacao_causa)
                 ):
-                    raise ValueError(
-                        "A chave de idempotencia ja foi usada com outros dados."
-                    )
-                self.conn.commit()
+                    raise ValueError("A chave de idempotencia ja foi usada com outros dados.")
                 item = dict(existente)
                 item['repetido'] = True
+                if doacao:
+                    item['doacao'] = dict(self._formatar_doacao(doacao), repetido=True)
                 return item
 
-            cidadao = self.conn.execute(
-                "SELECT pontos FROM cidadao WHERE id_usuario = ?",
-                (id_usuario,),
-            ).fetchone()
-            if cidadao is not None:
-                pontos = int(cidadao['pontos'] or 0)
-                total_sacado = float(
-                    self.conn.execute(
-                        "SELECT COALESCE(SUM(valor), 0.0) AS total FROM saque "
-                        "WHERE id_usuario = ? AND LOWER(COALESCE(status, '')) NOT IN ('cancelado', 'estornado')",
-                        (id_usuario,),
-                    ).fetchone()['total']
-                )
-                total_doado = float(
-                    self.conn.execute(
-                        "SELECT COALESCE(SUM(valor_centavos), 0) / 100.0 AS total FROM doacao_causa "
-                        "WHERE usuario_id = ? AND status != 'cancelada'",
-                        (id_usuario,),
-                    ).fetchone()['total']
-                )
-                saldo_disponivel = max(
-                    0.0,
-                    round(pontos * taxa_reais_por_ponto - total_sacado - total_doado, 2),
-                )
-            elif saldo_disponivel_externo is not None:
-                saldo_disponivel = float(saldo_disponivel_externo)
-            else:
-                saldo_disponivel = 0.0
-
-            if valor_arredondado > saldo_disponivel:
+            saldo = self.obter_resumo_ledger_cidadao(id_usuario)
+            if valor_c + doacao_c > saldo['saldo_disponivel_centavos']:
                 raise ValueError(
-                    f"Saldo insuficiente. Disponível: R$ {saldo_disponivel:.2f}"
+                    f"Saldo insuficiente. Disponível: R$ {saldo['saldo_disponivel']:.2f}"
                 )
-
+            valor_arredondado = centavos_para_reais(valor_c)
             self.conn.execute("""
                 INSERT INTO saque
                     (id, id_usuario, valor, metodo, data, hora, status, titular, criado_em)
@@ -531,23 +526,20 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
                 id_saque, id_usuario, valor_arredondado, metodo,
                 data, hora, status, titular, criado,
             ))
-            self.conn.commit()
-            return {
-                'id': id_saque,
-                'id_usuario': id_usuario,
-                'valor': valor_arredondado,
-                'metodo': metodo,
-                'data': data,
-                'hora': hora,
-                'status': status,
-                'titular': titular,
-                'criado_em': criado,
-                'repetido': False,
-            }
-        except Exception:
-            if self.conn.in_transaction:
-                self.conn.rollback()
-            raise
+            self.atualizar_dados_saque_pix(id_saque, id_usuario, chave_pix, valor_arredondado)
+            item = dict(self.conn.execute(
+                "SELECT * FROM saque WHERE id = ?", (id_saque,)
+            ).fetchone())
+            item['repetido'] = False
+            if doacao_c:
+                item['doacao'] = self.registrar_doacao_atomica(
+                    usuario_id=id_usuario,
+                    causa_codigo=doacao_causa,
+                    valor_reais=doacao_valor,
+                    origem='saque_pix',
+                    saque_id=id_saque,
+                )
+            return item
 
     def buscar_saques_usuario(self, id_usuario: str):
         """Retorna todos os saques de um usuário em ordem cronológica reversa."""
@@ -1859,6 +1851,8 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         valor_ecotech: float = 0.0,
         bonus_pontos: int = 0,
         mensagem_historico: str = None,
+        valor_avaliado: float = 0,
+        peso_kg: float = 0,
     ) -> bool:
         """Persiste estado final, entrega, pontos, saldo e receita em uma unica transacao."""
         agora = datetime.now()
@@ -1892,6 +1886,9 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
                 ))
                 entrega_criada = cur.rowcount == 1
                 if entrega_criada:
+                    self.registrar_credito_coleta_ledger(
+                        id_usuario_cidadao, id_sol, valor_avaliado, peso_kg, bonus_pontos
+                    )
                     total_pontos = int(pontos_credito or 0) + int(bonus_pontos or 0)
                     if total_pontos > 0:
                         self.conn.execute(
@@ -1958,6 +1955,16 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
             delta_empresa = round(novo_empresa - antigo_empresa, 2)
 
             if entrega:
+                total_anterior = self.conn.execute("""
+                    SELECT COALESCE(SUM(valor_centavos), 0)
+                    FROM lancamento_financeiro
+                    WHERE solicitacao_id = ? AND tipo IN ('CREDITO_PENDENTE', 'AJUSTE_OVERRIDE')
+                """, (id_sol,)).fetchone()[0]
+                self.registrar_ajuste_override_ledger(
+                    entrega['id_usuario'], id_sol,
+                    self.credito_coleta_centavos(novo_valor) - total_anterior,
+                    'Revisão do valor da coleta',
+                )
                 self.conn.execute(
                     "UPDATE entrega SET valor = ? WHERE id = ?",
                     (novo_credito, entrega['id']),

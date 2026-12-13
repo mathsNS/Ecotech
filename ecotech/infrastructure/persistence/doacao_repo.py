@@ -66,7 +66,6 @@ class DoacaoRepoMixin:
         usuario_id: str,
         causa_codigo: str,
         valor_reais: float,
-        taxa_reais_por_ponto: float = 0.01,
         origem: str = 'carteira',
         saque_id: str | None = None,
         id_cliente: str | None = None,
@@ -88,9 +87,7 @@ class DoacaoRepoMixin:
         agora_iso = agora.isoformat(timespec='seconds')
         ts_notif = agora.strftime('%d/%m/%Y %H:%M:%S')
 
-        self.conn.commit()
-        try:
-            self.conn.execute('BEGIN IMMEDIATE')
+        with self.transacao_imediata():
             if chave:
                 existente = self.conn.execute(
                     """
@@ -103,40 +100,19 @@ class DoacaoRepoMixin:
                     if (
                         int(existente['valor_centavos']) != valor_c
                         or existente['causa_codigo'] != causa['codigo']
+                        or existente['origem'] != origem_limpa
+                        or existente['saque_id'] != saque_id
                     ):
                         raise ValueError(
                             'A chave de idempotência já foi usada com outra doação.'
                         )
-                    self.conn.commit()
                     item = self._formatar_doacao(existente)
                     item['repetido'] = True
                     return item
 
-            cidadao = self.conn.execute(
-                'SELECT pontos FROM cidadao WHERE id_usuario = ?',
-                (usuario_id,),
-            ).fetchone()
-            pontos = int(cidadao['pontos'] or 0) if cidadao else 0
-            total_sacado = float(
-                self.conn.execute(
-                    "SELECT COALESCE(SUM(valor), 0.0) AS total FROM saque "
-                    "WHERE id_usuario = ? AND LOWER(COALESCE(status, '')) NOT IN ('cancelado', 'estornado')",
-                    (usuario_id,),
-                ).fetchone()['total']
-            )
-            total_doado_c = int(
-                self.conn.execute(
-                    "SELECT COALESCE(SUM(valor_centavos), 0) AS total FROM doacao_causa "
-                    "WHERE usuario_id = ? AND status != 'cancelada'",
-                    (usuario_id,),
-                ).fetchone()['total']
-            )
-            saldo_disponivel_c = max(
-                0,
-                reais_para_centavos(pontos * taxa_reais_por_ponto)
-                - reais_para_centavos(total_sacado)
-                - total_doado_c,
-            )
+            saldo_disponivel_c = self.obter_resumo_ledger_cidadao(usuario_id)[
+                'saldo_disponivel_centavos'
+            ]
             if valor_c > saldo_disponivel_c:
                 raise ValueError(
                     f'Saldo insuficiente para doar. Disponível: R$ {centavos_para_reais(saldo_disponivel_c):.2f}'
@@ -214,7 +190,6 @@ class DoacaoRepoMixin:
                     f'doacao:{doacao_id}',
                 ),
             )
-            self.conn.commit()
             row = self.conn.execute(
                 'SELECT * FROM doacao_causa WHERE id = ?',
                 (doacao_id,),
@@ -222,10 +197,6 @@ class DoacaoRepoMixin:
             item = self._formatar_doacao(row)
             item['repetido'] = False
             return item
-        except Exception:
-            if self.conn.in_transaction:
-                self.conn.rollback()
-            raise
 
     def listar_doacoes_usuario(self, usuario_id: str, limite: int = 50) -> list[dict]:
         rows = self.conn.execute(
@@ -329,7 +300,11 @@ class DoacaoRepoMixin:
         itens = []
         pendente_total_c = 0
         repassado_total_c = 0
-        for r in rows:
+        totais = self.conn.execute("""
+            SELECT causa_codigo, status, SUM(valor_centavos) AS valor_centavos, COUNT(*) AS qtd
+            FROM doacao_causa WHERE status != 'cancelada' GROUP BY causa_codigo, status
+        """).fetchall()
+        for r in totais:
             val_c = int(r['valor_centavos'] or 0)
             st = str(r['status'] or 'confirmada')
             if st == 'repassada':
@@ -338,11 +313,12 @@ class DoacaoRepoMixin:
                 pendente_total_c += val_c
             bucket = por_causa.get(r['causa_codigo'])
             if bucket and st != 'cancelada':
-                bucket['quantidade'] += 1
+                bucket['quantidade'] += r['qtd']
                 if st == 'repassada':
                     bucket['ja_repassado'] += val_c
                 else:
                     bucket['pendente_repasse'] += val_c
+        for r in rows:
             item = self._formatar_doacao(r)
             item['usuario_nome'] = r['usuario_nome'] or 'Cidadão'
             item['usuario_email'] = r['usuario_email'] or ''
@@ -364,7 +340,7 @@ class DoacaoRepoMixin:
                 'pendente_repasse': centavos_para_reais(pendente_total_c),
                 'ja_repassado': centavos_para_reais(repassado_total_c),
                 'total_geral': centavos_para_reais(pendente_total_c + repassado_total_c),
-                'quantidade': len(itens),
+                'quantidade': sum(r['qtd'] for r in totais),
             },
             'por_causa': resumo_causas,
             'doacoes': itens,
@@ -372,31 +348,24 @@ class DoacaoRepoMixin:
 
     def marcar_doacao_repassada_admin(self, doacao_id: str, admin_id: str) -> dict:
         agora_iso = datetime.now(timezone.utc).isoformat(timespec='seconds')
-        row = self.conn.execute(
-            'SELECT * FROM doacao_causa WHERE id = ?',
-            (doacao_id,),
-        ).fetchone()
-        if not row:
-            raise LookupError('Doação não encontrada.')
-        if row['status'] == 'repassada':
-            item = self._formatar_doacao(row)
-            item['repetido'] = True
-            return item
-        with self.conn:
-            self.conn.execute(
+        with self.transacao_imediata():
+            alteracao = self.conn.execute(
                 """
                 UPDATE doacao_causa
                 SET status = 'repassada', repassada_em = ?, repassada_por = ?
-                WHERE id = ?
+                WHERE id = ? AND status = 'confirmada'
                 """,
                 (agora_iso, admin_id, doacao_id),
             )
-        atualizada = self.conn.execute(
-            'SELECT * FROM doacao_causa WHERE id = ?',
-            (doacao_id,),
-        ).fetchone()
-        item = self._formatar_doacao(atualizada)
-        item['repetido'] = False
+            row = self.conn.execute(
+                'SELECT * FROM doacao_causa WHERE id = ?', (doacao_id,),
+            ).fetchone()
+            if not row:
+                raise LookupError('Doação não encontrada.')
+            if row['status'] != 'repassada':
+                raise ValueError('Doação indisponível para repasse.')
+            item = self._formatar_doacao(row)
+            item['repetido'] = alteracao.rowcount == 0
         return item
 
     @staticmethod

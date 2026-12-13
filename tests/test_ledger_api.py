@@ -38,10 +38,13 @@ def test_api_saque_pix_ciclo_admin_pagar_e_estornar(tmp_path, monkeypatch):
     h_cid = _login(client, 'cidadao', '12345678909', 'cidadao123')
     h_adm = _login(client, 'administrador', 'admin@ecotech.com', 'admin123')
 
-    # Credita pontos no banco para o cidadao conseguir sacar
+    # Apenas o repasse liquidado pode ser sacado.
     import ecotech.infrastructure.persistence.dados as dados_mod
     db = dados_mod.Dados()
-    db.atualizar_pontos_cidadao('user-1', 5000)  # R$ 50,00
+    db.atualizar_pontos_cidadao('user-1', 5000)
+    assert client.get('/api/v1/carteira', headers=h_cid).get_json()['saldo'] == 0
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-teste', 500, 2)
+    db.liquidar_repasse_coleta('coleta-teste', 'empresa')
 
     carteira = client.get('/api/v1/carteira', headers=h_cid).get_json()
     assert carteira['saldo_disponivel'] >= 50.0
@@ -146,8 +149,14 @@ def test_api_finalizacao_registra_ledger_pendente_e_liquidacao_libera(tmp_path, 
 
     cart1 = client.get('/api/v1/carteira', headers=h_cid).get_json()
     assert cart1['saldo_pendente'] > 0
+    assert cart1['saldo'] == 0
+    assert not any(e['solicitacao_id'] == sol_id for e in cart1['extrato_disponivel'])
+    assert client.post('/api/v1/doacoes', headers=h_cid, json={
+        'valor': 1, 'causa': 'reflorestamento',
+    }).status_code == 400
 
     liq = client.post(f'/api/v1/operacoes/{sol_id}/liquidar-repasse', headers=h_emp)
     assert liq.status_code == 200, liq.get_json()
     cart2 = client.get('/api/v1/carteira', headers=h_cid).get_json()
     assert cart2['saldo_pendente'] == 0.0
+    assert cart2['saldo'] == cart1['saldo_pendente']

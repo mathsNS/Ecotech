@@ -133,8 +133,9 @@ class AvaliacaoEmpresaRepoMixin:
         rows = self.conn.execute(
             """
             SELECT l.solicitacao_id,
-                   l.tipo,
-                   l.valor_centavos,
+                   CASE WHEN l.status = 'pendente' THEN 'CREDITO_PENDENTE'
+                        ELSE 'LIBERACAO_REPASSE' END AS tipo,
+                   SUM(l.valor_centavos) AS valor_centavos,
                    l.descricao,
                    l.criado_em,
                    s.tipo_coleta,
@@ -146,8 +147,10 @@ class AvaliacaoEmpresaRepoMixin:
             LEFT JOIN usuario u_resp ON u_resp.id = s.empresa_responsavel_id
             LEFT JOIN usuario u_ponto ON u_ponto.id = p.id_empresa
             WHERE l.usuario_id = ?
-              AND l.tipo IN ('CREDITO_PENDENTE', 'LIBERACAO_REPASSE')
-            ORDER BY l.criado_em DESC, l.rowid DESC
+              AND l.tipo IN ('CREDITO_PENDENTE', 'LIBERACAO_REPASSE', 'AJUSTE_OVERRIDE')
+            GROUP BY l.solicitacao_id, l.status
+            HAVING SUM(l.valor_centavos) > 0
+            ORDER BY MAX(l.criado_em) DESC, MAX(l.rowid) DESC
             """,
             (usuario_id,),
         ).fetchall()
@@ -195,6 +198,12 @@ class AvaliacaoEmpresaRepoMixin:
                 LEFT JOIN solicitacao_descarte s ON s.id = e.id_solicitacao
                 WHERE e.id_usuario = ?
                   AND LOWER(COALESCE(e.status, '')) IN ('finalizado', 'pago', 'concluido')
+                  AND NOT EXISTS (
+                      SELECT 1 FROM transacao_pontos t WHERE t.solicitacao_id = e.id_solicitacao
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM lancamento_financeiro f WHERE f.solicitacao_id = e.id_solicitacao
+                  )
                 ORDER BY e.rowid DESC
                 LIMIT 30
                 """,

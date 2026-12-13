@@ -514,7 +514,7 @@ class ServicoRelatorio:
 
 
 class ServicoSaque:
-    """Gerencia o saldo de pontos do usuário e solicitações de saque."""
+    """Gerencia o saldo financeiro e as solicitações de saque."""
 
     TAXA_PONTOS_POR_KG = 10       # pontos ganhos por kg descartado
     TAXA_REAIS_POR_PONTO = 0.01   # R$ por ponto (100 pts = R$ 1,00)
@@ -536,28 +536,22 @@ class ServicoSaque:
         solicitacoes: List[SolicitacaoDescarte],
         id_usuario: str
     ) -> float:
-        """
-        Calcula o saldo disponível em R$ para saque.
-
-        Fórmula: (pontos_acumulados × 0,01) − total_já_sacado
-        """
-        pontos = self.calcular_pontos(solicitacoes, id_usuario)
-        saldo_bruto = round(pontos * self.TAXA_REAIS_POR_PONTO, 2)
-
-        total_sacado = 0.0
-        if self._dados:
-            total_sacado = self._dados.buscar_total_sacado_usuario(id_usuario)
-
-        return max(0.0, round(saldo_bruto - total_sacado, 2))
+        """O saldo Pix inclui apenas créditos financeiros disponíveis."""
+        if not self._dados:
+            return 0.0
+        return self._dados.obter_resumo_ledger_cidadao(id_usuario)['saldo_disponivel']
 
     def solicitar_saque(
         self,
         id_usuario: str,
         valor: float,
         metodo: str,
-        saldo_disponivel: float,
+        saldo_disponivel: float = 0,
         chave_idempotencia: Optional[str] = None,
         titular: str = '',
+        chave_pix: str = '',
+        doacao_valor: float = 0,
+        doacao_causa: str = '',
     ) -> Dict:
         """
         Registra uma solicitação de saque de forma atomica quando ha banco configurado.
@@ -577,7 +571,7 @@ class ServicoSaque:
             if chave else str(uuid.uuid4())[:12]
         )
         agora = datetime.now()
-        data = agora.strftime('%d %b %Y')
+        data = agora.strftime('%d/%m/%Y')
         hora = agora.strftime('%H:%M')
         criado_em = agora.isoformat(timespec='seconds')
 
@@ -590,10 +584,11 @@ class ServicoSaque:
                 data=data,
                 hora=hora,
                 status='pendente',
-                taxa_reais_por_ponto=self.TAXA_REAIS_POR_PONTO,
                 titular=titular,
                 criado_em=criado_em,
-                saldo_disponivel_externo=saldo_disponivel,
+                chave_pix=chave_pix,
+                doacao_valor=doacao_valor,
+                doacao_causa=doacao_causa,
             )
 
         if chave and self._dados:

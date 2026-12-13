@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 
+from ecotech.infrastructure.persistence.dados import Dados
 from ecotech.infrastructure.web import criar_app
 
 
@@ -40,16 +43,9 @@ def test_doacao_direta_debita_ledger_credita_ecopoints_e_aparece_no_admin(tmp_pa
     # Apenas cidadão acessa /api/v1/doacoes
     assert client.get('/api/v1/doacoes', headers=hdr_emp).status_code == 403
 
-    # Garante saldo conhecido de R$ 80,00 (8000 pontos)
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    cid_id = conn.execute(
-        "SELECT id_usuario FROM cidadao WHERE cpf = '12345678909'"
-    ).fetchone()['id_usuario']
-    conn.execute('DELETE FROM saque WHERE id_usuario = ?', (cid_id,))
-    conn.execute('UPDATE cidadao SET pontos = 8000 WHERE id_usuario = ?', (cid_id,))
-    conn.commit()
-    conn.close()
+    db = Dados()
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-teste', 800, 2)
+    db.liquidar_repasse_coleta('coleta-teste', 'empresa')
 
     r0 = client.get('/api/v1/doacoes', headers=hdr_cid)
     assert r0.status_code == 200
@@ -129,21 +125,28 @@ def test_doacao_direta_debita_ledger_credita_ecopoints_e_aparece_no_admin(tmp_pa
     assert r_adm2['totais']['pendente_repasse'] == 0.0
     assert r_adm2['totais']['ja_repassado'] == 10.0
 
+    # A lista administrativa é limitada, mas os totais cobrem todos os repasses.
+    for i in range(100):
+        db.conn.execute("""
+            INSERT INTO doacao_causa (id, usuario_id, causa_codigo, causa_titulo,
+                                     valor_centavos, criado_em)
+            VALUES (?, 'user-1', 'inclusao_digital', 'Escola', 100, '2026-09-01')
+        """, (f'doa-{i}',))
+    db.conn.commit()
+    painel = db.listar_doacoes_admin()
+    assert len(painel['doacoes']) == 100
+    assert painel['totais']['quantidade'] == 101
+    assert painel['totais']['total_geral'] == 110
+
 
 def test_saque_pix_com_doacao_opcional_debita_ambos_e_gera_comprovante(tmp_path, monkeypatch):
     app, db_path = _criar_app(tmp_path, monkeypatch)
     client = app.test_client()
     hdr_cid = _login(client, 'cidadao', '12345678909', 'cidadao123')
 
-    conn = sqlite3.connect(db_path)
-    conn.row_factory = sqlite3.Row
-    cid_id = conn.execute(
-        "SELECT id_usuario FROM cidadao WHERE cpf = '12345678909'"
-    ).fetchone()['id_usuario']
-    conn.execute('DELETE FROM saque WHERE id_usuario = ?', (cid_id,))
-    conn.execute('UPDATE cidadao SET pontos = 10000 WHERE id_usuario = ?', (cid_id,))
-    conn.commit()
-    conn.close()
+    db = Dados()
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-teste', 1000, 2)
+    db.liquidar_repasse_coleta('coleta-teste', 'empresa')
 
     # Saque de R$ 45,00 + doação opcional de R$ 5,00 (10% de R$ 50,00)
     r = client.post(
@@ -183,3 +186,45 @@ def test_saque_pix_com_doacao_opcional_debita_ambos_e_gera_comprovante(tmp_path,
         },
     )
     assert r_exc.status_code == 400
+
+
+def test_saque_com_doacao_rollback_repeticao_e_concorrencia(tmp_path, monkeypatch):
+    app, _ = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    headers = _login(client, 'cidadao', '12345678909', 'cidadao123')
+    db = Dados()
+    db.registrar_credito_coleta_ledger('user-1', 'coleta', 500, 2)
+    db.liquidar_repasse_coleta('coleta', 'empresa')
+    pedido = {
+        'valor': 45, 'metodo': 'Pix', 'titular': 'João Silva',
+        'chave_pix': 'joao@example.org', 'id_cliente': 'a' * 100,
+        'doacao_valor': 5, 'doacao_causa': 'inclusao_digital',
+    }
+    for alteracao in (
+        {'doacao_causa': 'inexistente'}, {'valor': 'NaN'}, {'valor': '0.001'},
+        {'doacao_valor': 0.5}, {'doacao_valor': 'Infinity'}, {'valor': '1e100'},
+    ):
+        resp = client.post('/api/v1/saques', headers=headers, json=pedido | alteracao)
+        assert resp.status_code == 400
+    assert not db.buscar_saques_usuario('user-1')
+    assert db.obter_resumo_ledger_cidadao('user-1')['saldo_disponivel'] == 50
+
+    barreira = Barrier(2, timeout=10)
+
+    def enviar(_):
+        barreira.wait()
+        return app.test_client().post('/api/v1/saques', headers=headers, json=pedido)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        respostas = list(pool.map(enviar, range(2)))
+    assert sorted(r.status_code for r in respostas) == [200, 201]
+    assert len({r.get_json()['doacao']['id'] for r in respostas}) == 1
+    assert len(db.buscar_saques_usuario('user-1')) == 1
+    assert db.buscar_total_doado_usuario('user-1') == 5
+    assert db.buscar_resumo_movimentos_gamificacao('user-1')['ganhos'] == 25
+    resumo = db.obter_resumo_ledger_cidadao('user-1')
+    assert resumo['saldo_disponivel'] == 0
+    assert resumo['saldo_reservado'] == 45
+    for alteracao in ({'chave_pix': 'outro'}, {'doacao_valor': 0}, {'titular': 'Outra pessoa'}):
+        resp = client.post('/api/v1/saques', headers=headers, json=pedido | alteracao)
+        assert resp.status_code == 400

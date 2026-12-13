@@ -812,8 +812,8 @@ def test_carteira_e_saque_idempotente_mobile(client):
     import ecotech.infrastructure.persistence.dados as _dados_mod
 
     db = _dados_mod.Dados()
-    db.conn.execute("UPDATE cidadao SET pontos = 5000 WHERE id_usuario = 'user-1'")
-    db.conn.commit()
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-teste', 500, 2)
+    db.liquidar_repasse_coleta('coleta-teste', 'empresa')
     cidadao = {
         'Authorization': 'Bearer ' + _obter_token(
             client, 'cidadao', _CPF_CIDADAO, _SENHA_CIDADAO

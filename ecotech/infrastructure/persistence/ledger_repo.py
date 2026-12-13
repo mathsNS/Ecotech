@@ -13,7 +13,7 @@ def reais_para_centavos(valor) -> int:
         dec = Decimal(str(valor).replace(',', '.').strip())
     except (InvalidOperation, ValueError, AttributeError) as exc:
         raise ValueError('Valor monetário inválido.') from exc
-    if not dec.is_finite():
+    if not dec.is_finite() or dec.copy_abs() >= Decimal('1e16'):
         raise ValueError('Valor monetário inválido.')
     return int((dec * Decimal('100')).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
@@ -44,6 +44,13 @@ class LedgerFinanceiroRepoMixin:
             'Para itens menores, utilize um Ponto de Coleta ou adicione mais itens.',
         )
 
+    @classmethod
+    def credito_coleta_centavos(cls, valor, percentual=Decimal('0.10')):
+        total = reais_para_centavos(valor)
+        if total < cls.PISO_FINANCEIRO_CENTAVOS:
+            return 0
+        return int((Decimal(total) * percentual).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+
     def registrar_credito_coleta_ledger(
         self,
         usuario_id: str,
@@ -56,21 +63,11 @@ class LedgerFinanceiroRepoMixin:
     ) -> dict:
         """Registra crédito pendente no ledger financeiro (>= R$ 25) e EcoPoints permanentes."""
         agora_iso = agora or datetime.now().isoformat(timespec='seconds')
-        valor_total_c = max(0, reais_para_centavos(valor_avaliado_reais))
-        apenas_ecopoints = valor_total_c < self.PISO_FINANCEIRO_CENTAVOS
-        credito_c = (
-            0 if apenas_ecopoints
-            else int(
-                (Decimal(valor_total_c) * percentual_cidadao).quantize(
-                    Decimal('1'), rounding=ROUND_HALF_UP
-                )
-            )
-        )
+        credito_c = self.credito_coleta_centavos(valor_avaliado_reais, percentual_cidadao)
+        apenas_ecopoints = credito_c == 0
         ecopoints = max(10, int(round(float(peso_kg or 0.0) * 10)) + 10) + max(0, int(bonus_pontos or 0))
 
-        self.conn.commit()
-        try:
-            self.conn.execute("BEGIN IMMEDIATE")
+        with self.transacao_imediata():
             ja_pontos = self.conn.execute(
                 "SELECT 1 FROM transacao_pontos WHERE solicitacao_id = ? LIMIT 1",
                 (solicitacao_id,),
@@ -100,7 +97,6 @@ class LedgerFinanceiroRepoMixin:
                     f'Incentivo financeiro pendente de liquidação da empresa (coleta #{solicitacao_id[:8]})',
                     agora_iso,
                 ))
-            self.conn.commit()
             return {
                 'solicitacao_id': solicitacao_id,
                 'apenas_ecopoints': apenas_ecopoints,
@@ -108,10 +104,6 @@ class LedgerFinanceiroRepoMixin:
                 'credito_reais': centavos_para_reais(credito_c),
                 'ecopoints_creditados': ecopoints,
             }
-        except Exception:
-            if self.conn.in_transaction:
-                self.conn.rollback()
-            raise
 
     def liquidar_repasse_coleta(
         self,
@@ -126,25 +118,28 @@ class LedgerFinanceiroRepoMixin:
         try:
             self.conn.execute("BEGIN IMMEDIATE")
             pendente = self.conn.execute("""
-                SELECT * FROM lancamento_financeiro
-                WHERE solicitacao_id = ? AND tipo = 'CREDITO_PENDENTE'
-                ORDER BY criado_em ASC LIMIT 1
+                SELECT usuario_id, SUM(valor_centavos) AS valor_centavos
+                FROM lancamento_financeiro
+                WHERE solicitacao_id = ? AND status = 'pendente'
+                GROUP BY usuario_id
             """, (solicitacao_id,)).fetchone()
             if not pendente:
                 raise LookupError('Não há crédito pendente de repasse para esta solicitação.')
             ja_liberado = self.conn.execute("""
-                SELECT 1 FROM lancamento_financeiro
+                SELECT valor_centavos FROM lancamento_financeiro
                 WHERE solicitacao_id = ? AND tipo = 'LIBERACAO_REPASSE' LIMIT 1
             """, (solicitacao_id,)).fetchone()
             if ja_liberado:
                 self.conn.commit()
                 return {
                     'solicitacao_id': solicitacao_id,
-                    'valor_centavos': int(pendente['valor_centavos']),
-                    'valor_reais': centavos_para_reais(int(pendente['valor_centavos'])),
+                    'valor_centavos': int(ja_liberado['valor_centavos']),
+                    'valor_reais': centavos_para_reais(int(ja_liberado['valor_centavos'])),
                     'repetido': True,
                 }
             valor_c = int(pendente['valor_centavos'])
+            if valor_c <= 0:
+                raise LookupError('Não há crédito pendente de repasse para esta solicitação.')
             self.conn.execute("""
                 INSERT INTO lancamento_financeiro (
                     id, usuario_id, solicitacao_id, saque_id, tipo,
@@ -188,14 +183,20 @@ class LedgerFinanceiroRepoMixin:
         if delta_centavos == 0:
             return
         agora_iso = agora or datetime.now().isoformat(timespec='seconds')
-        with self.conn:
+        with self.transacao_imediata():
+            liquidado = self.conn.execute(
+                "SELECT 1 FROM lancamento_financeiro "
+                "WHERE solicitacao_id = ? AND tipo = 'LIBERACAO_REPASSE'",
+                (solicitacao_id,),
+            ).fetchone()
+            status = 'disponivel' if liquidado else 'pendente'
             self.conn.execute("""
                 INSERT INTO lancamento_financeiro (
                     id, usuario_id, solicitacao_id, saque_id, tipo,
                     valor_centavos, status, descricao, criado_em
-                ) VALUES (?, ?, ?, NULL, 'AJUSTE_OVERRIDE', ?, 'disponivel', ?, ?)
+                ) VALUES (?, ?, ?, NULL, 'AJUSTE_OVERRIDE', ?, ?, ?, ?)
             """, (
-                str(uuid.uuid4()), usuario_id, solicitacao_id, int(delta_centavos),
+                str(uuid.uuid4()), usuario_id, solicitacao_id, int(delta_centavos), status,
                 (descricao or 'Ajuste de override aprovado/rejeitado')[:400],
                 agora_iso,
             ))
@@ -220,7 +221,10 @@ class LedgerFinanceiroRepoMixin:
             elif tipo == 'LIBERACAO_REPASSE':
                 liberado_total += val
             elif tipo == 'AJUSTE_OVERRIDE':
-                ajustes += val
+                if r['status'] == 'pendente':
+                    pendente_bruto += val
+                else:
+                    ajustes += val
             elif tipo == 'RESERVA_SAQUE':
                 reservado += val
             elif tipo == 'SAQUE_PAGO':
@@ -256,12 +260,14 @@ class LedgerFinanceiroRepoMixin:
     ) -> None:
         valor_c = reais_para_centavos(valor_reais)
         agora_iso = datetime.now().isoformat(timespec='seconds')
-        with self.conn:
-            self.conn.execute("""
+        with self.transacao_imediata():
+            alteracao = self.conn.execute("""
                 UPDATE saque
                 SET chave_pix = ?, valor_centavos = ?, atualizado_em = ?
-                WHERE id = ?
-            """, ((chave_pix or '').strip()[:140], valor_c, agora_iso, saque_id))
+                WHERE id = ? AND id_usuario = ?
+            """, ((chave_pix or '').strip()[:140], valor_c, agora_iso, saque_id, usuario_id))
+            if not alteracao.rowcount:
+                raise LookupError('Saque não encontrado.')
             ja_reserva = self.conn.execute(
                 "SELECT 1 FROM lancamento_financeiro WHERE saque_id = ? AND tipo = 'RESERVA_SAQUE' LIMIT 1",
                 (saque_id,),

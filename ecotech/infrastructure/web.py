@@ -541,12 +541,7 @@ def criar_app() -> Flask:
         # calcula porcentagens para barras de progresso
         progresso = servico_descarte.calcular_progresso(solicitacoes_usuario)
         tier_info = servico_descarte.calcular_info_tier(pontos_reais)
-        # saldo baseado nos pontos reais do banco, descontando saques já realizados
-        saques_realizados = sum(
-            s['valor'] for s in servico_saque.listar_saques(usuario['id'])
-            if s.get('status') != 'cancelado'
-        )
-        saldo_acumulado = max(round(pontos_reais * servico_saque.TAXA_REAIS_POR_PONTO - saques_realizados, 2), 0.0)
+        saldo_acumulado = dados.obter_resumo_ledger_cidadao(usuario['id'])['saldo_disponivel']
         meta_missao = 15
 
         return render_template(
@@ -1430,11 +1425,7 @@ def criar_app() -> Flask:
         # pontos reais do banco, não recalculados
         cidadao_row = dados.buscar_cidadao(usuario['id'])
         pontos = int(cidadao_row['pontos']) if cidadao_row and cidadao_row['pontos'] else 0
-        saldo = round(pontos * servico_saque.TAXA_REAIS_POR_PONTO, 2) - sum(
-            s['valor'] for s in servico_saque.listar_saques(usuario['id'])
-            if str(s.get('status') or '').lower() not in ('cancelado', 'estornado')
-        )
-        saldo = max(round(saldo, 2), 0.0)
+        saldo = dados.obter_resumo_ledger_cidadao(usuario['id'])['saldo_disponivel']
         historico_saques = servico_saque.listar_saques(usuario['id'])
 
         if request.method == 'POST':
@@ -1445,14 +1436,8 @@ def criar_app() -> Flask:
                 chave_pix = request.form.get('chave_pix', '').strip()
 
                 resultado = servico_saque.solicitar_saque(
-                    usuario['id'], valor, 'Pix', saldo, titular=titular
+                    usuario['id'], valor, 'Pix', saldo, titular=titular, chave_pix=chave_pix
                 )
-                if chave_pix and resultado.get('id'):
-                    with dados.conn:
-                        dados.conn.execute(
-                            "UPDATE saque SET chave_pix = ? WHERE id = ?",
-                            (chave_pix, resultado['id']),
-                        )
 
                 flash(
                     f'Saque de R$ {resultado["valor"]:.2f} solicitado com sucesso via {resultado["metodo"]}!',
@@ -1793,14 +1778,16 @@ def criar_app() -> Flask:
                     valor_empresa=valor_empresa,
                     valor_ecotech=valor_ecotech,
                     bonus_pontos=bonus,
+                    valor_avaliado=valor_revenda_total if is_cidadao else 0,
+                    peso_kg=sol.calcular_peso_total(),
                     mensagem_historico=f'Operacao avancou de {estado_atual} para {novo_estado}',
                 )
                 if entrega_criada and is_cidadao:
                     if (pontos_credito + bonus) > 0:
                         sol.usuario.adicionar_pontos(pontos_credito + bonus)
                     notificacao_msg = f'+{pontos_credito} pontos creditados!'
-                    if credito > 0:
-                        notificacao_msg += f' Crédito de R$ {credito:.2f} liberado na carteira!'
+                    if valor_revenda_total >= 25:
+                        notificacao_msg += f' Crédito de R$ {credito:.2f} pendente de repasse.'
                     if bonus > 0:
                         bonus_msg = f' Bônus Enterprise: +{bonus} pontos extras!'
                         notificacao_msg += bonus_msg

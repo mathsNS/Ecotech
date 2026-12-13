@@ -53,7 +53,8 @@ def test_web_saque_limpo_sem_controles_mortos_e_registra_chave_pix(tmp_path, mon
     app = _criar_app(tmp_path, monkeypatch)
     client = app.test_client()
     db = dados_mod.Dados()
-    db.atualizar_pontos_cidadao('user-1', 4000)
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-teste', 400, 2)
+    db.liquidar_repasse_coleta('coleta-teste', 'empresa')
 
     _login_web(client, 'cidadao', '12345678909', 'cidadao123')
     html = client.get('/saque').get_data(as_text=True)

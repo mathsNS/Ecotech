@@ -248,6 +248,8 @@ def test_admin_finaliza_creditando_empresa_responsavel_e_reconcilia_override(iso
     assert float(receita_pos["valor"]) == pytest.approx(30.0)
     assert int(db.buscar_cidadao("user-1")["pontos"]) == pontos_cid_antes + 6000
     assert db.buscar_saldo_empresa(empresa_id) == pytest.approx(saldo_emp_antes + 510.0)
+    assert db.obter_resumo_ledger_cidadao("user-1")["saldo_pendente"] == 60.0
+    assert db.liquidar_repasse_coleta(sol_id, empresa_id)["valor_reais"] == 60.0
 
 
 def test_finalizacao_com_valor_zero_nao_quebra_por_pontos_nao_positivos(isolated_app):
@@ -301,9 +303,8 @@ def test_finalizacao_com_valor_zero_nao_quebra_por_pontos_nao_positivos(isolated
 def test_saque_persiste_titular_e_valida_saldo_atomicamente(isolated_app):
     client = isolated_app.test_client()
     db = Dados()
-    db.conn.execute("UPDATE cidadao SET pontos = 1500 WHERE id_usuario = 'user-1'")
-    db.conn.execute("DELETE FROM saque WHERE id_usuario = 'user-1'")
-    db.conn.commit()
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-teste', 150, 2)
+    db.liquidar_repasse_coleta('coleta-teste', 'empresa')
 
     token_cid = _login_api(client, "cidadao", "12345678909", "cidadao123")
     headers = {"Authorization": f"Bearer {token_cid}"}
