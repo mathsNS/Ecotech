@@ -123,11 +123,17 @@ class LgpdRepoMixin:
                 "UPDATE refresh_token SET revogado_em = ? WHERE usuario_id = ? AND revogado_em IS NULL",
                 (agora, usuario_id),
             )
+            self.conn.execute(
+                "DELETE FROM reset_senha_token WHERE usuario_id = ?", (usuario_id,)
+            )
             # Mascara contato pessoal em solicitacoes mantendo solicitacao e MTR intactos para auditoria PNRS
             self.conn.execute(
                 """
                 UPDATE solicitacao_descarte
-                SET nome_contato = ?, endereco_coleta = CASE
+                SET nome_contato = ?, latitude_coleta = NULL, longitude_coleta = NULL,
+                    localizacao_obtida_em = NULL, origem_localizacao = NULL,
+                    entrega_token_qr = NULL, entrega_codigo_contingencia = NULL,
+                    endereco_coleta = CASE
                     WHEN COALESCE(endereco_coleta, '') != '' THEN '[ENDERECO ANONIMIZADO - LGPD]'
                     ELSE endereco_coleta END
                 WHERE id_usuario = ?

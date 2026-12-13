@@ -175,9 +175,6 @@ def criar_app() -> Flask:
     # configura dependencias entre servicos
     servico_descarte.set_servicos(servico_usuario, servico_ponto)
     
-    # carrega solicitacoes do banco de dados
-    servico_descarte._carregar_solicitacoes_do_banco()
-    
     # dados exemplo: em producao exige ECOTECH_SEED_DEMO=true ou comando CLI `flask seed-demo`
     if app.config.get('SEED_DEMO_ENABLED') and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
         _inicializar_dados_exemplo(servico_usuario, servico_ponto, servico_descarte, dados)

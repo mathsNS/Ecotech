@@ -224,6 +224,29 @@ class TestSincronizacaoMultiWorker:
         autenticado = usr_b.autenticar("cidadao", "52998224725", "SenhaWorker123!")
         assert autenticado is not None
         assert autenticado.nome == "Worker A"
+        assert usr_b.autenticar("administrador", autenticado.email, "SenhaWorker123!") is None
+        dados_a.atualizar_pontos_cidadao(autenticado.id, 350)
+        assert usr_b.buscar_usuario(autenticado.id).pontos == 350
+        assert {u.id for u in usr_b.listar_usuarios()} == {autenticado.id, emp.id}
+
+        descartes_a = ServicoDescarte(dados_a, usr_a, pto_a)
+        descartes_b = ServicoDescarte(dados_b, usr_b, pto_b)
+        sol = descartes_a.criar_solicitacao(autenticado)
+        with dados_a.conn:
+            dados_a.conn.execute(
+                "UPDATE solicitacao_descarte SET nome_contato = 'Antes', peso_confirmado_kg = 4 WHERE id = ?",
+                (sol.id,),
+            )
+        primeira = descartes_b.obter_solicitacao(sol.id)
+        with dados_a.conn:
+            dados_a.conn.execute(
+                "UPDATE solicitacao_descarte SET nome_contato = NULL, peso_confirmado_kg = NULL WHERE id = ?",
+                (sol.id,),
+            )
+        segunda = descartes_b.obter_solicitacao(sol.id)
+        assert primeira.peso_confirmado_kg == 4
+        assert segunda.peso_confirmado_kg is None
+        assert not segunda._nome_contato
 
         ponto = pto_a.criar_para_empresa(
             emp.id, "Ponto Worker A", "Av Central, 100", -7.21, -39.31, 400.0

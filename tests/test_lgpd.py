@@ -83,6 +83,12 @@ def test_lgpd_documentos_consentimento_e_anonimizacao_preservando_mtr(tmp_path, 
             VALUES('sol-lgpd-1', ?, 'RECICLADO', '2026-12-01T10:00:00', 'Maria LGPD', 'Rua Secreta, 10')
         """, (uid,))
 
+        db.conn.execute("""
+            UPDATE solicitacao_descarte SET latitude_coleta = -7, longitude_coleta = -39
+            WHERE id = 'sol-lgpd-1'
+        """)
+    db.criar_token_reset_senha('maria.lgpd@teste.com')
+
     ok = client.post(
         '/api/v1/perfil/excluir-conta',
         headers=headers,
@@ -102,3 +108,13 @@ def test_lgpd_documentos_consentimento_e_anonimizacao_preservando_mtr(tmp_path, 
     s_row = db.buscar_solicitacao('sol-lgpd-1')
     assert s_row is not None
     assert 'Rua Secreta' not in (s_row['endereco_coleta'] or '')
+    assert s_row['latitude_coleta'] is None and s_row['longitude_coleta'] is None
+    assert not db.conn.execute(
+        "SELECT 1 FROM reset_senha_token WHERE usuario_id = ?", (uid,)
+    ).fetchone()
+    from ecotech.application.services import ServicoDescarte, ServicoUsuario, ServicoPontoColeta
+
+    historico = ServicoDescarte(db, ServicoUsuario(db), ServicoPontoColeta(db))
+    sol = historico.obter_solicitacao('sol-lgpd-1')
+    assert sol.usuario.ativo is False
+    assert sol.usuario.nome == u_row['nome']

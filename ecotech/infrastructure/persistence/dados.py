@@ -1484,14 +1484,15 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
     def buscar_itens_solicitacao(self, id_solicitacao):
         """Retorna todos os itens de uma solicitação."""
         c = self.conn.cursor()
-        c.execute("""
+        consulta = """
             SELECT i.*, d.nome, d.peso_kg, d.marca, d.modelo, d.tipo,
                    d.subcategoria, d.ano_fabricacao
             FROM item_descarte i
             JOIN dispositivo d ON i.id_dispositivo = d.id
-            WHERE i.id_solicitacao = ?
-        """, (id_solicitacao,))
-        return c.fetchall()
+        """
+        if id_solicitacao is None:
+            return c.execute(consulta).fetchall()
+        return c.execute(consulta + " WHERE i.id_solicitacao = ?", (id_solicitacao,)).fetchall()
 
     def buscar_entregas_usuario(self, id_usuario):
         """Retorna todas as entregas de um usuário em ordem cronológica reversa."""

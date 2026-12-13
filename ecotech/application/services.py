@@ -40,7 +40,7 @@ def _validar_cnpj(cnpj: str) -> bool:
             return False
     return True
 
-from ..domain.usuarios import Usuario, Cidadao, Empresa, Administrador
+from ..domain.usuarios import Usuario, UsuarioAnonimizado, Cidadao, Empresa, Administrador
 from ..domain.dispositivos import DispositivoEletronico
 from ..domain.descarte import (
     SolicitacaoDescarte, 
@@ -74,10 +74,8 @@ class ServicoDescarte:
         self._servico_usuario = servico_usuario
         self._servico_ponto = servico_ponto
     
-    def _carregar_solicitacoes_do_banco(self):
-        """Carrega todas as solicitacoes do banco de dados."""
-        if not self._servico_usuario or not self._servico_ponto or not self._dados:
-            return  # precisa dos servicos pra reconstruir
+    def _carregar_solicitacoes_do_banco(self, id_solicitacao=None):
+        """Reconstrói objetos locais à leitura, sem compartilhar estado entre requisições."""
         
         from .factories import (
             DispositivoFactory,
@@ -85,14 +83,30 @@ class ServicoDescarte:
             MetodoTratamentoFactory,
         )
 
-        solicitacoes_db = self._dados.buscar_todas_solicitacoes()
-        
+        if id_solicitacao is None:
+            solicitacoes_db = self._dados.buscar_todas_solicitacoes()
+        else:
+            row = self._dados.buscar_solicitacao(id_solicitacao)
+            solicitacoes_db = [row] if row else []
+
+        resultado = []
+        usuarios = {}
+        pontos = {}
+        itens = {}
+        if solicitacoes_db:
+            for item in self._dados.buscar_itens_solicitacao(id_solicitacao):
+                itens.setdefault(item['id_solicitacao'], []).append(item)
+
         for row in solicitacoes_db:
             try:
-                # busca usuario e ponto  
-                usuario = self._servico_usuario.buscar_usuario(row['id_usuario'])
-                ponto = self._servico_ponto.buscar_ponto(row['id_ponto_coleta']) if row['id_ponto_coleta'] else None
-                
+                uid = row['id_usuario']
+                pid = row['id_ponto_coleta']
+                if uid not in usuarios:
+                    usuarios[uid] = self._servico_usuario.buscar_usuario(uid)
+                if pid and pid not in pontos:
+                    pontos[pid] = self._servico_ponto.buscar_ponto(pid)
+                usuario = usuarios[uid]
+                ponto = pontos.get(pid)
                 if not usuario:
                     continue
                 
@@ -145,7 +159,7 @@ class ServicoDescarte:
                             continue
                 
                 # busca e adiciona os itens
-                itens_db = self._dados.buscar_itens_solicitacao(row['id'])
+                itens_db = itens.get(row['id'], [])
                 for item_row in itens_db:
                     # cria dispositivo com o tipo correto
                     tipo_dispositivo = (item_row['tipo'] or 'celular').lower()
@@ -176,11 +190,10 @@ class ServicoDescarte:
                 # calcula impacto evitado após os itens estarem carregados
                 solicitacao.impacto_evitado_db = solicitacao.calcular_impacto_total()
                 
-                # adiciona ao cache
-                self._solicitacoes[row['id']] = solicitacao
-                
-            except (KeyError, ValueError, TypeError) as e:
+                resultado.append(solicitacao)
+            except (KeyError, ValueError, TypeError):
                 continue
+        return resultado
 
     def criar_solicitacao(
         self,
@@ -192,7 +205,8 @@ class ServicoDescarte:
             raise ValueError("usuario nao pode realizar descarte no momento")
         id_solicitacao = str(uuid.uuid4())
         solicitacao = SolicitacaoDescarte(id_solicitacao, usuario, ponto_coleta)
-        self._solicitacoes[id_solicitacao] = solicitacao
+        if not (self._dados and self._servico_usuario and self._servico_ponto):
+            self._solicitacoes[id_solicitacao] = solicitacao
         
         if self._dados:
             self._dados.salvar_solicitacao(solicitacao)
@@ -261,59 +275,14 @@ class ServicoDescarte:
             estado = solicitacao.estado.obter_nome().upper().replace(' ', '_')
             self._dados.atualizar_solicitacao(solicitacao.id, estado)
 
-    def _sincronizar_solicitacoes_com_banco(self) -> None:
-        """Sincroniza novas solicitacoes e mudancas externas do banco para o cache."""
-        if not (self._dados and self._servico_usuario and self._servico_ponto):
-            return
-        if not hasattr(self._dados, 'buscar_todas_solicitacoes'):
-            return
-        from .factories import EstadoFactory
-
-        rows = self._dados.buscar_todas_solicitacoes()
-        faltantes = False
-        for row in rows:
-            sol = self._solicitacoes.get(row['id'])
-            if sol is None:
-                faltantes = True
-                continue
-            chaves = set(row.keys())
-            estado_db = EstadoFactory.criar_do_banco(row['estado'])
-            if sol.estado.obter_nome() != estado_db.obter_nome():
-                sol._estado = estado_db
-            if 'empresa_responsavel_id' in chaves:
-                sol._empresa_responsavel_id = row['empresa_responsavel_id']
-                sol._base_operacional_id = row['base_operacional_id']
-                if row['atribuida_em']:
-                    try:
-                        sol._atribuida_em = datetime.fromisoformat(row['atribuida_em'])
-                    except (ValueError, TypeError):
-                        pass
-                if row['endereco_coleta'] is not None:
-                    sol._endereco_coleta = row['endereco_coleta']
-                if row['nome_contato'] is not None:
-                    sol._nome_contato = row['nome_contato']
-                if 'peso_confirmado_kg' in chaves and row['peso_confirmado_kg'] is not None:
-                    sol._peso_confirmado_kg = float(row['peso_confirmado_kg'])
-            if 'id_usuario' in chaves:
-                usuario_cache = self._servico_usuario.buscar_usuario(row['id_usuario'])
-                if usuario_cache is not None:
-                    sol._usuario = usuario_cache
-        if faltantes:
-            self._carregar_solicitacoes_do_banco()
-
     def listar_solicitacoes(self) -> List[SolicitacaoDescarte]:
-        """Retorna todas as solicitações, sincronizando com o banco quando configurado."""
         if self._dados and self._servico_usuario and self._servico_ponto:
-            if not self._solicitacoes:
-                self._carregar_solicitacoes_do_banco()
-            else:
-                self._sincronizar_solicitacoes_com_banco()
+            return self._carregar_solicitacoes_do_banco()
         return list(self._solicitacoes.values())
 
     def obter_solicitacao(self, id: str) -> Optional[SolicitacaoDescarte]:
-        """Busca uma solicitação pelo ID, sincronizando mudanças do banco."""
         if self._dados and self._servico_usuario and self._servico_ponto:
-            self._sincronizar_solicitacoes_com_banco()
+            return next(iter(self._carregar_solicitacoes_do_banco(id)), None)
         return self._solicitacoes.get(id)
 
     _MAPA_SUBCATEGORIAS = {
@@ -705,9 +674,8 @@ class ServicoPontoColeta:
     def _carregar_pontos(self):
         """Carrega pontos ativos do banco para o cache e sincroniza desativacoes."""
         pontos_db = self._dados.buscar_todos_pontos_coleta()
-        ids_ativos = set()
+        pontos = {}
         for p in pontos_db:
-            ids_ativos.add(p['id'])
             ponto = PontoColeta(
                 p['id'],
                 p['nome'],
@@ -718,10 +686,9 @@ class ServicoPontoColeta:
             )
             ponto.ocupacao_atual_kg = p['ocupacao_atual_kg']
             ponto._ativo = True
-            self._pontos[p['id']] = ponto
-        for pid, ponto_cache in self._pontos.items():
-            if pid not in ids_ativos:
-                ponto_cache._ativo = False
+            pontos[p['id']] = ponto
+        self._pontos = pontos
+        return list(pontos.values())
 
     def criar_ponto_coleta(
         self,
@@ -748,7 +715,7 @@ class ServicoPontoColeta:
     def listar_pontos(self) -> List[PontoColeta]:
         """Retorna todos os pontos de coleta, sincronizando com o banco."""
         if self._dados:
-            self._carregar_pontos()
+            return self._carregar_pontos()
         return list(self._pontos.values())
     
     def buscar_ponto(self, id: str) -> Optional[PontoColeta]:
@@ -973,50 +940,6 @@ class ServicoUsuario:
     def __init__(self, dados: Optional[RepositorioBase] = None):
         self._dados = dados
         self._usuarios: Dict[str, Usuario] = {}
-        if self._dados:
-            self._carregar_usuarios()
-    
-    def _carregar_usuarios(self):
-        """Carrega usuários do banco para o cache."""
-        usuarios_db = self._dados.buscar_todos_usuarios()
-        for u in usuarios_db:
-            try:
-                if u['tipo'] == 'cidadao':
-                    dados_cidadao = self._dados.buscar_cidadao(u['id'])
-                    if dados_cidadao:
-                        usuario = Cidadao(
-                            dados_cidadao['id'],
-                            dados_cidadao['nome'],
-                            dados_cidadao['email'],
-                            dados_cidadao['cpf']
-                        )
-                        if not u['ativo']:
-                            usuario.desativar()
-                        self._usuarios[u['id']] = usuario
-                elif u['tipo'] == 'empresa':
-                    dados_empresa = self._dados.buscar_empresa(u['id'])
-                    if dados_empresa:
-                        usuario = Empresa(
-                            dados_empresa['id'],
-                            dados_empresa['nome'],
-                            dados_empresa['email'],
-                            dados_empresa['cnpj'],
-                            dados_empresa['razao_social']
-                        )
-                        if not u['ativo']:
-                            usuario.desativar()
-                        self._usuarios[u['id']] = usuario
-                elif u['tipo'] == 'administrador':
-                    usuario = Administrador(
-                        u['id'],
-                        u['nome'],
-                        u['email']
-                    )
-                    if not u['ativo']:
-                        usuario.desativar()
-                    self._usuarios[u['id']] = usuario
-            except (ValueError, KeyError):
-                pass
     
     def criar_usuario(self, tipo: str, dados: Dict, senha: str = "") -> Usuario:
         """Cria e persiste um usuário. Gera hash da senha se fornecida."""
@@ -1037,7 +960,6 @@ class ServicoUsuario:
                 raise ValueError('CNPJ inválido.')
         
         usuario = UsuarioFactory.criar_usuario(tipo, dados)
-        self._usuarios[usuario.id] = usuario
         
         password_hash = generate_password_hash(senha) if senha else ""
         
@@ -1049,6 +971,8 @@ class ServicoUsuario:
             elif tipo == 'administrador':
                 self._dados.salvar_administrador(usuario, password_hash)
         
+        else:
+            self._usuarios[usuario.id] = usuario
         return usuario
     
     def sincronizar_usuario(self, id: str) -> Optional[Usuario]:
@@ -1057,40 +981,30 @@ class ServicoUsuario:
             return self._usuarios.get(id)
         row = self._dados.buscar_usuario(id)
         if not row:
-            self._usuarios.pop(id, None)
             return None
-        existente = self._usuarios.get(id)
-        if existente is not None:
-            existente._nome = row['nome']
-            existente._email = row['email']
-            existente._ativo = bool(row['ativo'])
-            return existente
-        try:
-            if row['tipo'] == 'cidadao':
-                det = self._dados.buscar_cidadao(id)
-                if det:
-                    usuario = Cidadao(det['id'], det['nome'], det['email'], det['cpf'])
-                    if not row['ativo']:
-                        usuario.desativar()
-                    self._usuarios[id] = usuario
-            elif row['tipo'] == 'empresa':
-                det = self._dados.buscar_empresa(id)
-                if det:
-                    usuario = Empresa(
-                        det['id'], det['nome'], det['email'],
-                        det['cnpj'], det['razao_social'],
-                    )
-                    if not row['ativo']:
-                        usuario.desativar()
-                    self._usuarios[id] = usuario
-            elif row['tipo'] == 'administrador':
-                usuario = Administrador(row['id'], row['nome'], row['email'])
-                if not row['ativo']:
-                    usuario.desativar()
-                self._usuarios[id] = usuario
-        except (ValueError, KeyError):
-            pass
-        return self._usuarios.get(id)
+        if row['anonimizado_em']:
+            return UsuarioAnonimizado(id, row['nome'], row['email'], row['tipo'])
+        if row['tipo'] == 'cidadao':
+            det = self._dados.buscar_cidadao(id)
+            if not det:
+                return None
+            usuario = Cidadao(id, det['nome'], det['email'], det['cpf'])
+            usuario._pontos = int(det['pontos'] or 0)
+            usuario._solicitacoes_ativas = int(det['solicitacoes_ativas'] or 0)
+        elif row['tipo'] == 'empresa':
+            det = self._dados.buscar_empresa(id)
+            if not det:
+                return None
+            usuario = Empresa(id, det['nome'], det['email'], det['cnpj'], det['razao_social'])
+            usuario._limite_mensal = det['limite_mensal']
+            usuario._descartado_mes = det['descartado_mes']
+        elif row['tipo'] == 'administrador':
+            usuario = Administrador(id, row['nome'], row['email'])
+        else:
+            return None
+        if not row['ativo']:
+            usuario.desativar()
+        return usuario
 
     def desativar_no_cache(self, id: str) -> None:
         """Reflete desativacao imediata no cache em memoria."""
@@ -1100,9 +1014,7 @@ class ServicoUsuario:
 
     def buscar_usuario(self, id: str) -> Optional[Usuario]:
         """Busca um usuário pelo ID."""
-        if id not in self._usuarios and self._dados:
-            return self.sincronizar_usuario(id)
-        return self._usuarios.get(id)
+        return self.sincronizar_usuario(id)
 
     def autenticar(self, tipo: str, credencial: str, senha: str) -> Optional[Usuario]:
         """Verifica credencial (CPF/CNPJ/email) e senha. Retorna o usuário ou None."""
@@ -1122,7 +1034,7 @@ class ServicoUsuario:
         else:
             return None
 
-        if not row:
+        if not row or row['tipo'] != tipo:
             return None
 
         hash_armazenado = row['password_hash'] or ""
@@ -1133,5 +1045,10 @@ class ServicoUsuario:
     
     def listar_usuarios(self) -> List[Usuario]:
         """Retorna todos os usuários cadastrados."""
+        if self._dados:
+            return [
+                usuario for row in self._dados.buscar_todos_usuarios()
+                if (usuario := self.buscar_usuario(row['id'])) is not None
+            ]
         return list(self._usuarios.values())
 

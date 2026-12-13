@@ -193,6 +193,21 @@ class Usuario(ABC, NotificavelMixin):
 # CIDADÃO
 # ---------
 
+class UsuarioAnonimizado(Usuario):
+    """Representação inativa para leitura do histórico após exclusão da conta."""
+
+    def __init__(self, id, nome, email, tipo):
+        super().__init__(id, nome, email)
+        self._tipo = tipo
+        self.desativar()
+
+    def pode_solicitar_descarte(self):
+        return False
+
+    def obter_tipo(self):
+        return self._tipo
+
+
 class Cidadao(Usuario):
     """
     Representa um cidadão no sistema.

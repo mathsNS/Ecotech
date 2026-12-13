@@ -2099,7 +2099,6 @@ def criar_blueprint_api_v1(
                 justificativa_peso=justificativa,
                 agora=agora,
             )
-            servico_descarte._sincronizar_solicitacoes_com_banco()
             u_cid = dados.buscar_usuario(solicitacao.usuario.id)
             if u_cid and u_cid['email']:
                 notificador_externo.notificar_coleta_confirmada(
@@ -3743,7 +3742,6 @@ def criar_blueprint_api_v1(
                 decisao=str(payload.get('decisao') or ''),
                 motivo=str(payload.get('motivo') or ''),
             )
-            servico_descarte._sincronizar_solicitacoes_com_banco()
             if res.get('status_peso') == 'em_disputa':
                 s_raw = dados.buscar_solicitacao(solicitacao_id)
                 emp_id = s_raw['empresa_responsavel_id'] if s_raw else None
