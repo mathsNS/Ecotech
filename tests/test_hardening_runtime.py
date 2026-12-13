@@ -6,6 +6,7 @@ import struct
 from werkzeug.datastructures import FileStorage
 
 import pytest
+from PIL import Image
 
 from ecotech.infrastructure.uploads import (
     ler_foto_validada,
@@ -57,12 +58,32 @@ def test_uploads_remove_exif_jpeg_e_metadados_png_e_limita_tamanho():
     with pytest.raises(ValueError, match='no maximo'):
         ler_foto_validada(grande, limite_bytes=1024)
 
-    # Arquivo valido passa sanitizado
-    valido = FileStorage(stream=io.BytesIO(jpg_bruto), filename='balanca.jpg')
-    nome, mime, conteudo = ler_foto_validada(valido)
-    assert nome == 'balanca.jpg'
-    assert mime == 'image/jpeg'
-    assert b'GPS_LAT_CONFIDENCIAL' not in conteudo
+    with pytest.raises(ValueError):
+        ler_foto_validada(FileStorage(stream=io.BytesIO(jpg_bruto), filename='incompleta.jpg'))
+
+
+@pytest.mark.parametrize('formato,ext', [('JPEG', 'jpg'), ('PNG', 'png'), ('WEBP', 'webp')])
+def test_foto_valida_preserva_orientacao_sem_metadados(formato, ext):
+    buf = io.BytesIO()
+    imagem = Image.new('RGB', (7, 3))
+    exif = Image.Exif()
+    exif[270] = 'LOCALIZACAO_PRIVADA'
+    exif[274] = 6
+    imagem.save(buf, format=formato, exif=exif)
+    bruto = buf.getvalue()
+    assert b'LOCALIZACAO_PRIVADA' in bruto
+    mime = f'image/{formato.lower()}'
+    nome, tipo, limpo = ler_foto_validada(FileStorage(
+        stream=io.BytesIO(bruto), filename='../foto."txt', content_type=mime,
+    ))
+    assert tipo == mime
+    assert nome == f'foto.{ext}'
+    assert b'LOCALIZACAO_PRIVADA' not in limpo
+    with Image.open(io.BytesIO(limpo)) as limpa:
+        assert limpa.size == (3, 7)
+        assert not limpa.getexif()
+    with pytest.raises(ValueError, match='tipo'):
+        ler_foto_validada(FileStorage(stream=io.BytesIO(bruto), content_type='text/plain'))
 
 
 def test_producao_desativa_seed_por_padrao_expoe_health_e_cli_seed_demo(

@@ -1,9 +1,15 @@
 """Validação de tamanho antes de carga total e sanitização de metadados EXIF/texto em uploads."""
 
 import struct
+from io import BytesIO
+
+from PIL import Image, ImageOps
+from werkzeug.utils import secure_filename
 
 MAX_FOTO_BYTES = 5 * 1024 * 1024  # 5 MB por imagem
 MAX_FOTOS_POR_SOLICITACAO = 5
+MAX_PIXELS = 20_000_000
+FORMATOS = {'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WEBP'}
 
 
 def remover_exif_jpeg(conteudo: bytes) -> bytes:
@@ -78,11 +84,21 @@ def remover_metadados_png(conteudo: bytes) -> bytes:
 
 
 def sanitizar_metadados_imagem(conteudo: bytes, mime_type: str) -> bytes:
-    if mime_type == 'image/jpeg':
-        return remover_exif_jpeg(conteudo)
-    if mime_type == 'image/png':
-        return remover_metadados_png(conteudo)
-    return conteudo
+    """Decodifica uma foto estática e grava apenas os pixels na orientação correta."""
+    formato = FORMATOS[mime_type]
+    try:
+        with Image.open(BytesIO(conteudo), formats=[formato]) as imagem:
+            if imagem.width * imagem.height > MAX_PIXELS or getattr(imagem, 'is_animated', False):
+                raise ValueError('Envie uma foto estática de até 20 megapixels.')
+            ImageOps.exif_transpose(imagem, in_place=True)
+            modo = 'RGBA' if ('A' in imagem.getbands() or 'transparency' in imagem.info) and formato != 'JPEG' else 'RGB'
+            pixels = imagem.convert(modo)
+            pixels.info.clear()
+            saida = BytesIO()
+            pixels.save(saida, format=formato, quality=92)
+            return saida.getvalue()
+    except (Image.DecompressionBombError, OSError, SyntaxError, struct.error, OverflowError) as exc:
+        raise ValueError('Não foi possível ler a imagem enviada.') from exc
 
 
 def detectar_mime_imagem(cabecalho: bytes) -> str | None:
@@ -107,6 +123,12 @@ def ler_foto_validada(
     mime_type = detectar_mime_imagem(conteudo)
     if not mime_type:
         raise ValueError('Envie somente fotos JPG, PNG ou WebP')
+    declarado = getattr(arquivo, 'mimetype', None)
+    if declarado not in (None, '', 'application/octet-stream', mime_type):
+        raise ValueError('O tipo informado não corresponde à imagem enviada.')
     limpo = sanitizar_metadados_imagem(conteudo, mime_type)
-    nome = str(getattr(arquivo, 'filename', None) or 'foto.jpg')[:180]
-    return nome, mime_type, limpo
+    if len(limpo) > limite_bytes:
+        raise ValueError('A foto processada excede o tamanho máximo.')
+    base = secure_filename(str(getattr(arquivo, 'filename', '') or '')).rsplit('.', 1)[0]
+    extensao = 'jpg' if mime_type == 'image/jpeg' else FORMATOS[mime_type].lower()
+    return f'{base[:170] or "foto"}.{extensao}', mime_type, limpo
