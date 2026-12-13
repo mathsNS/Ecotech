@@ -353,33 +353,12 @@ class _CertificadoDestinacaoCardState
     if (acao == null || !mounted) return;
     setState(() => _gerando = true);
     try {
-      final bytes = await ref
-          .read(citizenRepositoryProvider)
-          .baixarCdf(widget.dados.id);
-      if (!mounted) return;
-      final shortId = widget.dados.id.length > 8
-          ? widget.dados.id.substring(0, 8).toUpperCase()
-          : widget.dados.id.toUpperCase();
-      final nomeArquivo = 'CDF-$shortId.pdf';
-      final box = context.findRenderObject() as RenderBox?;
-      final origin = box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size;
-      switch (acao) {
-        case 'visualizar':
-          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-        case 'baixar':
-          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-          if (mounted) {
-            AppToast.show(
-              context,
-              'Download iniciado: $nomeArquivo',
-              type: AppToastType.success,
-            );
-          }
-        default:
-          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-      }
+      await executarAcaoPdf(
+        context,
+        acao,
+        nomePdf('CDF', widget.dados.id),
+        () => ref.read(citizenRepositoryProvider).baixarCdf(widget.dados.id),
+      );
     } catch (error) {
       if (mounted) {
         AppToast.show(
@@ -485,8 +464,8 @@ class _BlocoAvaliacaoEmpresaState
             criterios: resultado.criterios,
             comentario: resultado.comentario,
           );
-      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
       if (!mounted) return;
+      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
       AppToast.show(
         context,
         'Obrigado pela sua avaliação!',
@@ -661,8 +640,8 @@ class _AcordoPesoCardState extends ConsumerState<_AcordoPesoCard> {
       await ref
           .read(citizenRepositoryProvider)
           .responderPesagem(widget.dados.id, decisao: 'aprovar');
-      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
       if (mounted) {
+        ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Peso aprovado com sucesso.')),
         );
@@ -694,8 +673,8 @@ class _AcordoPesoCardState extends ConsumerState<_AcordoPesoCard> {
             decisao: 'contestar',
             motivo: motivo,
           );
-      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
       if (mounted) {
+        ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Disputa de peso aberta e enviada à administração.'),
@@ -800,9 +779,9 @@ class _AcoesExcecaoCidadaoState extends ConsumerState<_AcoesExcecaoCidadao> {
       await ref
           .read(citizenRepositoryProvider)
           .cancelarSolicitacao(widget.dados.id, motivo: motivo);
-      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
-      ref.invalidate(solicitacoesProvider);
       if (mounted) {
+        ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
+        ref.invalidate(solicitacoesProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Solicitação cancelada com sucesso.')),
         );
@@ -829,8 +808,8 @@ class _AcoesExcecaoCidadaoState extends ConsumerState<_AcoesExcecaoCidadao> {
       await ref
           .read(citizenRepositoryProvider)
           .registrarNoShow(widget.dados.id, motivo);
-      ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
       if (mounted) {
+        ref.invalidate(solicitacaoDetalhesProvider(widget.dados.id));
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(

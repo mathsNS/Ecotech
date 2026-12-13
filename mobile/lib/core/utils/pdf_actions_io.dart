@@ -3,18 +3,16 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:share_plus/share_plus.dart';
 
-Future<bool> visualizarPdfBytes(
-  Uint8List bytes,
-  String nomeArquivo, {
-  Rect? shareOrigin,
-}) async {
-  await compartilharPdfBytes(
-    bytes,
-    nomeArquivo,
-    titulo: 'Visualizar $nomeArquivo',
-    shareOrigin: shareOrigin,
-  );
-  return true;
+class PreviaPdf {
+  Future<void> abrir(Uint8List bytes, String nome, Rect origem) =>
+      compartilharPdfBytes(
+        bytes,
+        nome,
+        titulo: 'Visualizar $nome',
+        shareOrigin: origem,
+      );
+
+  void fecharSeVazia() {}
 }
 
 Future<bool> baixarPdfBytes(

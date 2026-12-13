@@ -800,9 +800,9 @@ class _AcoesState extends ConsumerState<_Acoes> {
         valorProposto: payload.valor,
         justificativa: payload.justificativa,
       );
-      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
-      ref.invalidate(operacoesEmpresaProvider);
       if (mounted) {
+        ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
+        ref.invalidate(operacoesEmpresaProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Operação atualizada com sucesso.')),
         );
@@ -885,28 +885,12 @@ class _AcoesState extends ConsumerState<_Acoes> {
     if (acao == null || !mounted) return;
     setState(() => _processando = true);
     try {
-      final bytes = await ref
-          .read(operationRepositoryProvider)
-          .baixarMtr(widget.dados.id);
-      if (!mounted) return;
-      final nomeArquivo = 'MTR-${widget.dados.id.substring(0, 8)}.pdf';
-      final box = context.findRenderObject() as RenderBox?;
-      final origin = box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size;
-      switch (acao) {
-        case 'visualizar':
-          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-        case 'baixar':
-          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Download iniciado: $nomeArquivo')),
-            );
-          }
-        default:
-          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-      }
+      await executarAcaoPdf(
+        context,
+        acao,
+        nomePdf('MTR', widget.dados.id),
+        () => ref.read(operationRepositoryProvider).baixarMtr(widget.dados.id),
+      );
     } catch (error) {
       _erro(error);
     } finally {
@@ -979,31 +963,12 @@ class _AcoesState extends ConsumerState<_Acoes> {
     if (acao == null || !mounted) return;
     setState(() => _processando = true);
     try {
-      final bytes = await ref
-          .read(operationRepositoryProvider)
-          .baixarCdf(widget.dados.id);
-      if (!mounted) return;
-      final shortId = widget.dados.id.length > 8
-          ? widget.dados.id.substring(0, 8).toUpperCase()
-          : widget.dados.id.toUpperCase();
-      final nomeArquivo = 'CDF-$shortId.pdf';
-      final box = context.findRenderObject() as RenderBox?;
-      final origin = box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size;
-      switch (acao) {
-        case 'visualizar':
-          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-        case 'baixar':
-          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Download iniciado: $nomeArquivo')),
-            );
-          }
-        default:
-          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-      }
+      await executarAcaoPdf(
+        context,
+        acao,
+        nomePdf('CDF', widget.dados.id),
+        () => ref.read(operationRepositoryProvider).baixarCdf(widget.dados.id),
+      );
     } catch (error) {
       _erro(error);
     } finally {
@@ -1025,8 +990,8 @@ class _AcoesState extends ConsumerState<_Acoes> {
       await ref
           .read(operationRepositoryProvider)
           .registrarProtocoloSinir(widget.dados.id, protocolo.trim());
-      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
       if (mounted) {
+        ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Protocolo SINIR registrado com sucesso.')),
         );
@@ -1088,9 +1053,9 @@ class _AcoesState extends ConsumerState<_Acoes> {
       await ref
           .read(operationRepositoryProvider)
           .registrarNoShow(widget.dados.id, motivo);
-      ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
-      ref.invalidate(operacoesEmpresaProvider);
       if (mounted) {
+        ref.invalidate(operacaoDetalhesProvider(widget.dados.id));
+        ref.invalidate(operacoesEmpresaProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(
@@ -1122,8 +1087,8 @@ class _AcoesState extends ConsumerState<_Acoes> {
       await ref
           .read(operationRepositoryProvider)
           .desistir(widget.dados.id, motivo);
-      ref.invalidate(operacoesEmpresaProvider);
       if (mounted) {
+        ref.invalidate(operacoesEmpresaProvider);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text(

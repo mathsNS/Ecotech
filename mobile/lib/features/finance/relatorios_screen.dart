@@ -415,30 +415,15 @@ class _RelatoriosScreenState extends ConsumerState<RelatoriosScreen> {
     if (acao == null || !mounted) return;
     setState(() => _exportando = true);
     try {
-      final bytes = await ref
-          .read(financeRepositoryProvider)
-          .baixarRelatorioPdf(inicio: _periodo.inicio, fim: _periodo.fim);
-      if (!mounted) return;
-      const nomeArquivo = 'relatorio_pnrs_ecotech.pdf';
-      final box = context.findRenderObject() as RenderBox?;
-      final origin = box == null
-          ? null
-          : box.localToGlobal(Offset.zero) & box.size;
-      switch (acao) {
-        case 'visualizar':
-          await visualizarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-        case 'baixar':
-          await baixarPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-          if (mounted) {
-            AppToast.show(
-              context,
-              'Download iniciado: $nomeArquivo',
-              type: AppToastType.success,
-            );
-          }
-        default:
-          await compartilharPdfBytes(bytes, nomeArquivo, shareOrigin: origin);
-      }
+      await executarAcaoPdf(
+        context,
+        acao,
+        'relatorio_pnrs_ecotech.pdf',
+        () => ref.read(financeRepositoryProvider).baixarRelatorioPdf(
+          inicio: _periodo.inicio,
+          fim: _periodo.fim,
+        ),
+      );
     } catch (error) {
       if (mounted) {
         AppToast.show(
