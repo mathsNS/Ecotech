@@ -337,11 +337,11 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         data_cadastro = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
         with self.conn:
             self.conn.execute("""
-            INSERT OR IGNORE INTO usuario (id, nome, email, data_cadastro, ativo, tipo, password_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO usuario (id, nome, email, data_cadastro, ativo, tipo, password_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
             """, (cidadao.id, cidadao.nome, cidadao.email, data_cadastro, 1, "cidadao", password_hash))
             self.conn.execute(
-                "INSERT OR IGNORE INTO cidadao (id_usuario, cpf, solicitacoes_ativas, pontos) VALUES (?, ?, ?, ?)",
+                "INSERT INTO cidadao (id_usuario, cpf, solicitacoes_ativas, pontos) VALUES (?, ?, ?, ?) ON CONFLICT(id_usuario) DO NOTHING",
                 (cidadao.id, cidadao.cpf, 0, 0)
             )
 
@@ -349,11 +349,11 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         data_cadastro = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
         with self.conn:
             self.conn.execute("""
-            INSERT OR IGNORE INTO usuario (id, nome, email, data_cadastro, ativo, tipo, password_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO usuario (id, nome, email, data_cadastro, ativo, tipo, password_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
             """, (empresa.id, empresa.nome, empresa.email, data_cadastro, 1, 'empresa', password_hash))
             self.conn.execute(
-                "INSERT OR IGNORE INTO empresa (id_usuario, cnpj, razao_social, limite_mensal, descartado_mes) VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO empresa (id_usuario, cnpj, razao_social, limite_mensal, descartado_mes) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id_usuario) DO NOTHING",
                 (empresa.id, empresa.cnpj, empresa.razao_social, empresa.limite_mensal, empresa.descartado_mes)
             )
 
@@ -361,8 +361,8 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
         data_cadastro = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
         with self.conn:
             self.conn.execute("""
-            INSERT OR IGNORE INTO usuario (id, nome, email, data_cadastro, ativo, tipo, password_hash)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO usuario (id, nome, email, data_cadastro, ativo, tipo, password_hash)
+            VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING
             """, (administrador.id, administrador.nome, administrador.email, data_cadastro, 1, "administrador", password_hash))
             self.conn.execute(
                 "INSERT OR IGNORE INTO administrador (id_usuario, nivel) VALUES (?, ?)",

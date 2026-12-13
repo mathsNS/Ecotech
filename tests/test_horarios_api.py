@@ -18,7 +18,7 @@ def _criar_app(tmp_path, monkeypatch):
     )
     monkeypatch.delenv('WERKZEUG_RUN_MAIN', raising=False)
     monkeypatch.setenv('ECOTECH_SECRET_KEY', 'segredo-teste-horarios-32-bytes-ok')
-    monkeypatch.setenv('ECOTECH_JWT_SECRET', 'jwt-teste-horarios-32-bytes-ok')
+    monkeypatch.setenv('ECOTECH_JWT_SECRET', 'jwt-teste-horarios-32-bytes-ok-123')
     app = criar_app()
     app.config['TESTING'] = True
     return app

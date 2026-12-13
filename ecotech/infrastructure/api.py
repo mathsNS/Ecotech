@@ -8,7 +8,9 @@ neste modulo, ela ja existe nos services e no dominio.
 import csv
 import io
 import json
+import math
 import os
+import sqlite3
 import uuid
 from datetime import datetime, time, timedelta, timezone
 from functools import wraps
@@ -145,18 +147,73 @@ def criar_blueprint_api_v1(
     )
     notificador_externo = DespachanteNotificacoesExternas()
 
+    @bp.errorhandler(413)
+    def corpo_excedido(_erro):
+        return jsonify({'erro': 'O conteúdo enviado excede o limite permitido.'}), 413
+
+    @bp.errorhandler(sqlite3.IntegrityError)
+    def conflito_de_dados(_erro):
+        return jsonify({'erro': 'Dados inválidos ou já cadastrados.'}), 400
+
+    @bp.after_request
+    def proteger_respostas_privadas(response):
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Content-Type-Options'] = 'nosniff'
+        return response
+
+    @bp.before_request
+    def validar_entrada():
+        if 'pagina' in request.args:
+            pagina = request.args.get('pagina', type=int)
+            if pagina is None or pagina > 2_147_483_647:
+                return jsonify({'erro': 'Página inválida.'}), 400
+        if not request.is_json or request.content_length == 0:
+            return None
+        if request.content_length and request.content_length > 256 * 1024:
+            return corpo_excedido(None)
+        try:
+            corpo = request.get_json(silent=True)
+        except RecursionError:
+            corpo = None
+        if not isinstance(corpo, dict):
+            return jsonify({'erro': 'Envie um objeto JSON válido.'}), 400
+        textos = {
+            'tipo', 'credencial', 'email', 'nome', 'cpf', 'cnpj', 'razao_social',
+            'senha', 'senha_atual', 'nova_senha', 'senha_confirmacao', 'confirma_senha',
+            'nova_senha_confirmacao', 'refresh_token', 'titular', 'chave_pix',
+            'id_cliente', 'foto_id', 'empresa_id', 'metodo', 'justificativa',
+        }
+        numeros = {
+            'valor', 'doacao_valor', 'peso_kg', 'peso_final_kg', 'valor_proposto',
+            'valor_base', 'valor_minimo', 'capacidade_kg', 'raio_atendimento_km',
+            'piso_reais_por_kg', 'taxa_fixa_reais', 'latitude', 'longitude',
+        }
+        for campo, valor in corpo.items():
+            if valor is None:
+                continue
+            if campo in textos and (not isinstance(valor, str) or len(valor) > 1024):
+                return jsonify({'erro': 'Campo de texto inválido.'}), 400
+            if campo in ('ativo', 'ativa', 'lembrar_me', 'homologado_admin') and type(valor) is not bool:
+                return jsonify({'erro': 'Informe um valor booleano.'}), 400
+            if campo in numeros and valor != '':
+                try:
+                    numero = float(str(valor).replace(',', '.'))
+                except (ValueError, OverflowError):
+                    return jsonify({'erro': 'Informe um número válido.'}), 400
+                if not math.isfinite(numero) or abs(numero) >= 1e16:
+                    return jsonify({'erro': 'Número fora do intervalo permitido.'}), 400
+        return None
+
     @bp.before_request
     def _verificar_usuario_ativo_api():
         payload = usuario_autenticado_por_token()
         if payload is None:
             return None
         row = dados.buscar_usuario(payload.get('sub'))
-        if row is None or not row['ativo']:
+        if not row or not row['ativo'] or row['tipo'] != payload.get('tipo'):
             return jsonify({'erro': 'Usuario inativo ou nao autenticado'}), 401
-        if 'tv' in payload:
-            versao_atual_usuario = int(row['token_version'] or 1)
-            if int(payload.get('tv') or 0) != versao_atual_usuario:
-                return jsonify({'erro': 'Sessao revogada; faca login novamente'}), 401
+        if payload.get('tv') != int(row['token_version'] or 1):
+            return jsonify({'erro': 'Sessão revogada. Faça login novamente.'}), 401
         return None
 
     def _solicitacoes_do_usuario(usuario_id: str, tipo: str):
@@ -1264,15 +1321,6 @@ def criar_blueprint_api_v1(
             endereco += f'. Referencia: {referencia}'
         return endereco, cep
 
-    def _verificar_rate_limit(chave: str, limite: int, janela_segundos: int) -> bool:
-        return dados.verificar_rate_limit(chave, limite=limite, janela_segundos=janela_segundos)
-
-    def _registrar_tentativa(chave: str) -> None:
-        dados.registrar_tentativa_rate_limit(chave)
-
-    def _limpar_tentativas(chave: str) -> None:
-        dados.limpar_tentativas_rate_limit(chave)
-
     def _resposta_autenticada(usuario, lembrar_me: bool = False):
         dados_sessao = servico_autenticacao.criar_dados_sessao(usuario)
         versao = dados.obter_token_version(dados_sessao['user_id'])
@@ -1317,17 +1365,16 @@ def criar_blueprint_api_v1(
 
         ip = request.remote_addr or 'local'
         chave_rl = f'login:{ip}:{tipo}:{credencial.lower()}'
-        if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=300):
+        if not dados.consumir_tentativa_rate_limit(chave_rl, limite=5, janela_segundos=300):
             return jsonify({
                 'erro': 'Muitas tentativas de login. Aguarde alguns minutos e tente novamente.'
             }), 429
 
         usuario = servico_autenticacao.autenticar(tipo, credencial, senha)
         if usuario is None:
-            _registrar_tentativa(chave_rl)
             return jsonify({'erro': 'Credencial ou senha inválidos'}), 401
 
-        _limpar_tentativas(chave_rl)
+        dados.limpar_tentativas_rate_limit(chave_rl)
         return _resposta_autenticada(usuario, lembrar_me=lembrar_me)
 
     @bp.route('/auth/refresh', methods=['POST'])
@@ -1377,11 +1424,10 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': 'Informe um e-mail válido'}), 400
         ip = request.remote_addr or 'local'
         chave_rl = f'reset:{ip}:{email}'
-        if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=600):
+        if not dados.consumir_tentativa_rate_limit(chave_rl, limite=5, janela_segundos=600):
             return jsonify({
                 'erro': 'Muitas solicitações de recuperação. Tente novamente em alguns minutos.'
             }), 429
-        _registrar_tentativa(chave_rl)
         emitido = dados.criar_token_reset_senha(email)
         if emitido:
             enviado_smtp = notificador_externo.notificar_recuperacao_senha(
@@ -1429,7 +1475,7 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': 'As senhas não coincidem'}), 400
         ip = request.remote_addr or 'local'
         chave_rl = f'reset_verify:{ip}'
-        if _verificar_rate_limit(chave_rl, limite=5, janela_segundos=600):
+        if not dados.consumir_tentativa_rate_limit(chave_rl, limite=5, janela_segundos=600):
             return jsonify({
                 'erro': 'Muitas tentativas de código incorreto. Solicite um novo código ou aguarde alguns minutos.'
             }), 429
@@ -1437,10 +1483,9 @@ def criar_blueprint_api_v1(
             dados.consumir_token_reset_senha(
                 token, generate_password_hash(nova_senha)
             )
-            _limpar_tentativas(chave_rl)
+            dados.limpar_tentativas_rate_limit(chave_rl)
             return jsonify({'ok': True, 'mensagem': 'Senha redefinida com sucesso.'})
         except ValueError as exc:
-            _registrar_tentativa(chave_rl)
             return jsonify({'erro': str(exc)}), 400
 
     @bp.route('/auth/registrar', methods=['POST'])
@@ -1448,7 +1493,9 @@ def criar_blueprint_api_v1(
         corpo = request.get_json(silent=True) or {}
         tipo = (corpo.get('tipo') or 'cidadao').strip()
         nome = (corpo.get('nome') or '').strip()
-        email = (corpo.get('email') or '').strip()
+        if tipo not in ('cidadao', 'empresa'):
+            return jsonify({'erro': 'Perfil inválido para cadastro público.'}), 400
+        email = (corpo.get('email') or '').strip().lower()
         senha = corpo.get('senha') or ''
         senha_confirmacao = corpo.get('senha_confirmacao') or ''
 
@@ -1458,7 +1505,9 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': 'As senhas nao coincidem'}), 400
         if len(senha) < 6:
             return jsonify({'erro': 'A senha deve ter pelo menos 6 caracteres'}), 400
-        if 'aceite_termos' in corpo and not bool(corpo.get('aceite_termos')):
+        if (corpo.get('aceite_termos') is not True
+                or corpo.get('termos_versao', VERSAO_TERMOS_ATUAL) != VERSAO_TERMOS_ATUAL
+                or corpo.get('privacidade_versao', VERSAO_PRIVACIDADE_ATUAL) != VERSAO_PRIVACIDADE_ATUAL):
             return jsonify({
                 'erro': 'E necessario aceitar os Termos de Uso e a Politica de Privacidade'
             }), 400
@@ -1472,14 +1521,8 @@ def criar_blueprint_api_v1(
 
         try:
             usuario = servico_usuario.criar_usuario(tipo, dados_novo, senha)
-            dados.registrar_consentimento_lgpd(
-                usuario.id,
-                termo_versao=str(corpo.get('termos_versao') or VERSAO_TERMOS_ATUAL),
-                privacidade_versao=str(
-                    corpo.get('privacidade_versao') or VERSAO_PRIVACIDADE_ATUAL
-                ),
-            )
-        except (ValueError, Exception) as exc:
+            dados.registrar_consentimento_lgpd(usuario.id)
+        except ValueError as exc:
             return jsonify({'erro': str(exc)}), 400
 
         return _resposta_autenticada(usuario)
@@ -1566,7 +1609,7 @@ def criar_blueprint_api_v1(
             nova_senha = corpo.get('nova_senha') or ''
             confirma_senha = corpo.get('confirma_senha') or ''
 
-            if len(nome) < 3 or not email:
+            if len(nome) < 3 or '@' not in email or '.' not in email.split('@')[-1]:
                 return jsonify({'erro': 'Nome e e-mail sao obrigatorios'}), 400
             usuario_email = dados.buscar_usuario_por_email(email)
             if usuario_email and usuario_email['id'] != usuario_id:
@@ -1736,7 +1779,7 @@ def criar_blueprint_api_v1(
                 'eletrodomestico': 15.0,
             }
             peso_unitario = float(peso_texto) if peso_informado else pesos_estimados[tipo]
-            if peso_unitario <= 0:
+            if not math.isfinite(peso_unitario) or not 0 < peso_unitario < 1e12:
                 raise ValueError('O peso deve ser maior que zero')
 
             tipo_coleta = form.get('tipo_coleta', 'domiciliar').strip()

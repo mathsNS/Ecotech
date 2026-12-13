@@ -114,6 +114,7 @@ def test_usuario_desativado_bloqueado_imediatamente_api_e_web(isolated_app):
     reg = client.post(
         "/api/v1/auth/registrar",
         json={
+            "aceite_termos": True,
             "tipo": "cidadao",
             "nome": "Usuario Revogado",
             "email": "revogado@ecotech.test",
@@ -433,6 +434,7 @@ def test_cache_perfil_notificacoes_busca_admin_relatorios_e_confirmar(isolated_a
     reg = client.post(
         "/api/v1/auth/registrar",
         json={
+            "aceite_termos": True,
             "tipo": "cidadao",
             "nome": "Nome Inicial",
             "email": "inicial.lote1a@ecotech.test",

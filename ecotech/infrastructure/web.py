@@ -11,6 +11,7 @@ import hmac
 import mimetypes
 import os
 import secrets
+import sqlite3
 import click
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, Response
 from .pdf import gerar_mtr
@@ -207,7 +208,8 @@ def criar_app() -> Flask:
         if not user_id:
             return False
         row = dados.buscar_usuario(user_id)
-        if row is None or not row['ativo']:
+        if (not row or not row['ativo'] or row['tipo'] != session.get('user_tipo')
+                or int(row['token_version'] or 1) != session.get('token_version', 1)):
             session.clear()
             return False
         return True
@@ -338,6 +340,7 @@ def criar_app() -> Flask:
             session['user_id']   = dados_sessao['user_id']
             session['user_nome'] = dados_sessao['user_nome']
             session['user_tipo'] = dados_sessao['user_tipo']
+            session['token_version'] = dados.obter_token_version(usuario_obj.id)
 
             return redirect(url_for('dashboard'))
 
@@ -357,6 +360,9 @@ def criar_app() -> Flask:
             senha_confirmacao = request.form.get('senha_confirmacao', '')
 
             # validações básicas
+            if tipo not in ('cidadao', 'empresa') or request.form.get('aceite_termos') != '1':
+                flash('Selecione um perfil válido e aceite os termos e a política de privacidade.', 'error')
+                return render_template('criar_conta.html', tipo_selecionado=tipo)
             if not nome or not email or not senha:
                 flash('Preencha todos os campos obrigatórios.', 'error')
                 return render_template('criar_conta.html', tipo_selecionado=tipo)
@@ -379,9 +385,12 @@ def criar_app() -> Flask:
                     dados_novo['razao_social']  = request.form.get('razao_social', '').strip()
 
                 usuario_obj = servico_usuario.criar_usuario(tipo, dados_novo, senha)
-
-            except (ValueError, Exception) as e:
+                dados.registrar_consentimento_lgpd(usuario_obj.id)
+            except ValueError as e:
                 flash(str(e), 'error')
+                return render_template('criar_conta.html', tipo_selecionado=tipo)
+            except sqlite3.IntegrityError:
+                flash('Dados inválidos ou já cadastrados.', 'error')
                 return render_template('criar_conta.html', tipo_selecionado=tipo)
 
             # loga o usuário automaticamente após o cadastro
@@ -390,6 +399,7 @@ def criar_app() -> Flask:
             session['user_id']   = dados_sessao['user_id']
             session['user_nome'] = dados_sessao['user_nome']
             session['user_tipo'] = dados_sessao['user_tipo']
+            session['token_version'] = dados.obter_token_version(usuario_obj.id)
 
             flash(f'Conta criada com sucesso! Bem-vindo(a), {usuario_obj.nome}.', 'success')
             return redirect(url_for('dashboard'))

@@ -195,6 +195,7 @@ def test_perfil_retorna_dados_especificos_do_cidadao(client):
 
 def test_perfil_pode_atualizar_nome_email_e_senha(client):
     cadastro = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao",
         "nome": "Perfil Mobile",
         "email": "perfil.mobile@example.com",
@@ -307,6 +308,7 @@ def test_solicitacao_de_outro_cidadao_nao_pode_ser_acessada(client):
     assert solicitacoes
 
     cadastro = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao", "nome": "Outro Cidadao",
         "email": "outro.cidadao.mobile@example.com", "senha": "senha123",
         "senha_confirmacao": "senha123", "cpf": "16899535009",
@@ -1155,6 +1157,7 @@ def test_alteracao_de_plano_valida_perfil_e_e_idempotente(client):
 
 def test_registrar_cidadao_com_dados_validos(client):
     resp = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao", "nome": "Nova Pessoa", "email": "nova.pessoa@example.com",
         "senha": "senha123", "senha_confirmacao": "senha123", "cpf": "52998224725",
     })
@@ -1166,6 +1169,7 @@ def test_registrar_cidadao_com_dados_validos(client):
 
 def test_registrar_senhas_diferentes_retorna_400(client):
     resp = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao", "nome": "Fulano", "email": "fulano@example.com",
         "senha": "senha123", "senha_confirmacao": "outra-senha", "cpf": "11144477735",
     })
@@ -1174,6 +1178,7 @@ def test_registrar_senhas_diferentes_retorna_400(client):
 
 def test_registrar_senha_curta_retorna_400(client):
     resp = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao", "nome": "Fulano", "email": "fulano2@example.com",
         "senha": "123", "senha_confirmacao": "123", "cpf": "11144477735",
     })
@@ -1182,6 +1187,7 @@ def test_registrar_senha_curta_retorna_400(client):
 
 def test_registrar_cpf_invalido_retorna_400(client):
     resp = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao", "nome": "Fulano", "email": "fulano3@example.com",
         "senha": "senha123", "senha_confirmacao": "senha123", "cpf": "00000000000",
     })
@@ -1190,6 +1196,7 @@ def test_registrar_cpf_invalido_retorna_400(client):
 
 def test_registrar_email_ja_cadastrado_retorna_400(client):
     resp = client.post("/api/v1/auth/registrar", json={
+        "aceite_termos": True,
         "tipo": "cidadao", "nome": "Joao Duplicado", "email": "joao@ecotech.com",
         "senha": "senha123", "senha_confirmacao": "senha123", "cpf": "39053344705",
     })

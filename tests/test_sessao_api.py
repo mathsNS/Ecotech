@@ -23,6 +23,45 @@ def _criar_app(tmp_path, monkeypatch):
     return app
 
 
+def test_cadastro_publico_exige_perfil_e_aceite_validos(tmp_path, monkeypatch):
+    app = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    cadastro = {
+        'tipo': 'cidadao', 'nome': 'Pessoa', 'cpf': '52998224725',
+        'email': 'pessoa@example.com', 'senha': 'segredo', 'senha_confirmacao': 'segredo',
+    }
+    for campos in ({}, {'aceite_termos': 'false'},
+                   {'aceite_termos': True, 'tipo': 'administrador'},
+                   {'aceite_termos': True, 'termos_versao': 'antiga'}):
+        resp = client.post('/api/v1/auth/registrar', json=cadastro | campos)
+        assert resp.status_code == 400
+    cadastro['aceite_termos'] = True
+    assert client.post('/api/v1/auth/registrar', json=cadastro).status_code == 200
+    repetido = cadastro | {'email': 'duplicado@example.com'}
+    resp = client.post('/api/v1/auth/registrar', json=repetido)
+    assert resp.status_code == 400
+    assert 'UNIQUE' not in resp.get_json()['erro']
+
+
+def test_api_valida_corpo_paginacao_e_perfil_do_token(tmp_path, monkeypatch):
+    from ecotech.infrastructure.api import gerar_token
+
+    app = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    for corpo in ([], 'texto', {'credencial': [1]}, {'senha': 123}):
+        resp = client.post('/api/v1/auth/login', json=corpo)
+        assert resp.is_json and resp.status_code == 400
+    grande = client.post('/api/v1/auth/login', json={'senha': 'a' * 262144})
+    assert grande.status_code == 413 and grande.is_json
+    with app.app_context():
+        token = gerar_token('user-1', 'João', 'administrador')
+    hdr = {'Authorization': f'Bearer {token}'}
+    assert client.get('/api/v1/admin/usuarios', headers=hdr).status_code == 401
+    resp = client.get('/api/v1/notificacoes?pagina=999999999999999999999999')
+    assert resp.status_code == 400
+    assert 'no-store' in resp.headers['Cache-Control']
+
+
 def test_api_lembrar_me_refresh_e_revogacao_no_logout(tmp_path, monkeypatch):
     app = _criar_app(tmp_path, monkeypatch)
     client = app.test_client()
@@ -114,6 +153,7 @@ def test_api_cadastro_e_login_empresa_com_cnpj_alfanumerico_e_rate_limit(tmp_pat
     client = app.test_client()
 
     cad = client.post('/api/v1/auth/registrar', json={
+        "aceite_termos": True,
         'tipo': 'empresa',
         'nome': 'Alfa Reciclagem',
         'razao_social': 'Alfa Reciclagem LTDA',

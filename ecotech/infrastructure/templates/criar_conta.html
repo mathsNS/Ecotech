@@ -90,6 +90,11 @@
                        autocomplete="new-password">
             </div>
 
+            <label>
+                <input type="checkbox" name="aceite_termos" value="1" required>
+                Aceito os <a href="{{ url_for('termos_uso_web') }}" target="_blank" rel="noopener">Termos de Uso</a>
+                e a <a href="{{ url_for('politica_privacidade_web') }}" target="_blank" rel="noopener">Política de Privacidade</a>.
+            </label>
             <button type="submit" class="btn btn-primary btn-block" style="margin-top: 20px;">Criar conta</button>
         </form>
 

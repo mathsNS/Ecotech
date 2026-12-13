@@ -269,7 +269,7 @@ class SessaoSegurancaRepoMixin:
                 self.conn.rollback()
             raise
 
-    def verificar_rate_limit(
+    def consumir_tentativa_rate_limit(
         self,
         chave: str,
         limite: int,
@@ -278,30 +278,26 @@ class SessaoSegurancaRepoMixin:
     ) -> bool:
         agora_dt = agora or datetime.now(timezone.utc)
         corte_iso = (agora_dt - timedelta(seconds=janela_segundos)).isoformat()
-        with self.conn:
+        chave = self._hash_token_opaco(chave)
+        with self.transacao_imediata():
             self.conn.execute(
                 "DELETE FROM tentativa_rate_limit WHERE chave = ? AND criado_em <= ?",
                 (chave, corte_iso),
             )
-        row = self.conn.execute(
-            "SELECT COUNT(*) AS total FROM tentativa_rate_limit WHERE chave = ? AND criado_em > ?",
-            (chave, corte_iso),
-        ).fetchone()
-        return int(row['total'] if row else 0) >= limite
-
-    def registrar_tentativa_rate_limit(
-        self, chave: str, agora: datetime | None = None
-    ) -> None:
-        agora_iso = (agora or datetime.now(timezone.utc)).isoformat()
-        with self.conn:
+            total = self.conn.execute(
+                "SELECT COUNT(*) FROM tentativa_rate_limit WHERE chave = ?", (chave,)
+            ).fetchone()[0]
+            if total >= limite:
+                return False
             self.conn.execute(
                 "INSERT INTO tentativa_rate_limit (chave, criado_em) VALUES (?, ?)",
-                (chave, agora_iso),
+                (chave, agora_dt.isoformat()),
             )
+            return True
 
     def limpar_tentativas_rate_limit(self, chave: str) -> None:
         with self.conn:
             self.conn.execute(
                 "DELETE FROM tentativa_rate_limit WHERE chave = ?",
-                (chave,),
+                (self._hash_token_opaco(chave),),
             )
