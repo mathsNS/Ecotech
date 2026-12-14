@@ -6,11 +6,14 @@ import 'package:ecotech_mobile/data/finance/pix_favorites_storage.dart';
 import 'package:ecotech_mobile/features/citizen/widgets/company_rating_sheet.dart';
 import 'package:ecotech_mobile/features/finance/carteira_screen.dart';
 import 'package:ecotech_mobile/features/finance/finance_controller.dart';
+import 'package:ecotech_mobile/features/finance/widgets/wallet_balance_card.dart';
 import 'package:ecotech_mobile/features/finance/widgets/withdrawal_form.dart';
 import 'package:ecotech_mobile/shared/widgets/reward_celebration_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/tela_compacta.dart';
 
 class _InMemoryPixFavoritesStorage extends PixFavoritesStorage {
   _InMemoryPixFavoritesStorage([List<PixFavoriteKey> initial = const []])
@@ -98,6 +101,48 @@ SolicitacaoDetalhesData _detalhesFixture({
 );
 
 void main() {
+  group('saldo da carteira', () {
+    setUpAll(carregarFonteDoApp);
+    for (final escala in [1.3, 1.5]) {
+      testWidgets(
+        'separa toques e preserva o valor em 320 px com fonte $escala',
+        (tester) async {
+          configurarTelaCompacta(tester, escala);
+          final toques = <String>[];
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: AppTheme.light(),
+              home: Scaffold(
+                body: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: WalletBalanceCard(
+                    CarteiraData.fromJson({
+                      'saldo': 1234567.89,
+                      'ecopoints': 3200,
+                    }),
+                    showDetailsHint: true,
+                    onTapBalance: () => toques.add('extrato'),
+                    onTapEcoPoints: () => toques.add('pontos'),
+                    onWithdraw: () => toques.add('saque'),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final valor = find.text('R\$ 1.234.567,89');
+          expect(tester.getTopRight(valor).dx, lessThanOrEqualTo(282));
+          await tester.tap(find.text('3.200 EcoPoints'));
+          await tester.tap(find.text('Extrato'));
+          await tester.tap(find.text('Solicitar saque'));
+          await tester.pumpAndSettle();
+          expect(toques, ['pontos', 'extrato', 'saque']);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  });
+
   testWidgets(
     'carteira abre detalhamento clicavel de saldo disponivel e saldo pendente',
     (tester) async {
@@ -235,7 +280,10 @@ void main() {
 
     expect(find.text('Recompensa recebida!'), findsOneWidget);
     expect(find.textContaining('Recicla Cariri'), findsOneWidget);
-    expect(find.byKey(const Key('recompensa_ver_carteira_btn')), findsOneWidget);
+    expect(
+      find.byKey(const Key('recompensa_ver_carteira_btn')),
+      findsOneWidget,
+    );
 
     await tester.tap(find.byKey(const Key('recompensa_continuar_btn')));
     await tester.pumpAndSettle();
@@ -285,7 +333,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Como foi a entrega no ponto?'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('solicitacao_abrir_avaliacao_btn')));
+      await tester.tap(
+        find.byKey(const Key('solicitacao_abrir_avaliacao_btn')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Avalie a entrega no ponto'), findsOneWidget);

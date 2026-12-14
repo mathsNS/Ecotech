@@ -667,7 +667,7 @@ class _ResumoCarteiraTile extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             detalhe,
-            style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+            style: const TextStyle(fontSize: 12, color: AppColors.textLight),
           ),
         ],
       ),

@@ -35,12 +35,8 @@ class WalletBalanceCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(
-              LucideIcons.wallet,
-              color: Colors.white.withValues(alpha: .88),
-              size: 17,
-            ),
-            const SizedBox(width: 8),
+            const Icon(LucideIcons.wallet, color: Color(0xFFD6EFE1), size: 16),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
                 'Saldo disponível',
@@ -51,7 +47,8 @@ class WalletBalanceCard extends StatelessWidget {
                 ),
               ),
             ),
-            if (showDetailsHint)
+            if (showDetailsHint) ...[
+              const SizedBox(width: 10),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -71,42 +68,36 @@ class WalletBalanceCard extends StatelessWidget {
                   ),
                 ],
               ),
+            ],
           ],
         ),
-        const SizedBox(height: 10),
-        Text(
-          AppFormatters.moeda(wallet.saldo),
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            color: Colors.white,
-            fontSize: 34,
-            height: 1.05,
-            letterSpacing: -1.0,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            AppFormatters.moeda(wallet.saldo),
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+              fontSize: 32,
+              height: 1.05,
+              letterSpacing: -0.6,
+              fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
-        const SizedBox(height: 14),
-        Divider(
-          height: 1,
-          thickness: 1,
-          color: Colors.white.withValues(alpha: .16),
-        ),
-        const SizedBox(height: 12),
-        if (onTapEcoPoints == null)
-          _ecoPointsRow()
-        else
-          AppTapScale(
-            key: const Key('carteira_ecopoints_tap'),
-            onTap: onTapEcoPoints,
-            scale: 0.985,
-            child: _ecoPointsRow(mostrarSeta: true),
-          ),
       ],
     );
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+      padding: EdgeInsets.fromLTRB(
+        22,
+        22,
+        22,
+        onWithdraw != null || showDetailsHint ? 8 : 20,
+      ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         gradient: const LinearGradient(
@@ -126,32 +117,43 @@ class WalletBalanceCard extends StatelessWidget {
           if (onTapBalance != null)
             AppTapScale(
               key: balanceTapKey,
+              semanticLabel: 'Ver extrato do saldo disponível',
               scale: 0.985,
               onTap: onTapBalance,
               child: saldoHeader,
             )
           else
             saldoHeader,
+          const SizedBox(height: 18),
+          if (onTapEcoPoints == null)
+            _ecoPointsRow()
+          else
+            AppTapScale(
+              key: const Key('carteira_ecopoints_tap'),
+              semanticLabel: 'Ver missões, nível e recompensas',
+              onTap: onTapEcoPoints,
+              scale: 0.985,
+              child: _ecoPointsRow(mostrarSeta: true),
+            ),
           if (onWithdraw != null || showDetailsHint) ...[
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Divider(
               height: 1,
               thickness: 1,
               color: Colors.white.withValues(alpha: .16),
             ),
-            const SizedBox(height: 4),
             ElevatedButton(
               onPressed: onWithdraw,
               style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.transparent,
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: Colors.transparent,
-                disabledForegroundColor: Colors.white.withValues(alpha: 0.48),
+                disabledForegroundColor: Colors.white.withValues(alpha: 0.68),
                 shadowColor: Colors.transparent,
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                minimumSize: const Size.fromHeight(40),
+                minimumSize: const Size.fromHeight(48),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
@@ -159,14 +161,15 @@ class WalletBalanceCard extends StatelessWidget {
               ),
               child: const Row(
                 children: [
-                  Text(
-                    'Solicitar saque',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      'Solicitar saque',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  Spacer(),
                   Icon(LucideIcons.arrowUpRight, size: 18),
                 ],
               ),
@@ -189,15 +192,17 @@ class WalletBalanceCard extends StatelessWidget {
               '${_formatarPontos(wallet.ecopointsTotal)} EcoPoints',
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w700,
               ),
             ),
+            const SizedBox(height: 3),
             Text(
               'Missões, nível e recompensas',
               style: TextStyle(
-                color: Colors.white.withValues(alpha: .76),
-                fontSize: 11.5,
+                color: Colors.white.withValues(alpha: .90),
+                fontSize: 12,
+                height: 1.35,
                 fontWeight: FontWeight.w500,
               ),
             ),
