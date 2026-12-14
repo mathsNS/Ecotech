@@ -266,10 +266,7 @@ def criar_blueprint_api_v1(
         return perfil
 
     def _dashboard_cidadao(usuario_id: str, solicitacoes):
-        cidadao = dados.buscar_cidadao(usuario_id)
-        pontos = int(cidadao['pontos'] or 0) if cidadao else 0
         saldo = dados.obter_resumo_ledger_cidadao(usuario_id)['saldo_disponivel']
-        tier = servico_descarte.calcular_info_tier(pontos)
         painel_gamif = ServicoGamificacao(dados, servico_descarte).obter_painel(
             usuario_id
         )
@@ -311,7 +308,7 @@ def criar_blueprint_api_v1(
                 'recompensa_pontos': 250,
             },
             'proximo_tier': {
-                'nome': tier_gamif['proximo_nome'] or tier['proximo_nome'],
+                'nome': tier_gamif['proximo_nome'] or '-',
                 'meta': tier_gamif['proximo_meta'],
                 'progresso_percentual': tier_gamif['progresso_pct'],
             },
@@ -1647,20 +1644,8 @@ def criar_blueprint_api_v1(
             'finalizadas': metricas['total_processadas'],
         }
         if tipo == 'cidadao':
-            cidadao = dados.buscar_cidadao(usuario_id)
-            pontos = int(cidadao['pontos'] or 0) if cidadao else 0
-            tier = servico_descarte.calcular_info_tier(pontos)
-            rank = 1
-            for outro in servico_usuario.listar_usuarios():
-                if outro.id == usuario_id:
-                    continue
-                row = dados.buscar_cidadao(outro.id)
-                if row and int(row['pontos'] or 0) > pontos:
-                    rank += 1
             resumo.update({
-                'pontos': pontos,
-                'rank': rank,
-                'tier': tier,
+                **ServicoGamificacao(dados, servico_descarte).resumo_perfil(usuario_id),
                 'conquistas': [
                     {
                         'meta': meta,

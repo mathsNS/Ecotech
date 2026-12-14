@@ -182,6 +182,11 @@ def test_gamificacao_resgate_missao_e_recompensa_sem_rebaixar_tier(tmp_path, mon
     assert painel_pos['resumo']['ecopoints_gastos'] == 300
     assert painel_pos['resumo']['saldo_ecopoints'] == painel_pos['resumo']['ecopoints_acumulados'] - 300
     assert len(painel_pos['resgates']) == 1
+    perfil = client2.get('/api/v1/perfil', headers=hdr_cid2).get_json()['resumo']
+    assert perfil['pontos'] == painel_pos['resumo']['saldo_ecopoints']
+    assert perfil['tier']['nome'] == 'Prata'
+    assert perfil['tier']['progresso_pct'] == painel_pos['tier']['progresso_pct']
+    assert perfil['rank'] == painel_pos['ranking']['minha_posicao']
 
     # Saldo Pix não foi alterado pelo resgate de EcoPoints!
     saldo_pix_depois = client2.get('/api/v1/carteira', headers=hdr_cid2).get_json()['saldo']

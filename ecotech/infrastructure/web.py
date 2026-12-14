@@ -28,6 +28,7 @@ from ..application.services import (
     ServicoAutenticacao,
     ServicoBaseOperacional,
 )
+from ..application.gamificacao import ServicoGamificacao, calcular_tier_gamificacao
 from ..application.geolocalizacao import GeolocalizadorPorCep
 from ..application.despacho import ConfiguracaoDespacho, ServicoDespacho
 from ..application.elegibilidade import DemandaColeta
@@ -541,13 +542,9 @@ def criar_app() -> Flask:
 
         entregas.sort(key=lambda x: x['_dt'], reverse=True)
 
-        # pontos reais persistidos no banco (não recalculados)
-        cidadao_row = dados.buscar_cidadao(usuario['id'])
-        pontos_reais = int(cidadao_row['pontos']) if cidadao_row and cidadao_row['pontos'] else 0
-
-        # calcula porcentagens para barras de progresso
+        _, pontos_reais, _ = dados.saldos_ecopoints(usuario['id'])
         progresso = servico_descarte.calcular_progresso(solicitacoes_usuario)
-        tier_info = servico_descarte.calcular_info_tier(pontos_reais)
+        tier_info = calcular_tier_gamificacao(pontos_reais)
         saldo_acumulado = dados.obter_resumo_ledger_cidadao(usuario['id'])['saldo_disponivel']
         meta_missao = 15
 
@@ -561,8 +558,8 @@ def criar_app() -> Flask:
             pontos_acumulados=pontos_reais,
             saldo_acumulado=saldo_acumulado,
             tier_nome=tier_info['nome'],
-            proximo_tier_nome=tier_info['proximo_nome'],
-            meta_tier=tier_info['meta'] or 1200,
+            proximo_tier_nome=tier_info['proximo_nome'] or '-',
+            meta_tier=tier_info['proximo_meta'] or 1200,
             meta_missao=meta_missao,
             progresso_missao=progresso['progresso_missao'],
             progresso_tier=tier_info['progresso_pct'],
@@ -1422,10 +1419,7 @@ def criar_app() -> Flask:
             flash('A carteira e os saques estão disponíveis apenas para cidadãos.', 'error')
             return redirect(url_for('dashboard'))
 
-        todas_solicitacoes = servico_descarte.listar_solicitacoes()
-        # pontos reais do banco, não recalculados
-        cidadao_row = dados.buscar_cidadao(usuario['id'])
-        pontos = int(cidadao_row['pontos']) if cidadao_row and cidadao_row['pontos'] else 0
+        _, pontos, _ = dados.saldos_ecopoints(usuario['id'])
         saldo = dados.obter_resumo_ledger_cidadao(usuario['id'])['saldo_disponivel']
         historico_saques = servico_saque.listar_saques(usuario['id'])
 
@@ -1473,19 +1467,15 @@ def criar_app() -> Flask:
         ]
         metricas = servico_descarte.calcular_metricas(solicitacoes_usuario)
         if usuario['tipo'] == 'cidadao':
-            cidadao_row = dados.buscar_cidadao(usuario['id'])
-            pontos_perfil = int(cidadao_row['pontos'] or 0) if cidadao_row else 0
+            resumo = ServicoGamificacao(dados, servico_descarte).resumo_perfil(usuario['id'])
+            pontos_perfil = resumo['pontos']
+            acumulados = resumo['ecopoints_acumulados']
+            tier_info = resumo['tier']
+            rank = resumo['rank']
         else:
-            pontos_perfil = metricas['pontos']
-        tier_info = servico_descarte.calcular_info_tier(pontos_perfil)
-
-        # rank: quantos cidadãos têm mais pontos persistidos que o usuário atual
-        rank = 1
-        for u in servico_usuario.listar_usuarios():
-            if u.id != usuario['id']:
-                outro_cid = dados.buscar_cidadao(u.id)
-                if outro_cid and int(outro_cid['pontos'] or 0) > pontos_perfil:
-                    rank += 1
+            pontos_perfil = acumulados = metricas['pontos']
+            tier_info = servico_descarte.calcular_info_tier(acumulados)
+            rank = 1
 
         # conquistas baseadas no total de solicitações do usuário
         _milestones = [(1, '1º descarte', 'medalha'), (5, '5 descartes', 'medalha'),
@@ -1504,6 +1494,7 @@ def criar_app() -> Flask:
             email_usuario=email_usuario,
             total_solicitacoes=len(solicitacoes_usuario),
             pontos=pontos_perfil,
+            pontos_acumulados=acumulados,
             tier_info=tier_info,
             rank=rank,
             conquistas=conquistas,

@@ -404,6 +404,22 @@ class ServicoGamificacao:
         self._dados = dados
         self._servico_descarte = servico_descarte
 
+    def resumo_perfil(self, usuario_id: str) -> dict:
+        """O perfil mostra o saldo da loja e usa o acumulado para nível e posição."""
+        saldo, acumulados, _ = self._dados.saldos_ecopoints(usuario_id)
+        nivel = calcular_tier_gamificacao(acumulados)
+        return {
+            'pontos': saldo,
+            'ecopoints_acumulados': acumulados,
+            'tier': {
+                'nome': nivel['nome'],
+                'meta': nivel['proximo_meta'],
+                'proximo_nome': nivel['proximo_nome'] or '-',
+                'progresso_pct': nivel['progresso_pct'],
+            },
+            'rank': _construir_ranking(self._dados, usuario_id, _data_hoje_local())['minha_posicao'],
+        }
+
     def obter_painel(self, usuario_id: str, *, hoje: date | None = None) -> dict:
         data_ref = hoje or _data_hoje_local()
         saldo_ecopoints, acumulados, gastos = self._dados.saldos_ecopoints(usuario_id)
