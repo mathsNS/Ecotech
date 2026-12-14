@@ -1547,7 +1547,17 @@ def criar_app() -> Flask:
                 return redirect(url_for('perfil'))
             password_hash = generate_password_hash(nova_senha)
 
-        dados.atualizar_usuario(usuario['id'], nome, email, password_hash)
+        try:
+            dados.atualizar_usuario(
+                usuario['id'], nome, email.lower(), password_hash,
+                versao_esperada=session.get('token_version', 1),
+            )
+        except (PermissionError, ValueError) as exc:
+            flash(str(exc), 'error')
+            return redirect(url_for('perfil'))
+        except sqlite3.IntegrityError:
+            flash('Este e-mail já está em uso por outro usuário.', 'error')
+            return redirect(url_for('perfil'))
         servico_usuario.sincronizar_usuario(usuario['id'])
 
         # atualiza a sessão com o novo nome

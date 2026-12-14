@@ -174,30 +174,30 @@ class SessaoSegurancaRepoMixin:
         email_norm = str(email or '').strip().lower()
         if not email_norm:
             return None
-        row = self.conn.execute(
-            "SELECT id, nome, email FROM usuario WHERE LOWER(email) = ? AND ativo = 1",
-            (email_norm,),
-        ).fetchone()
-        if not row:
-            return None
-        minutos = validade_minutos or self.RESET_SENHA_MINUTOS
-        agora_dt = (
-            datetime.fromisoformat(agora) if agora else datetime.now()
-        ).replace(microsecond=0)
-        agora_iso = agora_dt.isoformat(timespec='seconds')
-        expira_iso = (agora_dt + timedelta(minutes=minutos)).isoformat(timespec='seconds')
-        raw = f"{secrets.randbelow(1_000_000):06d}"
-        token_hash = self._hash_token_opaco(raw)
-        for _ in range(5):
-            colisao = self.conn.execute(
-                "SELECT 1 FROM reset_senha_token WHERE token_hash = ? LIMIT 1",
-                (token_hash,),
+        with self.transacao_imediata():
+            row = self.conn.execute(
+                "SELECT id, nome, email FROM usuario WHERE LOWER(email) = ? AND ativo = 1",
+                (email_norm,),
             ).fetchone()
-            if not colisao:
-                break
+            if not row:
+                return None
+            minutos = validade_minutos or self.RESET_SENHA_MINUTOS
+            agora_dt = (
+                datetime.fromisoformat(agora) if agora else datetime.now()
+            ).replace(microsecond=0)
+            agora_iso = agora_dt.isoformat(timespec='seconds')
+            expira_iso = (agora_dt + timedelta(minutes=minutos)).isoformat(timespec='seconds')
             raw = f"{secrets.randbelow(1_000_000):06d}"
             token_hash = self._hash_token_opaco(raw)
-        with self.conn:
+            for _ in range(5):
+                colisao = self.conn.execute(
+                    "SELECT 1 FROM reset_senha_token WHERE token_hash = ? LIMIT 1",
+                    (token_hash,),
+                ).fetchone()
+                if not colisao:
+                    break
+                raw = f"{secrets.randbelow(1_000_000):06d}"
+                token_hash = self._hash_token_opaco(raw)
             # Invalida resets anteriores pendentes do mesmo usuario
             self.conn.execute("""
                 UPDATE reset_senha_token

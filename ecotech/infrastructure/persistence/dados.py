@@ -5,7 +5,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from werkzeug.security import generate_password_hash
-from ...domain.usuarios import Cidadao, Empresa, Administrador
+from ...domain.usuarios import Cidadao, Empresa, Administrador, Usuario
 from ...domain.dispositivos import Celular
 from ...domain.descarte import PontoColeta, ItemDescarte, SolicitacaoDescarte, RastreamentoEntrega
 from ...domain.repositorio import RepositorioBase
@@ -1389,14 +1389,34 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
                 (plano, id_usuario)
             )
 
-    def atualizar_usuario(self, id_usuario: str, nome: str, email: str, password_hash: str = None) -> None:
-        """Atualiza nome e email do usuário. Se password_hash fornecido, atualiza também a senha."""
-        with self.conn:
+    def atualizar_usuario(
+        self, id_usuario: str, nome: str, email: str, password_hash: str = None,
+        *, versao_esperada: int | None = None,
+    ) -> None:
+        """Valida os dados e invalida as credenciais antigas na mesma transação."""
+        Usuario._validar_nome(nome)
+        Usuario._validar_email(email)
+        with self.transacao_imediata():
+            atual = self.buscar_usuario(id_usuario)
+            if not atual or not atual['ativo'] or (
+                versao_esperada is not None and versao_esperada != int(atual['token_version'] or 1)
+            ):
+                raise PermissionError('Sessão expirada. Entre novamente.')
+            agora = datetime.now().isoformat(timespec='seconds')
+            if password_hash or atual['email'].lower() != email.lower():
+                self.conn.execute("""
+                    UPDATE reset_senha_token SET usado_em = ?
+                    WHERE usuario_id = ? AND usado_em IS NULL
+                """, (agora, id_usuario))
             if password_hash:
-                self.conn.execute(
-                    "UPDATE usuario SET nome = ?, email = ?, password_hash = ?, token_version = COALESCE(token_version, 1) + 1 WHERE id = ?",
-                    (nome, email, password_hash, id_usuario)
-                )
+                self.conn.execute("""
+                    UPDATE refresh_token SET revogado_em = ?
+                    WHERE usuario_id = ? AND revogado_em IS NULL
+                """, (agora, id_usuario))
+                self.conn.execute("""
+                    UPDATE usuario SET nome = ?, email = ?, password_hash = ?,
+                        token_version = COALESCE(token_version, 1) + 1 WHERE id = ?
+                """, (nome, email, password_hash, id_usuario))
             else:
                 self.conn.execute(
                     "UPDATE usuario SET nome = ?, email = ? WHERE id = ?",

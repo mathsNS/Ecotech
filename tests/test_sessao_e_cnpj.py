@@ -49,6 +49,26 @@ def test_refresh_token_rotacao_reuso_e_revogacao(tmp_path, monkeypatch):
         dados.rotacionar_refresh_token(raw2, agora='2026-12-02T10:06:00')
 
 
+def test_perfil_revoga_refresh_e_codigos_pendentes_ao_trocar_senha(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dados = Dados()
+    cid = Cidadao('cid-1', 'Maria', 'maria@ecotech.com', '52998224725')
+    dados.salvar_cidadao(cid, generate_password_hash('antiga123'))
+    refresh = dados.criar_refresh_token(cid.id)['refresh_token']
+    reset = dados.criar_token_reset_senha(cid.email)['token']
+    nova = generate_password_hash('nova1234')
+    dados.atualizar_usuario(cid.id, cid.nome, cid.email, nova, versao_esperada=1)
+
+    assert dados.obter_token_version(cid.id) == 2
+    with pytest.raises(PermissionError):
+        dados.atualizar_usuario(cid.id, 'Outro nome', cid.email, versao_esperada=1)
+    with pytest.raises(PermissionError, match='revogado'):
+        dados.rotacionar_refresh_token(refresh)
+    with pytest.raises(ValueError, match='utilizado'):
+        dados.consumir_token_reset_senha(reset, 'invalido')
+    assert dados.buscar_usuario(cid.id)['password_hash'] == nova
+
+
 def test_reset_de_senha_consumo_unico_e_revogacao_de_sessoes(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     dados = Dados()

@@ -1628,7 +1628,14 @@ def criar_blueprint_api_v1(
                     }), 400
                 password_hash = generate_password_hash(nova_senha)
 
-            dados.atualizar_usuario(usuario_id, nome, email, password_hash)
+            try:
+                dados.atualizar_usuario(
+                    usuario_id, nome, email, password_hash, versao_esperada=payload['tv'],
+                )
+            except ValueError as exc:
+                return jsonify({'erro': str(exc)}), 400
+            except PermissionError as exc:
+                return jsonify({'erro': str(exc)}), 401
             servico_usuario.sincronizar_usuario(usuario_id)
             perfil = _perfil_completo(usuario_id, tipo)
 

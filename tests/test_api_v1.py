@@ -204,6 +204,13 @@ def test_perfil_pode_atualizar_nome_email_e_senha(client):
         "cpf": "11144477735",
     })
     token = cadastro.get_json()["access_token"]
+    invalido = client.patch(
+        "/api/v1/perfil",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"email": "perfil @example.com"},
+    )
+    assert invalido.status_code == 400
+    assert client.get("/api/v1/perfil", headers={"Authorization": f"Bearer {token}"}).status_code == 200
     resp = client.patch(
         "/api/v1/perfil",
         headers={"Authorization": f"Bearer {token}"},
