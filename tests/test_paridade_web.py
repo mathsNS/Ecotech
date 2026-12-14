@@ -111,6 +111,15 @@ def test_web_crud_pontos_empresa_e_criacao_usuario_admin(tmp_path, monkeypatch):
     ).fetchone()
     assert ponto is not None
 
+    with db.conn:
+        db.conn.execute("""
+            INSERT INTO solicitacao_descarte (
+                id, id_usuario, id_ponto_coleta, estado, data_criacao, data_agendamento
+            ) VALUES ('agendada', 'user-1', ?, 'SOLICITADO', '12/12/2026 14:00', '2026-12-15 16:30')
+        """, (ponto['id'],))
+    agenda = client.get('/empresa/pontos').get_data(as_text=True)
+    assert '15/12/2026 16:30' in agenda
+
     client.post(
         f'/empresa/pontos/{ponto["id"]}/editar',
         data={

@@ -851,24 +851,11 @@ def criar_app() -> Flask:
                 if sol is None:
                     continue
                 confs = dados.buscar_confirmacoes_solicitacao(row['id'])
-                # formata data_agendamento 
-                raw_agenda = row.get('data_agendamento') or ''
-                data_agendamento_fmt = ''
-                if raw_agenda:
-                    for fmt in ('%Y-%m-%d %H:%M', '%Y-%m-%d', '%d/%m/%Y %H:%M', '%d/%m/%Y'):
-                        try:
-                            dt_agenda = datetime.strptime(raw_agenda.strip(), fmt)
-                            data_agendamento_fmt = dt_agenda.strftime('%d/%m %H:%M') if '%H' in fmt else dt_agenda.strftime('%d/%m')
-                            break
-                        except ValueError:
-                            continue
-                    if not data_agendamento_fmt:
-                        data_agendamento_fmt = raw_agenda
                 solicitacoes_ponto.append({
                     'id':               row['id'],
                     'nome_usuario':     row.get('nome_usuario', ''),
                     'estado':           row['estado'].replace('_', ' ').title(),
-                    'data_agendamento': data_agendamento_fmt,
+                    'data_agendamento': row.get('data_agendamento') or '',
                     'peso_total':       sol.calcular_peso_total(),
                     'confirmado_empresa':  confs['confirmado_empresa'],
                     'pode_confirmar':   (
