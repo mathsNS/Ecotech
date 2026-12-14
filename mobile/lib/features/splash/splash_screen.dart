@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_states.dart';
 import '../auth/auth_controller.dart';
 
 /// Tela de partida: exibe a marca EcoTech enquanto verifica a sessão ativa.
@@ -43,7 +44,8 @@ class SplashScreen extends ConsumerWidget {
                 child: state.when(
                   loading: () => const _SplashCarregando(),
                   data: (_) => const _SplashCarregando(),
-                  error: (_, _) => _SplashErro(
+                  error: (erro, _) => _SplashErro(
+                    error: erro,
                     onRetry: () =>
                         ref.read(authControllerProvider.notifier).reload(),
                   ),
@@ -116,7 +118,9 @@ class _SplashCarregando extends StatelessWidget {
 }
 
 class _SplashErro extends StatelessWidget {
-  const _SplashErro({required this.onRetry});
+  const _SplashErro({required this.onRetry, required this.error});
+
+  final Object error;
 
   final VoidCallback onRetry;
 
@@ -130,57 +134,11 @@ class _SplashErro extends StatelessWidget {
         fit: BoxFit.contain,
         semanticLabel: 'EcoTech',
       ),
-      const SizedBox(height: 28),
-      Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: AppColors.background,
-          borderRadius: BorderRadius.circular(AppRadius.xl),
-          boxShadow: AppShadows.card,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 58,
-              height: 58,
-              decoration: const BoxDecoration(
-                color: AppColors.errorSoft,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.cloud_off_outlined,
-                size: 28,
-                color: AppColors.errorText,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Não foi possível verificar sua sessão',
-              style: Theme.of(context).textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'O EcoTech precisa se conectar ao servidor. Verifique sua internet e tente novamente.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.5,
-                color: AppColors.textLight,
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Tentar novamente'),
-              ),
-            ),
-          ],
+      Flexible(
+        child: AppErrorState(
+          error: error,
+          fallbackMessage: 'Não foi possível verificar sua sessão.',
+          onRetry: onRetry,
         ),
       ),
     ],

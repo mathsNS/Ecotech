@@ -9,6 +9,7 @@ import '../../data/catalog/catalogo_data.dart';
 import '../../data/catalog/catalogo_repository.dart';
 import '../../shared/widgets/app_controls.dart';
 import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/app_states.dart';
 
 /// Abre o simulador de estimativa de valor de um modelo ou subcategoria.
 Future<void> showSimuladorCatalogoSheet(
@@ -493,22 +494,10 @@ class _GuiaClassificacaoSheetState
             Expanded(
               child: asyncCatalogo.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text(
-                        'Não foi possível carregar o guia agora.',
-                        style: TextStyle(color: AppColors.textLight),
-                      ),
-                      const SizedBox(height: 10),
-                      TextButton(
-                        onPressed: () =>
-                            ref.invalidate(catalogoProdutosProvider),
-                        child: const Text('Tentar novamente'),
-                      ),
-                    ],
-                  ),
+                error: (e, _) => AppErrorState(
+                  error: e,
+                  fallbackMessage: 'Não foi possível carregar o guia agora.',
+                  onRetry: () => ref.invalidate(catalogoProdutosProvider),
                 ),
                 data: (catalogo) {
                   if (_aba == _GuiaAba.estados) {

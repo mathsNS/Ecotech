@@ -4,6 +4,36 @@ import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 
+SnackBar avisoDeErro(Object erro) {
+  final mensagem = mensagemDeErro(
+    erro,
+    'Não foi possível concluir a operação.',
+  );
+  final offline = mensagem == mensagemSemConexao;
+  return SnackBar(
+    backgroundColor: offline ? AppColors.canvas : AppColors.error,
+    content: offline ? const AppOfflineMessage() : Text(mensagem),
+  );
+}
+
+class AppOfflineMessage extends StatelessWidget {
+  const AppOfflineMessage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Row(
+    children: [
+      Icon(Icons.cloud_off_outlined, color: AppColors.textLight),
+      SizedBox(width: 12),
+      Expanded(
+        child: Text(
+          mensagemSemConexao,
+          style: TextStyle(color: AppColors.textDark, height: 1.45),
+        ),
+      ),
+    ],
+  );
+}
+
 /// Estado de erro padronizado com botão de nova tentativa.
 class AppErrorState extends StatelessWidget {
   const AppErrorState({
@@ -19,53 +49,37 @@ class AppErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 400),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            borderRadius: BorderRadius.circular(AppRadius.xl),
-            boxShadow: AppShadows.card,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(
-                  color: AppColors.errorSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.cloud_off_outlined,
-                  size: 28,
-                  color: AppColors.errorText,
-                ),
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 44,
+              color: AppColors.textLight,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              mensagemDeErro(error, fallbackMessage),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: AppColors.textLight,
               ),
-              const SizedBox(height: 14),
-              Text(
-                error is ApiException
-                    ? (error as ApiException).mensagem
-                    : fallbackMessage,
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton(
+              onPressed: onRetry,
+              child: const Text(
+                'Tentar novamente',
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.45,
-                  color: AppColors.textLight,
-                ),
               ),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: const Text('Tentar novamente'),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     ),

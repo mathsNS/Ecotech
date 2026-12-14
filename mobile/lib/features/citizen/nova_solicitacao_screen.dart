@@ -19,6 +19,7 @@ import '../../data/citizen/citizen_repository.dart';
 import '../../data/citizen/solicitation_draft_storage.dart';
 import '../../shared/widgets/app_controls.dart';
 import '../../shared/widgets/app_motion.dart';
+import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/legal_sheets.dart';
 import '../catalog/guia_classificacao_sheet.dart';
 import '../dashboard/dashboard_controller.dart';
@@ -924,14 +925,10 @@ class _NovaSolicitacaoScreenState extends ConsumerState<NovaSolicitacaoScreen> {
       .watch(pontosColetaProvider)
       .when(
         loading: () => const CircularProgressIndicator(),
-        error: (error, _) => Column(
-          children: [
-            const Text('Não foi possível carregar os pontos.'),
-            TextButton(
-              onPressed: () => ref.invalidate(pontosColetaProvider),
-              child: const Text('Tentar novamente'),
-            ),
-          ],
+        error: (error, _) => AppErrorState(
+          error: error,
+          fallbackMessage: 'Não foi possível carregar os pontos.',
+          onRetry: () => ref.invalidate(pontosColetaProvider),
         ),
         data: (pontos) => DropdownButtonFormField<String>(
           isExpanded: true,

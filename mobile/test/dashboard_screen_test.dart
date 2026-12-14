@@ -6,6 +6,8 @@ import 'package:ecotech_mobile/data/dashboard/dashboard_data.dart';
 import 'package:ecotech_mobile/data/dashboard/dashboard_repository.dart';
 import 'package:ecotech_mobile/data/communication/communication_data.dart';
 import 'package:ecotech_mobile/data/models/usuario.dart';
+import 'package:ecotech_mobile/core/api/api_exception.dart';
+import 'package:ecotech_mobile/core/theme/app_colors.dart';
 import 'package:ecotech_mobile/core/theme/app_theme.dart';
 import 'package:ecotech_mobile/features/communication/communication_controller.dart';
 import 'package:ecotech_mobile/features/dashboard/dashboard_controller.dart';
@@ -17,9 +19,13 @@ class _DashboardRepositoryFake implements DashboardRepository {
   _DashboardRepositoryFake(this.dados);
 
   final DashboardData dados;
+  Object? erro;
 
   @override
-  Future<DashboardData> carregar() async => dados;
+  Future<DashboardData> carregar() async {
+    if (erro != null) throw erro!;
+    return dados;
+  }
 }
 
 DashboardData _dashboard(String tipo) {
@@ -170,6 +176,45 @@ Future<void> _abrir(WidgetTester tester, String tipo) async {
 
 void main() {
   setUpAll(carregarFonteDoApp);
+
+  testWidgets('painel offline explica a falha e permite tentar novamente', (
+    tester,
+  ) async {
+    configurarTelaCompacta(tester, 1.5);
+    final repo = _DashboardRepositoryFake(_dashboard('cidadao'))
+      ..erro = ApiException(mensagemSemConexao);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dashboardRepositoryProvider.overrideWithValue(repo),
+          badgesProvider.overrideWith(
+            (ref) async => const BadgesData(
+              notificacoes: 0,
+              mensagens: 0,
+              oportunidades: 0,
+            ),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const DashboardScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sem conexão'), findsOneWidget);
+    final icone = tester.widget<Icon>(find.byIcon(Icons.cloud_off_outlined));
+    expect(icone.color, AppColors.textLight);
+    repo.erro = ApiException('Acesso negado.');
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Acesso negado.'), findsOneWidget);
+    expect(find.textContaining('Sem conexão'), findsNothing);
+    repo.erro = null;
+    await tester.tap(find.text('Tentar novamente'));
+    await tester.pumpAndSettle();
+    expect(find.text('Olá, João!'), findsOneWidget);
+  });
   for (final tipo in ['cidadao', 'empresa', 'administrador']) {
     for (final escala in [1.3, 1.5]) {
       testWidgets('painel de $tipo em 320 px com fonte $escala', (

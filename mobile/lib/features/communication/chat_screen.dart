@@ -9,6 +9,7 @@ import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/communication/communication_data.dart';
 import '../../shared/widgets/app_back_button.dart';
+import '../../shared/widgets/app_states.dart';
 import '../auth/auth_controller.dart';
 import '../operations/operations_widgets.dart';
 import 'communication_controller.dart';
@@ -35,7 +36,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String _cidadao = '';
   String _estado = '';
   String _localizacao = '';
-  String? _erro;
+  Object? _erro;
 
   @override
   void initState() {
@@ -160,22 +161,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget _corpo() {
     if (_carregando) return const Center(child: CircularProgressIndicator());
     if (_erro != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.cloud_off_outlined, size: 42),
-              const SizedBox(height: 10),
-              Text(_erro!, textAlign: TextAlign.center),
-              TextButton(
-                onPressed: () => _carregar(inicial: true),
-                child: const Text('Tentar novamente'),
-              ),
-            ],
-          ),
-        ),
+      return AppErrorState(
+        error: _erro!,
+        fallbackMessage: 'Não foi possível carregar a conversa.',
+        onRetry: () => _carregar(inicial: true),
       );
     }
     if (_mensagens.isEmpty) {
@@ -249,7 +238,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       if (!mounted) return;
       setState(() {
         _carregando = false;
-        _erro = _mensagemErro(error);
+        _erro = error;
       });
     }
   }
@@ -351,9 +340,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  String _mensagemErro(Object error) => error is ApiException
-      ? error.mensagem
-      : 'Não foi possível carregar a conversa.';
+  String _mensagemErro(Object error) =>
+      mensagemDeErro(error, 'Não foi possível carregar a conversa.');
 }
 
 class _ContextoConversa extends StatelessWidget {

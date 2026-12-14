@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/app_states.dart';
 import 'auth_controller.dart';
 import 'widgets/auth_field.dart';
 import 'widgets/auth_layout.dart';
@@ -61,10 +62,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       },
       error: (erro, _) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(erro.toString()),
-            backgroundColor: AppColors.error,
-          ),
+          avisoDeErro(erro),
         );
       },
     );

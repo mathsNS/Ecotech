@@ -9,6 +9,7 @@ import '../../core/theme/app_colors.dart';
 import '../../data/dashboard/dashboard_data.dart';
 import '../../shared/widgets/app_motion.dart';
 import '../../shared/widgets/app_shell.dart';
+import '../../shared/widgets/app_states.dart';
 import '../../shared/widgets/dashboard_widgets.dart';
 import '../../shared/widgets/onboarding_help_sheets.dart';
 import '../admin/widgets/admin_navigation.dart';
@@ -81,7 +82,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
       body: estado.when(
         loading: () => const AppDashboardSkeleton(),
-        error: (erro, _) => _ErroDashboard(
+        error: (erro, _) => AppErrorState(
+          error: erro,
+          fallbackMessage: 'Não foi possível carregar o dashboard.',
           onRetry: () =>
               ref.read(dashboardControllerProvider.notifier).recarregar(),
         ),
@@ -288,33 +291,5 @@ class _SolicitacaoTile extends StatelessWidget {
     ),
     isThreeLine: true,
     trailing: StatusBadge(solicitacao.estado),
-  );
-}
-
-class _ErroDashboard extends StatelessWidget {
-  const _ErroDashboard({required this.onRetry});
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.cloud_off_outlined,
-            size: 44,
-            color: AppColors.textLight,
-          ),
-          const SizedBox(height: 12),
-          const Text('Não foi possível carregar o dashboard.'),
-          const SizedBox(height: 12),
-          ElevatedButton(
-            onPressed: onRetry,
-            child: const Text('Tentar novamente'),
-          ),
-        ],
-      ),
-    ),
   );
 }

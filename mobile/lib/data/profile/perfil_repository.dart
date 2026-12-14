@@ -42,7 +42,9 @@ class PerfilRepository {
       final corpo = erro.response?.data;
       final mensagem = corpo is Map
           ? corpo['erro'] as String? ?? 'Não foi possível excluir a conta.'
-          : 'Não foi possível conectar ao servidor.';
+          : falhaDeConexao(erro)
+          ? mensagemSemConexao
+          : 'Não foi possível concluir a operação.';
       throw ApiException(mensagem);
     }
   }
@@ -64,7 +66,9 @@ class PerfilRepository {
       final corpo = erro.response?.data;
       final mensagem = corpo is Map
           ? corpo['erro'] as String? ?? 'Não foi possível atualizar o perfil.'
-          : 'Não foi possível conectar ao servidor.';
+          : falhaDeConexao(erro)
+          ? mensagemSemConexao
+          : 'Não foi possível concluir a operação.';
       throw ApiException(mensagem);
     }
   }

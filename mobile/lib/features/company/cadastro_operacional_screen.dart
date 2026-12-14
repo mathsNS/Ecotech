@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/app_states.dart';
 import '../../data/company/company_data.dart';
 import 'company_controller.dart';
 
@@ -78,26 +79,10 @@ class _CadastroOperacionalScreenState
       appBar: AppBar(title: const Text('Cadastro operacional e MTR')),
       body: asyncDados.when(
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  err is ApiException
-                      ? err.mensagem
-                      : 'Não foi possível carregar o cadastro operacional.',
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton(
-                  onPressed: () => ref.invalidate(cadastroOperacionalProvider),
-                  child: const Text('Tentar novamente'),
-                ),
-              ],
-            ),
-          ),
+        error: (err, _) => AppErrorState(
+          error: err,
+          fallbackMessage: 'Não foi possível carregar o cadastro operacional.',
+          onRetry: () => ref.invalidate(cadastroOperacionalProvider),
         ),
         data: (data) {
           _popular(data);

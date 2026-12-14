@@ -34,13 +34,7 @@ class PlansRepository {
       if (body is Map && body['erro'] is String) {
         throw ApiException(body['erro'] as String);
       }
-      if (error.type == DioExceptionType.connectionError ||
-          error.type == DioExceptionType.connectionTimeout ||
-          error.type == DioExceptionType.receiveTimeout) {
-        throw ApiException(
-          'Sem conexão com o servidor. Verifique sua internet e tente novamente.',
-        );
-      }
+      if (falhaDeConexao(error)) throw ApiException(mensagemSemConexao);
       throw ApiException('Não foi possível concluir a operação.');
     }
   }

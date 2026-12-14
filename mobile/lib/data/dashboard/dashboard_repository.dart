@@ -20,7 +20,9 @@ class DashboardRepository {
       final dados = erro.response?.data;
       final mensagem = dados is Map
           ? dados['erro'] as String? ?? 'Não foi possível carregar o dashboard.'
-          : 'Não foi possível conectar ao servidor.';
+          : falhaDeConexao(erro)
+          ? mensagemSemConexao
+          : 'Não foi possível concluir a operação.';
       throw ApiException(mensagem);
     }
   }

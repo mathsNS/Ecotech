@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/formatters/app_formatters.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/app_states.dart';
 import '../../data/finance/doacao_data.dart';
 import '../../data/finance/finance_data.dart';
 import '../communication/communication_controller.dart';
@@ -223,12 +224,14 @@ class _SaqueScreenState extends ConsumerState<SaqueScreen> {
                                 padding: const EdgeInsets.all(16),
                                 child: Semantics(
                                   liveRegion: true,
-                                  child: Text(
-                                    _error!,
-                                    style: const TextStyle(
-                                      color: AppColors.error,
-                                    ),
-                                  ),
+                                  child: _error == mensagemSemConexao
+                                      ? const AppOfflineMessage()
+                                      : Text(
+                                          _error!,
+                                          style: const TextStyle(
+                                            color: AppColors.error,
+                                          ),
+                                        ),
                                 ),
                               ),
                           ],

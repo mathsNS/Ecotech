@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/formatters/input_masks.dart';
 import '../../core/theme/app_colors.dart';
+import '../../shared/widgets/app_states.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/legal_sheets.dart';
 import 'auth_controller.dart';
@@ -84,10 +85,7 @@ class _CadastroScreenState extends ConsumerState<CadastroScreen> {
       },
       error: (erro, _) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(erro.toString()),
-            backgroundColor: AppColors.error,
-          ),
+          avisoDeErro(erro),
         );
       },
     );

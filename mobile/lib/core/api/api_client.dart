@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../storage/token_storage.dart';
 import 'api_config.dart';
+import 'api_exception.dart';
 
 typedef UnauthorizedCallback = Future<void> Function();
 
@@ -76,12 +77,7 @@ class ApiClient {
             handler.next(error);
             return;
           }
-          final offline =
-              error.type == DioExceptionType.connectionError ||
-              error.type == DioExceptionType.connectionTimeout ||
-              error.type == DioExceptionType.receiveTimeout ||
-              error.type == DioExceptionType.sendTimeout;
-          if (!offline) {
+          if (!falhaDeConexao(error)) {
             handler.next(error);
             return;
           }
@@ -90,9 +86,7 @@ class ApiClient {
               response: Response<Map<String, dynamic>>(
                 requestOptions: error.requestOptions,
                 statusCode: 0,
-                data: const {
-                  'erro': 'Sem conexão com o servidor. Verifique sua internet e tente novamente.',
-                },
+                data: const {'erro': mensagemSemConexao},
               ),
             ),
           );

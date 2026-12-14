@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:ecotech_mobile/core/theme/app_theme.dart';
 import 'package:ecotech_mobile/data/citizen/citizen_data.dart';
 import 'package:ecotech_mobile/features/citizen/citizen_controller.dart';
@@ -113,10 +114,17 @@ void main() {
     await pumpPoints(
       tester,
       load: () async {
-        if (attempts++ == 0) throw Exception('offline');
+        if (attempts++ == 0) {
+          throw DioException(
+            requestOptions: RequestOptions(path: '/pontos'),
+            type: DioExceptionType.connectionError,
+          );
+        }
         return [];
       },
     );
+    expect(find.byIcon(Icons.cloud_off_outlined), findsOneWidget);
+    expect(find.textContaining('Sem conexão'), findsOneWidget);
     await tester.tap(find.text('Tentar novamente'));
     await tester.pumpAndSettle();
     expect(

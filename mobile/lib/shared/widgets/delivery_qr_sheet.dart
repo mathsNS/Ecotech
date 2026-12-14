@@ -5,7 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../core/formatters/app_formatters.dart';
+import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
+import 'app_states.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/citizen/citizen_data.dart';
 import 'qr_scanner_screen.dart';
@@ -403,7 +405,12 @@ class _CompanyDeliveryConfirmSheetState
                     : 'Foto anexada: ${_foto!.name}',
               ),
             ),
-            if (_erro != null) ...[
+            if (_erro == mensagemSemConexao)
+              const Padding(
+                padding: EdgeInsets.only(top: 12),
+                child: AppOfflineMessage(),
+              )
+            else if (_erro != null) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),

@@ -128,7 +128,9 @@ class AuthRepository {
       final mensagem = erro.response?.data is Map
           ? (erro.response?.data['erro'] as String? ??
                 'Erro inesperado, tente novamente.')
-          : 'Nao foi possivel conectar ao servidor.';
+          : falhaDeConexao(erro)
+          ? mensagemSemConexao
+          : 'Não foi possível concluir a operação.';
       throw ApiException(mensagem);
     }
   }
