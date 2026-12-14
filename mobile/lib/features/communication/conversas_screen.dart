@@ -297,7 +297,10 @@ class _ConversaTile extends StatelessWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       key: Key('conversa_coleta_destaque_${conversa.solicitacaoId}'),
@@ -319,22 +322,15 @@ class _ConversaTile extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (conversa.estado.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          conversa.estado,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: operationsDeepGreen,
-                          ),
+                    if (conversa.estado.isNotEmpty)
+                      Text(
+                        conversa.estado,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: operationsDeepGreen,
                         ),
                       ),
-                    ],
-                    const Spacer(),
                     Text(
                       _hora(conversa.ultimaMensagemEm),
                       style: const TextStyle(
@@ -359,16 +355,17 @@ class _ConversaTile extends StatelessWidget {
                 ),
               ],
             )
-          : Row(
+          : OverflowBar(
+              alignment: MainAxisAlignment.spaceBetween,
+              spacing: 8,
+              overflowSpacing: 4,
               children: [
-                Expanded(
-                  child: Text(
-                    conversa.contatoNome,
-                    style: TextStyle(
-                      fontWeight: conversa.naoLidas > 0
-                          ? FontWeight.w800
-                          : FontWeight.w600,
-                    ),
+                Text(
+                  conversa.contatoNome,
+                  style: TextStyle(
+                    fontWeight: conversa.naoLidas > 0
+                        ? FontWeight.w800
+                        : FontWeight.w600,
                   ),
                 ),
                 Text(

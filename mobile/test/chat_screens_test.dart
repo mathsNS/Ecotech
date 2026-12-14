@@ -148,6 +148,7 @@ void main() {
     await _mount(tester, const ConversasScreen(), _Repository());
     expect(find.text('João Silva'), findsOneWidget);
     expect(find.text('Ana Beatriz'), findsOneWidget);
+    expect(find.text('25/09/2026'), findsNWidgets(2));
     await tester.enterText(find.byType(TextField), 'ANA');
     await tester.pumpAndSettle();
     expect(find.text('João Silva'), findsNothing);
