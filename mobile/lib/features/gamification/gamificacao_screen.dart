@@ -13,6 +13,7 @@ import '../../shared/widgets/ecopoints_icon.dart';
 import 'gamificacao_controller.dart';
 import 'widgets/gamificacao_hero_checkin.dart';
 import 'widgets/gamificacao_sections.dart';
+import 'widgets/historico_niveis_sheet.dart';
 
 enum _GamificacaoAba { missoes, loja, selos, ranking }
 
@@ -332,7 +333,25 @@ class _GamificacaoScreenState extends ConsumerState<GamificacaoScreen> {
                           resumo: painel.resumo,
                           tier: painel.tier,
                         ),
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            icon: const Icon(LucideIcons.history, size: 17),
+                            label: const Text('Histórico de níveis'),
+                            onPressed: () => showModalBottomSheet<void>(
+                              context: context,
+                              showDragHandle: true,
+                              useSafeArea: true,
+                              isScrollControlled: true,
+                              backgroundColor: AppColors.background,
+                              builder: (_) => HistoricoNiveisSheet(
+                                resumo: painel.resumo, tier: painel.tier,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
                         GamificacaoCheckinCard(
                           checkin: painel.checkin,
                           processando: _fazendoCheckin,

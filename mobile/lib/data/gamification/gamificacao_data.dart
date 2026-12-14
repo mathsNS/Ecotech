@@ -37,6 +37,8 @@ class GamificacaoNivel {
     required this.multiplicador,
     required this.alcancado,
     required this.atual,
+    this.alcancadoEm,
+    this.pontosAoAlcancar,
   });
 
   final String nome;
@@ -44,6 +46,8 @@ class GamificacaoNivel {
   final double multiplicador;
   final bool alcancado;
   final bool atual;
+  final String? alcancadoEm;
+  final int? pontosAoAlcancar;
 
   factory GamificacaoNivel.fromJson(Map<String, dynamic> json) =>
       GamificacaoNivel(
@@ -51,6 +55,8 @@ class GamificacaoNivel {
         minimo: (json['minimo'] as num?)?.toInt() ?? 0,
         multiplicador: (json['multiplicador'] as num?)?.toDouble() ?? 1.0,
         alcancado: json['alcancado'] == true,
+        alcancadoEm: json['alcancado_em'] as String?,
+        pontosAoAlcancar: (json['pontos_ao_alcancar'] as num?)?.toInt(),
         atual: json['atual'] == true,
       );
 }

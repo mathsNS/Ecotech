@@ -9,6 +9,8 @@ import 'package:ecotech_mobile/data/gamification/gamificacao_repository.dart';
 import 'package:ecotech_mobile/features/gamification/gamificacao_controller.dart';
 import 'package:ecotech_mobile/features/gamification/gamificacao_screen.dart';
 
+import 'helpers/tela_compacta.dart';
+
 class _FakeGamificacaoRepository extends GamificacaoRepository {
   _FakeGamificacaoRepository() : super(ApiClient());
 
@@ -49,6 +51,8 @@ class _FakeGamificacaoRepository extends GamificacaoRepository {
         GamificacaoNivel(
           nome: 'Prata',
           minimo: 300,
+          alcancadoEm: '2026-11-12T15:30:00',
+          pontosAoAlcancar: 350,
           multiplicador: 1.15,
           alcancado: true,
           atual: true,
@@ -201,6 +205,36 @@ class _FakeGamificacaoRepository extends GamificacaoRepository {
 }
 
 void main() {
+  setUpAll(carregarFonteDoApp);
+
+  testWidgets('histórico separa pontos de resgate e nível em tela compacta', (
+    tester,
+  ) async {
+    configurarTelaCompacta(tester, 1.5);
+    final repo = _FakeGamificacaoRepository()
+      ..saldo = 150
+      ..gastos = 300;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [gamificacaoRepositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const GamificacaoScreen(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Histórico de níveis'));
+    await tester.tap(find.text('Histórico de níveis'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prata · atual'), findsOneWidget);
+    expect(find.textContaining('12/11/2026 15:30'), findsOneWidget);
+    expect(find.text('450 pts'), findsOneWidget);
+    expect(find.text('300 pts'), findsOneWidget);
+    expect(find.text('150 pts'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   test(
     'check-in concluído após fechar a tela não usa o provider descartado',
     () async {
