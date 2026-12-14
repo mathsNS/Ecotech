@@ -15,6 +15,7 @@ import '../citizen/widgets/citizen_navigation.dart';
 import '../dashboard/dashboard_header.dart';
 import 'finance_controller.dart';
 import 'saque_screen.dart';
+import 'widgets/repasse_timeline.dart';
 import 'widgets/wallet_balance_card.dart';
 import 'widgets/withdrawal_receipt.dart';
 
@@ -86,7 +87,7 @@ class CarteiraScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 4),
                   const Text(
-                    'Toque nos cards de saldo para ver os pedidos que compõem cada valor.',
+                    'Toque no saldo para acompanhar os repasses de cada coleta.',
                     style: TextStyle(fontSize: 13.5, color: AppColors.textLight),
                   ),
                   const SizedBox(height: 18),
@@ -461,7 +462,8 @@ class CarteiraScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 8),
                             for (final item in itens)
-                              AppTapScale(
+                              RepasseTimeline(
+                                item: item,
                                 onTap: item.solicitacaoId.isEmpty
                                     ? null
                                     : () {
@@ -470,59 +472,6 @@ class CarteiraScreen extends ConsumerWidget {
                                           '/solicitacoes/${item.solicitacaoId}',
                                         );
                                       },
-                                child: Container(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  padding: const EdgeInsets.all(13),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.canvas,
-                                    borderRadius: BorderRadius.circular(14),
-                                    boxShadow: AppShadows.subtle,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              item.empresa,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 14,
-                                                color: AppColors.textDark,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${item.status} · ${AppFormatters.dataTexto(item.data)}',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: AppColors.textLight,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Text(
-                                        '+ ${AppFormatters.moeda(item.valor)}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 14.5,
-                                          color: AppColors.primary,
-                                        ),
-                                      ),
-                                      if (item.solicitacaoId.isNotEmpty) ...[
-                                        const SizedBox(width: 4),
-                                        const Icon(
-                                          LucideIcons.chevronRight,
-                                          size: 16,
-                                          color: AppColors.textMuted,
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
                               ),
                           ],
                           if (saquesRelacionados.isNotEmpty) ...[

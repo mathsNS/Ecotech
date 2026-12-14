@@ -64,6 +64,18 @@ const _carteiraDetalhadaFixture = CarteiraData(
       status: 'disponivel',
       tipoColeta: 'domiciliar',
       descricao: 'Notebook Dell',
+      linhaTempo: [
+        EventoRepasse(
+          tipo: 'CREDITO_PENDENTE',
+          data: '2026-12-05T09:00:00',
+          valor: 85.50,
+        ),
+        EventoRepasse(
+          tipo: 'LIBERACAO_REPASSE',
+          data: '2026-12-06T17:45:00',
+          valor: 85.50,
+        ),
+      ],
     ),
   ],
   extratoPendente: [
@@ -75,6 +87,13 @@ const _carteiraDetalhadaFixture = CarteiraData(
       status: 'pendente',
       tipoColeta: 'entrega_ponto',
       descricao: 'Monitor 24"',
+      linhaTempo: [
+        EventoRepasse(
+          tipo: 'CREDITO_PENDENTE',
+          data: '2026-12-07T08:30:00',
+          valor: 42,
+        ),
+      ],
     ),
   ],
 );
@@ -170,6 +189,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Saldo disponível'), findsWidgets);
       expect(find.textContaining('Recicla Cariri'), findsOneWidget);
+      expect(find.text('Repasse liberado'), findsOneWidget);
+      expect(find.textContaining('06/12/2026 17:45'), findsOneWidget);
+      expect(find.text('Aguardando repasse'), findsNothing);
 
       Navigator.of(tester.element(find.textContaining('Recicla Cariri'))).pop();
       await tester.pumpAndSettle();
@@ -181,6 +203,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Saldo pendente de repasse'), findsOneWidget);
       expect(find.textContaining('EcoPonto Juazeiro'), findsOneWidget);
+      expect(find.text('Crédito calculado'), findsOneWidget);
+      expect(find.text('Aguardando repasse'), findsOneWidget);
+      expect(find.text('Repasse liberado'), findsNothing);
     },
   );
 

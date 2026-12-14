@@ -27,6 +27,32 @@ def test_saque_antigo_sem_reserva_nao_gera_credito_nem_libera_outro_saque(tmp_pa
     assert resumo['saldo_reservado_centavos'] == 500
 
 
+def test_linha_tempo_agrupa_por_coleta_sem_duplicar_nem_misturar_usuarios(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dados = Dados()
+    dados.salvar_cidadao(Cidadao('cid', 'Joao', 'joao@example.org', '52998224725'))
+    dados.salvar_cidadao(Cidadao('outro', 'Ana', 'ana@example.org', '12345678909'))
+    dados.registrar_credito_coleta_ledger('outro', 'outra', 450, 3)
+    dados.registrar_credito_coleta_ledger('cid', 'sol', 200, 2, agora='2026-12-10T08:45:00')
+    dados.registrar_ajuste_override_ledger('cid', 'sol', -100, 'Revisão', '2026-12-10T10:00:00')
+    pendente = dados.listar_extrato_carteira_cidadao('cid')
+    assert len(pendente['extrato_pendente']) == 1
+    item = pendente['extrato_pendente'][0]
+    assert item['valor'] == 19
+    assert [m['valor'] for m in item['linha_tempo']] == [20, -1]
+    dados.liquidar_repasse_coleta('sol', 'empresa', agora='2026-12-11T17:15:00')
+    dados.registrar_ajuste_override_ledger('cid', 'sol', 150, 'Revisão', '2026-12-11T18:00:00')
+    extrato = dados.listar_extrato_carteira_cidadao('cid')
+    assert not extrato['extrato_pendente']
+    assert len(extrato['extrato_disponivel']) == 1
+    item = extrato['extrato_disponivel'][0]
+    assert item['valor'] == 20.5
+    assert item['linha_tempo'][2] == {
+        'tipo': 'LIBERACAO_REPASSE', 'data': '2026-12-11T17:15:00', 'valor': 19,
+    }
+    assert [m['valor'] for m in item['linha_tempo']] == [20, -1, 19, 1.5]
+
+
 def test_conversao_centavos_e_trava_domiciliar():
     assert reais_para_centavos('29.99') == 2999
     assert reais_para_centavos('0,15') == 15

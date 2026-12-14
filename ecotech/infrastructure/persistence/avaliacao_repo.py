@@ -132,14 +132,8 @@ class AvaliacaoEmpresaRepoMixin:
         """Retorna os pedidos que compõem o saldo pendente e o saldo disponível."""
         rows = self.conn.execute(
             """
-            SELECT l.solicitacao_id,
-                   CASE WHEN l.status = 'pendente' THEN 'CREDITO_PENDENTE'
-                        ELSE 'LIBERACAO_REPASSE' END AS tipo,
-                   SUM(l.valor_centavos) AS valor_centavos,
-                   l.descricao,
-                   l.criado_em,
-                   s.tipo_coleta,
-                   s.estado,
+            SELECT l.solicitacao_id, l.tipo, l.status, l.valor_centavos,
+                   l.descricao, l.criado_em, s.tipo_coleta,
                    COALESCE(u_resp.nome, u_ponto.nome, 'Empresa parceira') AS empresa_nome
             FROM lancamento_financeiro l
             LEFT JOIN solicitacao_descarte s ON s.id = l.solicitacao_id
@@ -148,40 +142,43 @@ class AvaliacaoEmpresaRepoMixin:
             LEFT JOIN usuario u_ponto ON u_ponto.id = p.id_empresa
             WHERE l.usuario_id = ?
               AND l.tipo IN ('CREDITO_PENDENTE', 'LIBERACAO_REPASSE', 'AJUSTE_OVERRIDE')
-            GROUP BY l.solicitacao_id, l.status
-            HAVING SUM(l.valor_centavos) > 0
-            ORDER BY MAX(l.criado_em) DESC, MAX(l.rowid) DESC
+            ORDER BY l.criado_em DESC, l.rowid DESC
             """,
             (usuario_id,),
         ).fetchall()
 
+        por_coleta = {}
+        for row in rows:
+            por_coleta.setdefault(row['solicitacao_id'], []).append(row)
+
         pendentes = []
         disponiveis = []
-        vistos_disponivel = set()
-        for row in rows:
-            item = {
-                'solicitacao_id': row['solicitacao_id'] or '',
-                'empresa': row['empresa_nome'] or 'Empresa parceira',
-                'valor': round(int(row['valor_centavos'] or 0) / 100.0, 2),
-                'data': row['criado_em'] or '',
-                'status': 'Disponível'
-                if row['tipo'] == 'LIBERACAO_REPASSE'
-                else 'Pendente de repasse',
-                'tipo_coleta': row['tipo_coleta'] or 'domiciliar',
-                'descricao': row['descricao'] or '',
-            }
-            if row['tipo'] == 'LIBERACAO_REPASSE':
-                disponiveis.append(item)
-                if item['solicitacao_id']:
-                    vistos_disponivel.add(item['solicitacao_id'])
-            else:
-                pendentes.append(item)
-
-        # Remove da lista de pendentes solicitações que já tiveram crédito liquidado.
-        pendentes = [
-            p for p in pendentes
-            if not p['solicitacao_id'] or p['solicitacao_id'] not in vistos_disponivel
-        ]
+        for solicitacao_id, movimentos in por_coleta.items():
+            ultimo = movimentos[0]
+            liberado = any(m['tipo'] == 'LIBERACAO_REPASSE' for m in movimentos)
+            # A liberação substitui o crédito pendente, sem somá-lo novamente.
+            status = 'disponivel' if liberado else 'pendente'
+            valor = sum(m['valor_centavos'] for m in movimentos if m['status'] == status)
+            if valor <= 0:
+                continue
+            itens = disponiveis if liberado else pendentes
+            itens.append({
+                'solicitacao_id': solicitacao_id or '',
+                'empresa': ultimo['empresa_nome'],
+                'valor': valor / 100,
+                'data': ultimo['criado_em'],
+                'status': 'Disponível' if liberado else 'Pendente de repasse',
+                'tipo_coleta': ultimo['tipo_coleta'] or 'domiciliar',
+                'descricao': ultimo['descricao'],
+                'linha_tempo': [
+                    {
+                        'tipo': m['tipo'],
+                        'data': m['criado_em'],
+                        'valor': m['valor_centavos'] / 100,
+                    }
+                    for m in reversed(movimentos)
+                ],
+            })
 
         # Complementa com entregas finalizadas legadas que não passaram pelo ledger.
         if not disponiveis:
@@ -219,7 +216,8 @@ class AvaliacaoEmpresaRepoMixin:
                     'empresa': row['empresa_nome'] or 'Empresa parceira',
                     'valor': valor,
                     'data': data_ref,
-                    'status': row['status'] or 'Finalizado',
+                    'status': 'Histórico sem repasse confirmado',
+                    'linha_tempo': [],
                     'tipo_coleta': row['tipo_coleta'] or 'domiciliar',
                     'descricao': 'Crédito de descarte concluído',
                 })

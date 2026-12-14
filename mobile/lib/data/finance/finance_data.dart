@@ -1,3 +1,17 @@
+class EventoRepasse {
+  const EventoRepasse({required this.tipo, required this.data, required this.valor});
+
+  final String tipo;
+  final String data;
+  final double valor;
+
+  factory EventoRepasse.fromJson(Map<String, dynamic> json) => EventoRepasse(
+    tipo: json['tipo'] as String? ?? '',
+    data: json['data'] as String? ?? '',
+    valor: (json['valor'] as num?)?.toDouble() ?? 0,
+  );
+}
+
 class ExtratoItemData {
   const ExtratoItemData({
     required this.solicitacaoId,
@@ -6,6 +20,7 @@ class ExtratoItemData {
     required this.data,
     required this.status,
     this.tipoColeta = 'domiciliar',
+    this.linhaTempo = const [],
     this.descricao = '',
   });
 
@@ -17,6 +32,10 @@ class ExtratoItemData {
         data: json['data'] as String? ?? '',
         status: json['status'] as String? ?? '',
         tipoColeta: json['tipo_coleta'] as String? ?? 'domiciliar',
+        linhaTempo: (json['linha_tempo'] as List? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(EventoRepasse.fromJson)
+            .toList(),
         descricao: json['descricao'] as String? ?? '',
       );
 
@@ -26,6 +45,7 @@ class ExtratoItemData {
   final String data;
   final String status;
   final String tipoColeta;
+  final List<EventoRepasse> linhaTempo;
   final String descricao;
 }
 
