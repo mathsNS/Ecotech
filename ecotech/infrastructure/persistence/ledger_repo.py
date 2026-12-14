@@ -203,9 +203,14 @@ class LedgerFinanceiroRepoMixin:
 
     def obter_resumo_ledger_cidadao(self, usuario_id: str) -> dict:
         rows = self.conn.execute(
-            "SELECT tipo, valor_centavos, status FROM lancamento_financeiro WHERE usuario_id = ?",
+            "SELECT tipo, valor_centavos, status, saque_id FROM lancamento_financeiro WHERE usuario_id = ?",
             (usuario_id,),
         ).fetchall()
+        # Um pagamento ou estorno antigo sem reserva não altera os demais saques.
+        reservas = {
+            (r['saque_id'], r['valor_centavos']) for r in rows
+            if r['tipo'] == 'RESERVA_SAQUE' and r['saque_id']
+        }
         pendente_bruto = 0
         liberado_total = 0
         ajustes = 0
@@ -227,10 +232,15 @@ class LedgerFinanceiroRepoMixin:
                     ajustes += val
             elif tipo == 'RESERVA_SAQUE':
                 reservado += val
-            elif tipo == 'SAQUE_PAGO':
-                pago += val
-            elif tipo == 'ESTORNO_SAQUE':
-                estornado += val
+            elif tipo in ('SAQUE_PAGO', 'ESTORNO_SAQUE'):
+                chave = (r['saque_id'], val)
+                if chave not in reservas:
+                    continue
+                reservas.remove(chave)
+                if tipo == 'SAQUE_PAGO':
+                    pago += val
+                else:
+                    estornado += val
             elif tipo == 'DOACAO_CAUSA':
                 doado += val
 
@@ -314,6 +324,15 @@ class LedgerFinanceiroRepoMixin:
 
             valor_c = int(saque['valor_centavos'] or 0) or reais_para_centavos(saque['valor'])
 
+            reserva = self.conn.execute("""
+                SELECT valor_centavos FROM lancamento_financeiro
+                WHERE saque_id = ? AND usuario_id = ? AND tipo = 'RESERVA_SAQUE'
+            """, (saque_id, saque['id_usuario'])).fetchone()
+            if reserva and int(reserva['valor_centavos']) != valor_c:
+                raise ValueError('O valor do saque diverge da reserva financeira.')
+            if acao_norm == 'pagar' and not reserva:
+                raise ValueError('Saque sem reserva financeira para pagamento.')
+
             if acao_norm == 'analisar':
                 novo_status = 'em_analise'
                 self.conn.execute("""
@@ -364,15 +383,17 @@ class LedgerFinanceiroRepoMixin:
                         atualizado_por = ?
                     WHERE id = ?
                 """, (motivo_limpo, agora_iso, admin_id, saque_id))
-                self.conn.execute("""
-                    INSERT INTO lancamento_financeiro (
-                        id, usuario_id, solicitacao_id, saque_id, tipo,
-                        valor_centavos, status, descricao, criado_em
-                    ) VALUES (?, ?, NULL, ?, 'ESTORNO_SAQUE', ?, 'estornado', ?, ?)
-                """, (
-                    str(uuid.uuid4()), saque['id_usuario'], saque_id, valor_c,
-                    f'Estorno de saque #{saque_id}: {motivo_limpo}', agora_iso,
-                ))
+                if reserva:
+                    self.conn.execute("""
+                        INSERT INTO lancamento_financeiro (
+                            id, usuario_id, solicitacao_id, saque_id, tipo,
+                            valor_centavos, status, descricao, criado_em
+                        ) VALUES (?, ?, NULL, ?, 'ESTORNO_SAQUE', ?, 'estornado', ?, ?)
+                    """, (
+                        str(uuid.uuid4()), saque['id_usuario'], saque_id, valor_c,
+                        f'Estorno de saque #{saque_id}: {motivo_limpo}', agora_iso,
+                    ))
+                retorno = ' O valor retornou ao seu saldo.' if reserva else ''
                 self.conn.execute("""
                     INSERT OR IGNORE INTO notificacao
                         (id_usuario, timestamp, mensagem, chave_idempotencia)
@@ -380,7 +401,7 @@ class LedgerFinanceiroRepoMixin:
                 """, (
                     saque['id_usuario'], ts,
                     f'Seu saque de R$ {centavos_para_reais(valor_c):.2f} foi estornado '
-                    f'({motivo_limpo}) e o valor retornou ao seu saldo.',
+                    f'({motivo_limpo}).{retorno}',
                     f'saque:{saque_id}:estornado',
                 ))
 

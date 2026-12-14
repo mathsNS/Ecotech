@@ -10,6 +10,23 @@ from ecotech.infrastructure.persistence.ledger_repo import (
 )
 
 
+def test_saque_antigo_sem_reserva_nao_gera_credito_nem_libera_outro_saque(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dados = Dados()
+    cid = Cidadao('cid', 'Joao', 'joao@example.org', '52998224725')
+    dados.salvar_cidadao(cid, 'hash')
+    dados.registrar_credito_coleta_ledger(cid.id, 'coleta', 200, 2)
+    dados.liquidar_repasse_coleta('coleta', 'empresa')
+    dados.registrar_saque_atomico('novo', cid.id, 5, 'Pix', '02/12/2026', '11:00', 'pendente')
+    dados.salvar_saque('antigo', cid.id, 5, 'Pix', '01/12/2026', '13:00', 'pendente')
+    with pytest.raises(ValueError, match='sem reserva'):
+        dados.atualizar_status_saque_admin('antigo', 'adm', 'pagar', protocolo='PIX')
+    dados.atualizar_status_saque_admin('antigo', 'adm', 'estornar', motivo='Sem reserva')
+    resumo = dados.obter_resumo_ledger_cidadao(cid.id)
+    assert resumo['saldo_disponivel_centavos'] == 1500
+    assert resumo['saldo_reservado_centavos'] == 500
+
+
 def test_conversao_centavos_e_trava_domiciliar():
     assert reais_para_centavos('29.99') == 2999
     assert reais_para_centavos('0,15') == 15
