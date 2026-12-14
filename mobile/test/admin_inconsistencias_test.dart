@@ -92,7 +92,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('2 pendência(s)'), findsOneWidget);
+    expect(find.widgetWithText(AppBar, 'Despacho'), findsOneWidget);
+    expect(find.text('2 pendências para revisar'), findsOneWidget);
     expect(find.textContaining('joao@pix.br'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('saque_pagar_saq-1')));

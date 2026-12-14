@@ -31,7 +31,7 @@ class DespachoAdminScreen extends ConsumerWidget {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           title: const Text(
-            'Central de governança e despacho',
+            'Despacho',
             style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
           ),
           actions: const [CommunicationActions()],
@@ -136,9 +136,11 @@ class _ResumoGovernanca extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Text(
-              temPendencias
-                  ? 'Central acionável: ${dados.totalPendencias} pendência(s) aguardando decisão administrativa.'
-                  : 'Central operacional em dia: nenhuma pendência crítica aberta.',
+              switch (dados.totalPendencias) {
+                0 => 'Nenhuma pendência em aberto',
+                1 => '1 pendência para revisar',
+                final total => '$total pendências para revisar',
+              },
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13.5,
