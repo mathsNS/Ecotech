@@ -63,18 +63,18 @@ def test_web_saque_limpo_sem_controles_mortos_e_registra_chave_pix(tmp_path, mon
     assert 'Salvar informações' not in html
     assert 'chave_pix' in html
 
-    token = _csrf(html)
-    resp = client.post(
-        '/saque',
-        data={
-            '_csrf_token': token,
-            'nome': 'Joao Silva',
-            'chave_pix': 'joao@pix.org',
-            'valor_saque': '15,00',
-        },
-        follow_redirects=True,
-    )
-    assert resp.status_code == 200
+    pedido = {
+        '_csrf_token': _csrf(html),
+        'id_cliente': re.search(r'name="id_cliente" value="([^"]+)"', html).group(1),
+        'nome': 'Joao Silva',
+        'chave_pix': 'joao@pix.org',
+        'valor_saque': '15,00',
+    }
+    for _ in range(2):
+        resp = client.post('/saque', data=pedido, follow_redirects=True)
+        assert resp.status_code == 200
+    assert len(db.buscar_saques_usuario('user-1')) == 1
+    assert db.obter_resumo_ledger_cidadao('user-1')['saldo_disponivel'] == 25
     saque = db.conn.execute(
         "SELECT metodo, chave_pix, valor FROM saque WHERE id_usuario = 'user-1' ORDER BY criado_em DESC LIMIT 1"
     ).fetchone()

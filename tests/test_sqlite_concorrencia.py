@@ -32,6 +32,45 @@ def test_workers_reservam_limite_e_liquidam_uma_unica_vez(tmp_path, monkeypatch)
     assert db.obter_resumo_ledger_cidadao('cid')['saldo_disponivel'] == 10
 
 
+def test_doacao_e_estorno_simultaneos_nao_duplicam_dinheiro_nem_bonus(tmp_path, monkeypatch):
+    from ecotech.domain.usuarios import Cidadao
+    from ecotech.infrastructure.persistence.dados import Dados
+
+    monkeypatch.chdir(tmp_path)
+    workers = [Dados(), Dados()]
+    db = workers[0]
+    db.salvar_cidadao(Cidadao('cid', 'Ana', 'ana@example.org', '12345678909'))
+    db.registrar_credito_coleta_ledger('cid', 'coleta', 300, 1)
+    db.liquidar_repasse_coleta('coleta', 'empresa')
+    db.registrar_saque_atomico('pix', 'cid', 10, 'Pix', '13/12/2026', '13:10', 'pendente')
+    barreira = Barrier(8, timeout=10)
+
+    def disputar(i):
+        worker = workers[i % 2]
+        barreira.wait()
+        if i < 4:
+            return worker.registrar_doacao_atomica(
+                usuario_id='cid', valor_reais=5, causa_codigo='inclusao_digital', id_cliente='causa',
+            )['id']
+        try:
+            return worker.atualizar_status_saque_admin(
+                'pix', 'admin', 'estornar', motivo='Chave inválida',
+            )['status']
+        except ValueError as exc:
+            assert 'finalizado' in str(exc)
+            return 'repetido'
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        resultados = list(pool.map(disputar, range(8)))
+    assert len(set(resultados[:4])) == 1
+    assert resultados.count('estornado') == 1
+    assert resultados.count('repetido') == 3
+    resumo = db.obter_resumo_ledger_cidadao('cid')
+    assert resumo['saldo_disponivel_centavos'] == 2500
+    assert resumo['saldo_reservado_centavos'] == 0
+    assert db.buscar_resumo_movimentos_gamificacao('cid')['ganhos'] == 25
+
+
 def test_requisicoes_autenticadas_concorrentes_nao_causam_interface_error_nem_401(
     tmp_path, monkeypatch
 ):

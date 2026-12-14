@@ -1431,7 +1431,8 @@ def criar_app() -> Flask:
                 chave_pix = request.form.get('chave_pix', '').strip()
 
                 resultado = servico_saque.solicitar_saque(
-                    usuario['id'], valor, 'Pix', saldo, titular=titular, chave_pix=chave_pix
+                    usuario['id'], valor, 'Pix', saldo, titular=titular, chave_pix=chave_pix,
+                    chave_idempotencia=request.form.get('id_cliente'),
                 )
 
                 flash(
@@ -1446,6 +1447,7 @@ def criar_app() -> Flask:
         return render_template(
             'saque.html',
             usuario=usuario,
+            id_cliente=secrets.token_urlsafe(24),
             saldo=saldo,
             pontos=pontos,
             historico_saques=historico_saques,

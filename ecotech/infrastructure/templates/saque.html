@@ -52,6 +52,7 @@
                 <p class="label-text">Solicitar transferência via Pix</p>
                 <form method="POST" action="{{ url_for('saque') }}">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="id_cliente" value="{{ id_cliente }}">
                     <input type="hidden" name="metodo" value="Pix">
 
                     <div class="form-group">
