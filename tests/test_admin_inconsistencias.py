@@ -32,6 +32,45 @@ def _login(client, tipo, credencial, senha):
     return {'Authorization': f'Bearer {resp.get_json()["access_token"]}'}
 
 
+def test_conciliacao_compara_reservas_repasses_e_legado_sem_alterar_saldos(tmp_path, monkeypatch):
+    from ecotech.infrastructure.persistence.dados import Dados
+
+    app = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    admin = _login(client, 'administrador', 'admin@ecotech.com', 'admin123')
+    empresa = _login(client, 'empresa', '11222333000181', 'empresa123')
+    assert client.get('/api/v1/admin/inconsistencias', headers=empresa).status_code == 403
+    db = Dados()
+    db.registrar_credito_coleta_ledger('user-1', 'pendente', 120, 3)
+    db.registrar_credito_coleta_ledger('user-1', 'liberado', 200, 3)
+    db.registrar_ajuste_override_ledger('user-1', 'liberado', 150, 'Antes')
+    db.liquidar_repasse_coleta('liberado', 'empresa')
+    db.registrar_ajuste_override_ledger('user-1', 'liberado', -50, 'Depois')
+    db.registrar_saque_atomico('valido', 'user-1', 10, 'Pix', '12/12/2026', '15:00', 'pendente')
+    db.atualizar_status_saque_admin('valido', 'admin', 'estornar', motivo='Cancelado')
+    db.salvar_saque('sem-reserva', 'user-1', 5, 'Pix', '12/12/2026', '16:00', 'pendente')
+    db.salvar_entrega('legado', 'user-1', 15, 'Recicla', '12/12/2026', '11:00', 'finalizado')
+    db.registrar_credito_coleta_ledger('user-1', 'divergente', 100, 3)
+    db.liquidar_repasse_coleta('divergente', 'empresa')
+    with db.conn:
+        db.conn.execute("""
+            UPDATE lancamento_financeiro SET valor_centavos = 999
+            WHERE solicitacao_id = 'divergente' AND tipo = 'LIBERACAO_REPASSE'
+        """)
+    antes = db.obter_resumo_ledger_cidadao('user-1')
+    resposta = client.get('/api/v1/admin/inconsistencias', headers=admin).get_json()
+    painel = resposta['conciliacao_financeira']
+    itens = {item['referencia']: item for item in painel['itens']}
+    assert painel['total'] == resposta['resumo']['divergencias_financeiras']
+    assert itens['sem-reserva']['grupo'] == 'reserva'
+    assert itens['legado']['grupo'] == 'historico'
+    assert itens['divergente']['valor_referencia'] == 10
+    assert itens['divergente']['valor_registrado'] == 9.99
+    assert {'pendente', 'liberado', 'valido'}.isdisjoint(itens)
+    assert 'chave_pix' not in str(painel)
+    assert db.obter_resumo_ledger_cidadao('user-1') == antes
+
+
 def test_central_inconsistencias_consolida_e_resolve_subfaturamento(tmp_path, monkeypatch):
     import ecotech.infrastructure.persistence.dados as dados_mod
 

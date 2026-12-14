@@ -165,6 +165,7 @@ class InconsistenciasAdminData {
     this.saquesPendentes = const [],
     this.alertasSubfaturamento = const [],
     this.mtrRascunhoPendente = const [],
+    this.conciliacao,
   });
 
   factory InconsistenciasAdminData.fromJson(Map<String, dynamic> json) {
@@ -173,6 +174,11 @@ class InconsistenciasAdminData {
     );
     return InconsistenciasAdminData(
       totalPendencias: (resumo['total_pendencias'] as num?)?.toInt() ?? 0,
+      conciliacao: json['conciliacao_financeira'] is Map
+          ? ConciliacaoFinanceira.fromJson(
+              Map<String, dynamic>.from(json['conciliacao_financeira'] as Map),
+            )
+          : null,
       disputasPeso: (json['disputas_peso'] as List? ?? const [])
           .map(
             (e) => DisputaPesoAdminData.fromJson(
@@ -202,10 +208,47 @@ class InconsistenciasAdminData {
   }
 
   final int totalPendencias;
+  final ConciliacaoFinanceira? conciliacao;
   final List<DisputaPesoAdminData> disputasPeso;
   final List<SaquePendenteAdminData> saquesPendentes;
   final List<AlertaSubfaturamentoAdminData> alertasSubfaturamento;
   final List<Map<String, dynamic>> mtrRascunhoPendente;
+}
+
+class ConciliacaoFinanceira {
+  const ConciliacaoFinanceira(this.total, this.itens);
+
+  final int total;
+  final List<DivergenciaFinanceira> itens;
+
+  factory ConciliacaoFinanceira.fromJson(Map<String, dynamic> json) =>
+      ConciliacaoFinanceira((json['total'] as num?)?.toInt() ?? 0, [
+        for (final item
+            in (json['itens'] as List? ?? const []).whereType<Map>())
+          DivergenciaFinanceira(
+            grupo: item['grupo'] as String? ?? '',
+            referencia: item['referencia'] as String? ?? '',
+            motivo: item['motivo'] as String? ?? '',
+            esperado: (item['valor_referencia'] as num?)?.toDouble() ?? 0,
+            registrado: (item['valor_registrado'] as num?)?.toDouble() ?? 0,
+          ),
+      ]);
+}
+
+class DivergenciaFinanceira {
+  const DivergenciaFinanceira({
+    required this.grupo,
+    required this.referencia,
+    required this.motivo,
+    required this.esperado,
+    required this.registrado,
+  });
+
+  final String grupo;
+  final String referencia;
+  final String motivo;
+  final double esperado;
+  final double registrado;
 }
 
 class DisputaPesoAdminData {

@@ -4,6 +4,100 @@
 class InconsistenciasAdminRepoMixin:
     """Mixin do Dados para consolidar e atuar sobre pendências administrativas."""
 
+    def conciliar_financeiro(self) -> dict:
+        """Compara valores em centavos por titular e referência, sem alterar o livro."""
+        linhas = self.conn.execute("""
+            WITH movimentos AS (
+                SELECT usuario_id, saque_id,
+                       SUM(tipo = 'RESERVA_SAQUE') AS reservas,
+                       SUM(CASE WHEN tipo = 'RESERVA_SAQUE' THEN valor_centavos ELSE 0 END) AS reservado,
+                       SUM(tipo = 'SAQUE_PAGO') AS pagamentos,
+                       SUM(tipo = 'ESTORNO_SAQUE') AS estornos,
+                       SUM(CASE WHEN tipo != 'RESERVA_SAQUE' THEN valor_centavos ELSE 0 END) AS baixado
+                FROM lancamento_financeiro
+                WHERE tipo IN ('RESERVA_SAQUE', 'SAQUE_PAGO', 'ESTORNO_SAQUE')
+                GROUP BY usuario_id, saque_id
+            ), saques AS (
+                SELECT s.id, LOWER(s.status) AS estado,
+                       COALESCE(NULLIF(s.valor_centavos, 0), CAST(ROUND(s.valor * 100) AS INTEGER)) AS valor,
+                       m.*
+                FROM saque s LEFT JOIN movimentos m
+                    ON m.saque_id = s.id AND m.usuario_id = s.id_usuario
+            ), repasses AS (
+                SELECT usuario_id, solicitacao_id,
+                       SUM(tipo = 'CREDITO_PENDENTE') AS creditos,
+                       SUM(tipo = 'LIBERACAO_REPASSE') AS liberacoes,
+                       SUM(CASE WHEN status = 'pendente' THEN valor_centavos ELSE 0 END) AS credito,
+                       SUM(CASE WHEN tipo = 'LIBERACAO_REPASSE' THEN valor_centavos ELSE 0 END) AS liberado
+                FROM lancamento_financeiro
+                WHERE tipo IN ('CREDITO_PENDENTE', 'AJUSTE_OVERRIDE', 'LIBERACAO_REPASSE')
+                GROUP BY usuario_id, solicitacao_id
+            ), diferencas(grupo, referencia, motivo, esperado, registrado) AS (
+                SELECT 'reserva', id,
+                       CASE WHEN COALESCE(reservas, 0) = 0 THEN 'Saque sem reserva'
+                            WHEN reservas > 1 THEN 'Reserva duplicada'
+                            ELSE 'Valor da reserva divergente' END,
+                       valor, COALESCE(reservado, 0)
+                FROM saques
+                WHERE (COALESCE(reservas, 0) != 1 OR valor != reservado)
+                  AND (estado NOT IN ('cancelado', 'estornado') OR saque_id IS NOT NULL)
+                UNION ALL
+                SELECT 'reserva', id, 'Baixa incompatível com o estado do saque',
+                       CASE WHEN estado IN ('pago', 'concluido', 'estornado', 'cancelado')
+                            THEN valor ELSE 0 END, baixado
+                FROM saques
+                WHERE reservas = 1 AND valor = reservado AND (
+                    pagamentos != (estado IN ('pago', 'concluido'))
+                    OR estornos != (estado IN ('estornado', 'cancelado'))
+                    OR (pagamentos + estornos > 0 AND baixado != valor)
+                )
+                UNION ALL
+                SELECT 'reserva', m.saque_id, 'Lançamento sem saque correspondente',
+                       0, COALESCE(NULLIF(m.reservado, 0), m.baixado)
+                FROM movimentos m
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM saque s WHERE s.id = m.saque_id AND s.id_usuario = m.usuario_id
+                )
+                UNION ALL
+                SELECT 'repasse', solicitacao_id,
+                       CASE WHEN liberacoes > 1 THEN 'Repasse duplicado'
+                            WHEN creditos > 1 THEN 'Crédito duplicado'
+                            WHEN credito <= 0 THEN 'Repasse sem crédito correspondente'
+                            ELSE 'Valor do repasse divergente' END,
+                       credito, liberado
+                FROM repasses
+                WHERE creditos > 1 OR liberacoes > 1
+                   OR (liberacoes = 1 AND (credito <= 0 OR credito != liberado))
+                UNION ALL
+                SELECT 'historico', COALESCE(NULLIF(e.id_solicitacao, ''), e.id),
+                       'Entrega antiga sem lançamento financeiro',
+                       CAST(ROUND(e.valor * 100) AS INTEGER), 0
+                FROM entrega e
+                LEFT JOIN repasses r ON r.solicitacao_id = e.id_solicitacao AND r.usuario_id = e.id_usuario
+                WHERE LOWER(e.status) IN ('finalizado', 'pago', 'concluido') AND e.valor > 0
+                  AND r.solicitacao_id IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1 FROM transacao_pontos t
+                      WHERE t.usuario_id = e.id_usuario AND t.solicitacao_id = e.id_solicitacao
+                  )
+            )
+            SELECT *, COUNT(*) OVER () AS total
+            FROM diferencas
+            ORDER BY grupo = 'historico', ABS(esperado - registrado) DESC, grupo, referencia
+            LIMIT 50
+        """).fetchall()
+        return {
+            'total': linhas[0]['total'] if linhas else 0,
+            'itens': [
+                {
+                    'grupo': r['grupo'], 'referencia': r['referencia'] or '',
+                    'motivo': r['motivo'], 'valor_referencia': r['esperado'] / 100,
+                    'valor_registrado': r['registrado'] / 100,
+                }
+                for r in linhas
+            ],
+        }
+
     def buscar_central_inconsistencias(self) -> dict:
         disputas = [
             {
@@ -118,7 +212,9 @@ class InconsistenciasAdminRepoMixin:
             """).fetchall()
         ]
 
+        conciliacao = self.conciliar_financeiro()
         resumo = {
+            'divergencias_financeiras': conciliacao['total'],
             'disputas_peso': len(disputas),
             'saques_pendentes': len(saques_pendentes),
             'alertas_subfaturamento': len(alertas_sub),
@@ -130,10 +226,12 @@ class InconsistenciasAdminRepoMixin:
                 + len(alertas_sub)
                 + len(esgotados)
                 + len(mtr_rascunho)
+                + conciliacao['total']
             ),
         }
         return {
             'resumo': resumo,
+            'conciliacao_financeira': conciliacao,
             'disputas_peso': disputas,
             'saques_pendentes': saques_pendentes,
             'alertas_subfaturamento': alertas_sub,

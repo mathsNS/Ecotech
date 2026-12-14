@@ -14,6 +14,7 @@ import '../communication/widgets/communication_actions.dart';
 import '../company/widgets/company_states.dart';
 import 'admin_controller.dart';
 import 'widgets/admin_navigation.dart';
+import 'widgets/conciliacao_financeira_card.dart';
 
 class DespachoAdminScreen extends ConsumerWidget {
   const DespachoAdminScreen({super.key});
@@ -55,6 +56,10 @@ class DespachoAdminScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _ResumoGovernanca(dados.inconsistencias),
+                        if (dados.inconsistencias.conciliacao case final conciliacao?) ...[
+                          const SizedBox(height: 14),
+                          ConciliacaoFinanceiraCard(conciliacao),
+                        ],
                         if (dados.inconsistencias.saquesPendentes.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           _SaquesPendentesCard(
