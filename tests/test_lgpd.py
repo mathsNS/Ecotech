@@ -87,6 +87,10 @@ def test_lgpd_documentos_consentimento_e_anonimizacao_preservando_mtr(tmp_path, 
             UPDATE solicitacao_descarte SET latitude_coleta = -7, longitude_coleta = -39
             WHERE id = 'sol-lgpd-1'
         """)
+    db.atualizar_pontos_cidadao(uid, 310)
+    assert db.conn.execute(
+        "SELECT 1 FROM historico_pontos_base WHERE usuario_id = ?", (uid,)
+    ).fetchone()
     db.criar_token_reset_senha('maria.lgpd@teste.com')
 
     ok = client.post(
@@ -103,6 +107,9 @@ def test_lgpd_documentos_consentimento_e_anonimizacao_preservando_mtr(tmp_path, 
     # Dados pessoais anonimizados e solicitacao/MTR preservada
     u_row = db.buscar_usuario(uid)
     assert u_row['ativo'] == 0
+    assert not db.conn.execute(
+        "SELECT 1 FROM historico_pontos_base WHERE usuario_id = ?", (uid,)
+    ).fetchone()
     assert 'Maria' not in u_row['nome']
     assert u_row['email'].endswith('@ecotech.invalid')
     s_row = db.buscar_solicitacao('sol-lgpd-1')

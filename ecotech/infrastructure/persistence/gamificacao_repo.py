@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 class GamificacaoRepoMixin:
@@ -140,6 +140,41 @@ class GamificacaoRepoMixin:
             'pontos_ganhos': int(pontos_ganhos),
             'criado_em': agora,
         }
+
+    def evolucao_ecopoints(self, usuario_id: str):
+        """Reproduz a mesma base do saldo, sem somar duas vezes uma coleta."""
+        eventos = self.conn.execute("""
+            SELECT 'base' AS origem, pontos, criado_em, saldo_anterior, id AS ordem
+            FROM historico_pontos_base WHERE usuario_id = :usuario
+            UNION ALL
+            SELECT 'coleta', pontos, criado_em, 0, rowid
+            FROM transacao_pontos WHERE usuario_id = :usuario
+            UNION ALL
+            SELECT 'bonus', pontos_delta, criado_em, 0, rowid
+            FROM gamificacao_movimento WHERE usuario_id = :usuario AND pontos_delta > 0
+        """, {'usuario': usuario_id})
+        # A base antiga usa hora local. Os bônus e o histórico usam UTC.
+        ordenados = []
+        brasil = timezone(timedelta(hours=-3))
+        for evento in eventos:
+            try:
+                instante = datetime.fromisoformat(evento['criado_em'].replace('Z', '+00:00'))
+                local = instante.astimezone(brasil).replace(tzinfo=None)
+            except (ValueError, OverflowError, OSError):
+                local = datetime.min
+            ordenados.append((local, evento))
+        ordenados.sort(key=lambda item: (item[0], item[1]['ordem']))
+        base = coletas = bonus = 0
+        for instante, evento in ordenados:
+            if evento['origem'] == 'base':
+                base = evento['pontos']
+            elif evento['origem'] == 'coleta':
+                coletas += evento['pontos']
+            else:
+                bonus += evento['pontos']
+            sem_data = evento['saldo_anterior'] or instante == datetime.min
+            data = None if sem_data else instante.isoformat(timespec='seconds')
+            yield max(base, coletas) + bonus, data
 
     def saldos_ecopoints(self, usuario_id: str) -> tuple[int, int, int]:
         cidadao = self.buscar_cidadao(usuario_id)

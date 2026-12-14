@@ -28,7 +28,7 @@ def dados(tmp_path, monkeypatch):
 
 
 def test_banco_vazio_sobe_na_versao_atual(dados):
-    assert dados.buscar_versao_schema() == 28
+    assert dados.buscar_versao_schema() == 29
     aplicadas = dados.conn.execute(
         "SELECT versao, nome FROM schema_migration ORDER BY versao"
     ).fetchall()
@@ -61,6 +61,7 @@ def test_banco_vazio_sobe_na_versao_atual(dados):
         (26, 'raio_coleta_domiciliar'),
         (27, 'gamificacao'),
         (28, 'doacoes'),
+        (29, 'historico_pontos_base'),
     ]
 
 
@@ -70,7 +71,23 @@ def test_reexecutar_migrations_e_idempotente(dados):
     total = dados.conn.execute(
         "SELECT COUNT(*) FROM schema_migration"
     ).fetchone()[0]
-    assert total == 28
+    assert total == 29
+
+
+def test_pontos_legados_nao_recebem_data_ficticia_de_conquista(dados):
+    from ecotech.infrastructure.persistence.migrations.v029_historico_pontos_base import aplicar
+
+    dados.salvar_cidadao(Cidadao('cid', 'Ana', 'ana@example.org', '12345678909'))
+    dados.atualizar_pontos_cidadao('cid', 350)
+    with dados.conn:
+        dados.conn.execute("DELETE FROM historico_pontos_base WHERE usuario_id = 'cid'")
+        aplicar(dados.conn)
+        aplicar(dados.conn)
+    assert list(dados.evolucao_ecopoints('cid')) == [(350, None)]
+    with pytest.raises(ValueError), dados.transacao_imediata():
+        dados.conn.execute("UPDATE cidadao SET pontos = 700 WHERE id_usuario = 'cid'")
+        raise ValueError('Desfazer alteração')
+    assert list(dados.evolucao_ecopoints('cid')) == [(350, None)]
 
 
 def test_migration_cria_estruturas_de_elegibilidade(dados):
@@ -140,7 +157,7 @@ def test_colunas_legadas_sao_adicionadas_sem_ocultar_erros(tmp_path, monkeypatch
         row['name'] for row in repositorio.conn.execute("PRAGMA table_info(usuario)")
     }
     assert 'password_hash' in colunas
-    assert repositorio.buscar_versao_schema() == 28
+    assert repositorio.buscar_versao_schema() == 29
 
 
 def test_migration_adiciona_ano_de_fabricacao_ao_dispositivo(dados):

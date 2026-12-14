@@ -64,9 +64,34 @@ def test_resgates_concorrentes_preservam_saldo_tier_e_selo_unico(tmp_path, monke
     painel = client.get('/api/v1/gamificacao', headers=headers).get_json()
     assert painel['tier']['nome'] == 'Platina'
     assert painel['resumo']['saldo_ecopoints'] == 600
+    niveis = painel['tier']['niveis']
+    assert [n.get('pontos_ao_alcancar') for n in niveis] == [None, 300, 1500, 1500]
+    assert niveis[1]['alcancado_em'] <= niveis[3]['alcancado_em']
     carteira = client.get('/api/v1/carteira', headers=headers).get_json()
     assert carteira['saldo'] == 0
     assert carteira['ecopoints'] == 600
+
+
+def test_historico_niveis_usa_bonus_e_coletas_sem_somar_duas_bases(tmp_path, monkeypatch):
+    from ecotech.infrastructure.persistence.dados import Dados
+
+    app, _ = _criar_app(tmp_path, monkeypatch)
+    client = app.test_client()
+    headers = _login(client, 'cidadao', '12345678909', 'cidadao123')
+    db = Dados()
+    db.registrar_credito_coleta_ledger('user-1', 'coleta-x', 100, 30, agora='2026-03-02T11:45:00-03:00')
+    with db.conn:
+        db.conn.execute("""
+            INSERT INTO gamificacao_movimento(
+                id, usuario_id, tipo, referencia_id, pontos_delta, descricao, criado_em
+            ) VALUES ('m1', 'user-1', 'MISSAO_RESGATADA', 'r1', 300, 'Missão', '2026-03-03T22:00:00Z')
+        """)
+    painel = client.get('/api/v1/gamificacao', headers=headers).get_json()
+    niveis = painel['tier']['niveis']
+    assert niveis[1]['alcancado_em'] == '2026-03-02T11:45:00'
+    assert niveis[2]['alcancado_em'] == '2026-03-03T19:00:00'
+    assert niveis[2]['pontos_ao_alcancar'] == 610
+    assert not niveis[3]['alcancado']
 
 
 def test_gamificacao_painel_checkin_e_multiplicador_tier(tmp_path, monkeypatch):

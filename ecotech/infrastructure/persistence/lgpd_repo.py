@@ -126,6 +126,9 @@ class LgpdRepoMixin:
             self.conn.execute(
                 "DELETE FROM reset_senha_token WHERE usuario_id = ?", (usuario_id,)
             )
+            self.conn.execute(
+                "DELETE FROM historico_pontos_base WHERE usuario_id = ?", (usuario_id,)
+            )
             # Mascara contato pessoal em solicitacoes mantendo solicitacao e MTR intactos para auditoria PNRS
             self.conn.execute(
                 """

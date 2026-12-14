@@ -424,6 +424,15 @@ class ServicoGamificacao:
         data_ref = hoje or _data_hoje_local()
         saldo_ecopoints, acumulados, gastos = self._dados.saldos_ecopoints(usuario_id)
         tier = calcular_tier_gamificacao(acumulados)
+        metas = [n for n in tier['niveis'] if n['alcancado'] and n['minimo'] > 0]
+        if metas:
+            for pontos, instante in self._dados.evolucao_ecopoints(usuario_id):
+                while metas and pontos >= metas[0]['minimo']:
+                    nivel = metas.pop(0)
+                    nivel['alcancado_em'] = instante
+                    nivel['pontos_ao_alcancar'] = pontos if instante else None
+                if not metas:
+                    break
         multiplicador = float(tier['multiplicador'])
 
         solicitacoes = [
