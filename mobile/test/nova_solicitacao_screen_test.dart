@@ -1,5 +1,6 @@
 import 'package:ecotech_mobile/core/theme/app_theme.dart';
 import 'package:ecotech_mobile/core/api/api_exception.dart';
+import 'package:ecotech_mobile/core/utils/geo_utils.dart';
 import 'package:ecotech_mobile/features/citizen/nova_solicitacao_screen.dart';
 import 'package:ecotech_mobile/features/citizen/widgets/collection_fields.dart';
 import 'package:flutter/material.dart';
@@ -94,6 +95,7 @@ Future<void> pumpCollection(
       overrides: [
         solicitationDraftStorageProvider.overrideWithValue(storage),
         citizenRepositoryProvider.overrideWithValue(repo),
+        userLocationFetcherProvider.overrideWithValue(() async => null),
       ],
       child: MaterialApp.router(
         theme: AppTheme.light(),

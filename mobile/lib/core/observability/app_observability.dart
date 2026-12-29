@@ -53,11 +53,14 @@ class AppObservability {
 
   static SentryEvent? _filtrarEventoLgpd(SentryEvent event, Hint _) {
     final req = event.request;
-    if (req != null && req.headers.isNotEmpty) {
-      final headersLimpos = sanitizarMapaPii(
-        Map<String, dynamic>.from(req.headers),
-      ).map((k, v) => MapEntry(k, v.toString()));
-      event = event.copyWith(request: req.copyWith(headers: headersLimpos));
+    if (req != null) {
+      if (req.headers.isNotEmpty) {
+        final headersLimpos = sanitizarMapaPii(
+          Map<String, dynamic>.from(req.headers),
+        ).map((k, v) => MapEntry(k, v.toString()));
+        req.headers = headersLimpos;
+      }
+      req.cookies = null;
     }
     return event;
   }

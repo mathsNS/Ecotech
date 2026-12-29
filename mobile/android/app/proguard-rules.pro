@@ -22,3 +22,8 @@
 -keepattributes LineNumberTable,SourceFile
 -dontwarn io.sentry.**
 -keep class io.sentry.** { *; }
+
+# Play Core opcional referenciado pelo Flutter deferred components
+-dontwarn com.google.android.play.core.splitcompat.**
+-dontwarn com.google.android.play.core.splitinstall.**
+-dontwarn com.google.android.play.core.tasks.**

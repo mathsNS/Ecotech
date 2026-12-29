@@ -7,6 +7,13 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+if ([string]::IsNullOrWhiteSpace($env:JAVA_HOME)) {
+    $jbr = "C:\Program Files\Android\Android Studio\jbr"
+    if (Test-Path (Join-Path $jbr "bin\java.exe")) {
+        $env:JAVA_HOME = $jbr
+    }
+}
+
 if (-not $ApiBaseUrl.StartsWith("https://")) {
     throw "Build Google Play exige ApiBaseUrl com HTTPS (ex.: https://api.ecotech.com.br)."
 }
