@@ -20,6 +20,7 @@ from flask import Blueprint, Response, current_app, jsonify, request
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from ..application.agendamento import (
+    avaliar_status_funcionamento,
     categoria_aceita_no_ponto,
     normalizar_categorias_aceitas,
     normalizar_horario_funcionamento,
@@ -35,7 +36,13 @@ from ..application.elegibilidade import DemandaColeta
 from ..application.excecoes_operacionais import ServicoExcecoesOperacionais
 from ..application.factories import DispositivoFactory, MetodoTratamentoFactory
 from ..application.gamificacao import ServicoGamificacao
-from ..application.planos import buscar_plano, listar_planos, recursos_do_plano
+from ..application.planos import (
+    buscar_plano,
+    listar_planos,
+    nivel_destaque_plano,
+    recursos_do_plano,
+    selo_destaque_plano,
+)
 from ..domain.dispositivos import EstadoProduto
 from ..domain.estados import BuscandoEmpresa, Solicitado
 from ..domain.logistica import Coordenadas, JanelaAtendimento
@@ -1667,24 +1674,93 @@ def criar_blueprint_api_v1(
             })
         return jsonify({'usuario': perfil, 'resumo': resumo})
 
+    def _distancia_haversine_km(
+        lat1: float, lng1: float, lat2: float, lng2: float
+    ) -> float:
+        r = 6371.0
+        d_lat = math.radians(lat2 - lat1)
+        d_lng = math.radians(lng2 - lng1)
+        a = (
+            math.sin(d_lat / 2) ** 2
+            + math.cos(math.radians(lat1))
+            * math.cos(math.radians(lat2))
+            * math.sin(d_lng / 2) ** 2
+        )
+        return round(2 * r * math.asin(min(1.0, math.sqrt(a))), 2)
+
     @bp.route('/pontos-coleta', methods=['GET'])
     @requer_autenticacao_api
     def pontos_coleta_api():
-        pontos = []
+        lat_param = request.args.get('lat', type=float)
+        lng_param = request.args.get('lng', type=float)
+        raio_param = request.args.get('raio_km', type=float)
+        apenas_abertos = str(
+            request.args.get('apenas_abertos', '')
+        ).strip().lower() in ('1', 'true', 'sim')
+        tem_coords_usuario = (
+            lat_param is not None
+            and lng_param is not None
+            and -90.0 <= lat_param <= 90.0
+            and -180.0 <= lng_param <= 180.0
+        )
+        raio_ativo = (
+            raio_param
+            if (tem_coords_usuario and raio_param is not None and raio_param > 0)
+            else None
+        )
+
+        todos_pontos = []
+        avaliacoes_cache = {}
+        planos_cache = {}
+
         for ponto in servico_ponto.listar_pontos():
             if not ponto.ativo:
                 continue
             raw = dados.buscar_ponto_coleta(ponto.id)
-            empresa = (
-                dados.buscar_usuario(raw['id_empresa'])
-                if raw and raw['id_empresa'] else None
-            )
+            empresa_id = raw['id_empresa'] if raw and raw['id_empresa'] else None
+            empresa = dados.buscar_usuario(empresa_id) if empresa_id else None
+            if empresa_id:
+                if empresa_id not in planos_cache:
+                    planos_cache[empresa_id] = dados.buscar_plano_empresa(empresa_id)
+                if empresa_id not in avaliacoes_cache:
+                    avaliacoes_cache[empresa_id] = dados.resumo_avaliacoes_empresa(empresa_id)
+            plano_id = planos_cache.get(empresa_id, 'free')
+            aval = avaliacoes_cache.get(empresa_id, {'total': 0, 'media': 0.0})
             cfg_ponto = dados.buscar_config_ponto(ponto.id)
-            pontos.append({
+            status_h = avaliar_status_funcionamento(cfg_ponto['horario_funcionamento'])
+            tem_capacidade = (
+                ponto.capacidade_kg > 0
+                and ponto.ocupacao_atual_kg < ponto.capacidade_kg
+            )
+            aberto_agora = bool(status_h['aberto_agora'])
+            if not aberto_agora:
+                status_func = 'fechado'
+            elif not tem_capacidade:
+                status_func = 'lotado'
+            else:
+                status_func = 'aberto'
+
+            lat_p = float(raw['latitude']) if raw and raw['latitude'] is not None else float(ponto.latitude)
+            lng_p = float(raw['longitude']) if raw and raw['longitude'] is not None else float(ponto.longitude)
+            distancia_km = (
+                _distancia_haversine_km(lat_param, lng_param, lat_p, lng_p)
+                if tem_coords_usuario
+                else None
+            )
+
+            nivel_plano = nivel_destaque_plano(plano_id)
+            destaque_optin = bool(cfg_ponto.get('destaque_busca', True))
+            destaque_ativo = destaque_optin and nivel_plano > 0
+            destaque_nivel = nivel_plano if destaque_ativo else 0
+            destaque_selo = selo_destaque_plano(plano_id) if destaque_ativo else None
+
+            todos_pontos.append({
                 'id': ponto.id,
                 'nome': ponto.nome,
                 'empresa': empresa['nome'] if empresa else '',
                 'endereco': ponto.endereco,
+                'latitude': lat_p,
+                'longitude': lng_p,
                 'capacidade_kg': ponto.capacidade_kg,
                 'ocupacao_kg': ponto.ocupacao_atual_kg,
                 'disponibilidade_percentual': ponto.calcular_disponibilidade_percentual(),
@@ -1693,8 +1769,68 @@ def criar_blueprint_api_v1(
                     cfg_ponto['horario_funcionamento']
                 ),
                 'categorias_aceitas': cfg_ponto['categorias_aceitas'],
+                'aberto_agora': aberto_agora,
+                'status_funcionamento': status_func,
+                'status_texto': status_h['status_texto'],
+                'proximo_horario': status_h['proximo_horario'],
+                'distancia_km': distancia_km,
+                'plano_empresa': plano_id,
+                'destaque_busca': destaque_optin,
+                'destaque_ativo': destaque_ativo,
+                'destaque_nivel': destaque_nivel,
+                'destaque_selo': destaque_selo,
+                'nota_media': aval['media'],
+                'total_avaliacoes': aval['total'],
             })
-        return jsonify({'pontos': pontos})
+
+        total_geral = len(todos_pontos)
+        filtrados = todos_pontos
+        if raio_ativo is not None:
+            filtrados = [
+                p for p in filtrados
+                if p['distancia_km'] is not None and p['distancia_km'] <= raio_ativo
+            ]
+        total_fora_do_raio = total_geral - len(filtrados)
+        if apenas_abertos:
+            filtrados = [p for p in filtrados if p['aberto_agora']]
+
+        if tem_coords_usuario:
+            pontos_proximos = sorted(
+                filtrados,
+                key=lambda p: (
+                    not p['aberto_agora'],
+                    p['distancia_km'] if p['distancia_km'] is not None else 999999.0,
+                    -p['destaque_nivel'],
+                    p['nome'].lower(),
+                ),
+            )
+        else:
+            pontos_proximos = sorted(
+                filtrados,
+                key=lambda p: (
+                    not p['aberto_agora'],
+                    -p['destaque_nivel'],
+                ),
+            )
+
+        recomendados = sorted(
+            (p for p in filtrados if p['destaque_ativo']),
+            key=lambda p: (
+                not p['aberto_agora'],
+                -p['destaque_nivel'],
+                p['distancia_km'] if p['distancia_km'] is not None else 999999.0,
+                -p['nota_media'],
+                p['nome'].lower(),
+            ),
+        )
+
+        return jsonify({
+            'pontos': pontos_proximos,
+            'recomendados': recomendados,
+            'raio_km': raio_ativo,
+            'total_geral': total_geral,
+            'total_fora_do_raio': total_fora_do_raio,
+        })
 
     @bp.route('/cep/<cep>', methods=['GET'])
     @requer_autenticacao_api
@@ -1709,6 +1845,8 @@ def criar_blueprint_api_v1(
             'bairro': resultado.get('neighborhood') or resultado.get('bairro') or '',
             'cidade': resultado.get('city') or resultado.get('cidade') or '',
             'uf': resultado.get('state') or resultado.get('uf') or '',
+            'latitude': resultado.get('latitude'),
+            'longitude': resultado.get('longitude'),
             'coordenadas_aproximadas': bool(resultado.get('coordenadas_aproximadas', False)),
         })
 
@@ -2224,10 +2362,21 @@ def criar_blueprint_api_v1(
                 ),
             })
         cfg_ponto = dados.buscar_config_ponto(row['id'])
+        plano_id = (
+            dados.buscar_plano_empresa(row['id_empresa'])
+            if row['id_empresa'] else 'free'
+        )
+        nivel_plano = nivel_destaque_plano(plano_id)
+        permite_destaque = nivel_plano > 0
+        destaque_optin = bool(cfg_ponto.get('destaque_busca', True))
+        destaque_ativo = permite_destaque and destaque_optin
+        status_h = avaliar_status_funcionamento(cfg_ponto['horario_funcionamento'])
         return {
             'id': row['id'],
             'nome': row['nome'],
             'endereco': row['endereco'],
+            'latitude': row['latitude'],
+            'longitude': row['longitude'],
             'capacidade_kg': row['capacidade_kg'],
             'ocupacao_kg': row['ocupacao_atual_kg'],
             'ativa': bool(row['ativo']),
@@ -2236,6 +2385,15 @@ def criar_blueprint_api_v1(
                 cfg_ponto['horario_funcionamento']
             ),
             'categorias_aceitas': cfg_ponto['categorias_aceitas'],
+            'aberto_agora': status_h['aberto_agora'],
+            'status_funcionamento': status_h['status_funcionamento'],
+            'status_texto': status_h['status_texto'],
+            'plano_empresa': plano_id,
+            'permite_destaque': permite_destaque,
+            'destaque_busca': destaque_optin,
+            'destaque_ativo': destaque_ativo,
+            'destaque_nivel': nivel_plano if destaque_ativo else 0,
+            'destaque_selo': selo_destaque_plano(plano_id) if destaque_ativo else None,
             'solicitacoes': solicitacoes,
         }
 
@@ -2248,9 +2406,19 @@ def criar_blueprint_api_v1(
             normalizar_categorias_aceitas(payload.get('categorias_aceitas'))
             if 'categorias_aceitas' in payload else None
         )
-        if horarios is not None or categorias is not None:
+        destaque = (
+            bool(payload.get('destaque_busca'))
+            if 'destaque_busca' in payload else None
+        )
+        if destaque is True:
+            plano_emp = buscar_plano(dados.buscar_plano_empresa(empresa_id)) or {}
+            if not plano_emp.get('feature_flags', {}).get('destaque_mapa', False):
+                raise PermissionError(
+                    'Destaque no mapa e nas buscas esta disponivel nos planos Professional e Enterprise.'
+                )
+        if horarios is not None or categorias is not None or destaque is not None:
             dados.atualizar_config_ponto_empresa(
-                id_ponto, empresa_id, horarios, categorias
+                id_ponto, empresa_id, horarios, categorias, destaque
             )
 
     @bp.route('/empresa/pontos', methods=['GET', 'POST'])
@@ -2291,6 +2459,12 @@ def criar_blueprint_api_v1(
             return jsonify(_ponto_empresa_json(
                 dados.buscar_ponto_coleta(ponto.id)
             )), 201
+        except PermissionError as exc:
+            msg = str(exc)
+            corpo_erro = {'erro': msg}
+            if 'planos Professional e Enterprise' in msg:
+                corpo_erro['upgrade'] = True
+            return jsonify(corpo_erro), 403
         except (ValueError, TypeError) as exc:
             return jsonify({'erro': str(exc)}), 400
 
@@ -2350,7 +2524,11 @@ def criar_blueprint_api_v1(
                 dados.buscar_ponto_coleta(id_ponto)
             ))
         except PermissionError as exc:
-            return jsonify({'erro': str(exc)}), 403
+            msg = str(exc)
+            corpo_erro = {'erro': msg}
+            if 'planos Professional e Enterprise' in msg:
+                corpo_erro['upgrade'] = True
+            return jsonify(corpo_erro), 403
         except (ValueError, TypeError) as exc:
             return jsonify({'erro': str(exc)}), 400
 

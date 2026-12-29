@@ -10,6 +10,7 @@ PLANOS = (
         'preco_mensal': 0.0,
         'destaque': False,
         'limite_solicitacoes_mes': 30,
+        'prioridade_destaque_mapa': 0,
         'recursos': (
             'Até 30 solicitações por mês',
             'Notificações básicas',
@@ -28,6 +29,8 @@ PLANOS = (
             'relatorios_automaticos': False,
             'analytics_regional': False,
             'suporte_dedicado': False,
+            'destaque_mapa': False,
+            'topo_pesquisa': False,
         },
     },
     {
@@ -36,6 +39,7 @@ PLANOS = (
         'preco_mensal': 249.0,
         'destaque': True,
         'limite_solicitacoes_mes': None,
+        'prioridade_destaque_mapa': 1,
         'recursos': (
             'Solicitações ilimitadas',
             'Notificações avançadas',
@@ -44,6 +48,7 @@ PLANOS = (
             'Exportação CSV',
             'MTR profissional',
             'Dashboard ESG',
+            'Destaque no mapa e nas recomendações',
         ),
         'feature_flags': {
             'solicitacoes_ilimitadas': True,
@@ -58,6 +63,8 @@ PLANOS = (
             'relatorios_automaticos': False,
             'analytics_regional': False,
             'suporte_dedicado': False,
+            'destaque_mapa': True,
+            'topo_pesquisa': False,
         },
     },
     {
@@ -66,10 +73,12 @@ PLANOS = (
         'preco_mensal': 599.0,
         'destaque': False,
         'limite_solicitacoes_mes': None,
+        'prioridade_destaque_mapa': 2,
         'recursos': (
             'Tudo do Professional',
             'API de integração',
             'Múltiplos pontos de coleta',
+            'Prioridade máxima no topo das buscas e mapa',
             'Relatórios automáticos mensais',
             'Analytics regional',
             'Suporte dedicado com SLA',
@@ -87,6 +96,8 @@ PLANOS = (
             'relatorios_automaticos': True,
             'analytics_regional': True,
             'suporte_dedicado': True,
+            'destaque_mapa': True,
+            'topo_pesquisa': True,
         },
     },
 )
@@ -109,3 +120,19 @@ def recursos_do_plano(plano_id):
     """Retorna somente as flags efetivas do plano informado."""
     plano = buscar_plano(plano_id) or buscar_plano('free')
     return deepcopy(plano['feature_flags'])
+
+
+def nivel_destaque_plano(plano_id) -> int:
+    """Nivel de divulgacao/prioridade no mapa: Free=0, Professional=1, Enterprise=2."""
+    plano = buscar_plano(plano_id) or buscar_plano('free')
+    return int(plano.get('prioridade_destaque_mapa') or 0)
+
+
+def selo_destaque_plano(plano_id) -> str | None:
+    """Rotulo comercial discreto exibido nos pontos patrocinados/destacados."""
+    nivel = nivel_destaque_plano(plano_id)
+    if nivel >= 2:
+        return 'Destaque'
+    if nivel == 1:
+        return 'Recomendado'
+    return None

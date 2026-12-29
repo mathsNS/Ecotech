@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import datetime, time, timedelta, timezone
 from typing import Iterable, Optional
+
+FUSO_BRASIL = timezone(timedelta(hours=-3))
 
 DIAS_SEMANA_PT = (
     'Segunda',
@@ -134,6 +136,69 @@ def resumo_horario_funcionamento(horario_funcionamento: Optional[list[dict]]) ->
         for j in janelas
     ]
     return ' · '.join(partes)
+
+
+def avaliar_status_funcionamento(
+    horario_funcionamento: Optional[list[dict]],
+    agora: Optional[datetime] = None,
+) -> dict:
+    """Avalia se o ponto esta aberto agora (fuso Brasil UTC-3) e qual a proxima janela."""
+    if agora is None:
+        instante = datetime.now(FUSO_BRASIL)
+    elif agora.tzinfo is not None:
+        instante = agora.astimezone(FUSO_BRASIL)
+    else:
+        instante = agora
+
+    janelas = horario_funcionamento if horario_funcionamento else list(HORARIO_COMERCIAL_PADRAO)
+    dia_atual = instante.weekday()
+    hora_atual = instante.time()
+
+    do_dia = sorted(
+        (j for j in janelas if int(j['dia_semana']) == dia_atual),
+        key=lambda j: j['inicio'],
+    )
+    for j in do_dia:
+        abertura = _parse_hora(j['inicio'])
+        fechamento = _parse_hora(j['fim'])
+        if abertura <= hora_atual < fechamento:
+            return {
+                'aberto_agora': True,
+                'status_funcionamento': 'aberto',
+                'status_texto': f'Aberto agora · fecha às {j["fim"]}',
+                'proximo_horario': f'Fecha hoje às {j["fim"]}',
+            }
+
+    # Procura proxima abertura nos proximos 7 dias
+    for deslocamento in range(7):
+        dia_alvo = (dia_atual + deslocamento) % 7
+        candidatos = sorted(
+            (j for j in janelas if int(j['dia_semana']) == dia_alvo),
+            key=lambda j: j['inicio'],
+        )
+        for j in candidatos:
+            abertura = _parse_hora(j['inicio'])
+            if deslocamento == 0 and abertura <= hora_atual:
+                continue
+            if deslocamento == 0:
+                rotulo = f'hoje às {j["inicio"]}'
+            elif deslocamento == 1:
+                rotulo = f'amanhã às {j["inicio"]}'
+            else:
+                rotulo = f'{DIAS_SEMANA_PT[dia_alvo][:3]} às {j["inicio"]}'
+            return {
+                'aberto_agora': False,
+                'status_funcionamento': 'fechado',
+                'status_texto': f'Fechado no momento · abre {rotulo}',
+                'proximo_horario': f'Abre {rotulo}',
+            }
+
+    return {
+        'aberto_agora': False,
+        'status_funcionamento': 'fechado',
+        'status_texto': 'Fechado no momento',
+        'proximo_horario': None,
+    }
 
 
 class ServicoAgendamento:

@@ -14,6 +14,7 @@ class HorariosPontoRepoMixin:
         id_empresa: str,
         horario_funcionamento: list[dict] | None = None,
         categorias_aceitas: list[str] | None = None,
+        destaque_busca: bool | None = None,
     ) -> None:
         campos = []
         valores = []
@@ -23,6 +24,9 @@ class HorariosPontoRepoMixin:
         if categorias_aceitas is not None:
             campos.append("categorias_aceitas_json = ?")
             valores.append(json.dumps(categorias_aceitas))
+        if destaque_busca is not None:
+            campos.append("destaque_busca = ?")
+            valores.append(1 if destaque_busca else 0)
         if not campos:
             return
         valores.extend([id_ponto, id_empresa])
@@ -37,12 +41,16 @@ class HorariosPontoRepoMixin:
 
     def buscar_config_ponto(self, id_ponto: str) -> dict:
         row = self.conn.execute(
-            "SELECT horario_funcionamento_json, categorias_aceitas_json "
+            "SELECT horario_funcionamento_json, categorias_aceitas_json, destaque_busca "
             "FROM ponto_coleta WHERE id = ?",
             (id_ponto,),
         ).fetchone()
         if not row:
-            return {"horario_funcionamento": [], "categorias_aceitas": ["*"]}
+            return {
+                "horario_funcionamento": [],
+                "categorias_aceitas": ["*"],
+                "destaque_busca": True,
+            }
         try:
             horarios = (
                 json.loads(row["horario_funcionamento_json"])
@@ -59,7 +67,9 @@ class HorariosPontoRepoMixin:
             )
         except (ValueError, TypeError):
             categorias = ["*"]
+        destaque = True if row["destaque_busca"] is None else bool(row["destaque_busca"])
         return {
             "horario_funcionamento": horarios if isinstance(horarios, list) else [],
             "categorias_aceitas": categorias if isinstance(categorias, list) and categorias else ["*"],
+            "destaque_busca": destaque,
         }

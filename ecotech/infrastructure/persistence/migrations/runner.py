@@ -34,6 +34,7 @@ from .v029_historico_pontos_base import aplicar as aplicar_v029
 from .v030_storage_fotos import aplicar as aplicar_v030
 from .v031_push_tokens import aplicar as aplicar_v031
 from .v032_pagamentos_psp import aplicar as aplicar_v032
+from .v033_destaque_pontos_mapa import aplicar as aplicar_v033
 
 
 MIGRATIONS = (
@@ -69,6 +70,7 @@ MIGRATIONS = (
     (30, "storage_fotos", aplicar_v030),
     (31, "push_tokens", aplicar_v031),
     (32, "pagamentos_psp", aplicar_v032),
+    (33, "destaque_pontos_mapa", aplicar_v033),
 )
 
 
