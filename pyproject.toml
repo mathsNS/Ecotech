@@ -18,6 +18,7 @@ fpdf2 = "^2.8.0"
 pillow = ">=10.4,<14"
 segno = "^1.6.1"
 pyjwt = "^2.8.0"
+cryptography = ">=43.0"
 gunicorn = "^23.0.0"
 
 [tool.poetry.group.dev.dependencies]

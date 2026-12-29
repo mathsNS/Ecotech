@@ -2141,6 +2141,13 @@ def criar_blueprint_api_v1(
                 notificador_externo.notificar_coleta_confirmada(
                     u_cid['email'], solicitacao.id, peso_val
                 )
+            notificador_externo.notificar_usuario_push(
+                dados,
+                solicitacao.usuario.id,
+                'Coleta confirmada',
+                f'Entrega #{solicitacao.id[:8]} confirmada ({peso_val:.2f} kg).',
+                {'tipo': 'coleta_confirmada', 'solicitacao_id': solicitacao.id},
+            )
             return jsonify(res)
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
@@ -3486,6 +3493,14 @@ def criar_blueprint_api_v1(
                         float(s_row['valor'] or 0),
                         str(res.get('comprovante_protocolo') or ''),
                     )
+                if s_row:
+                    notificador_externo.notificar_usuario_push(
+                        dados,
+                        s_row['id_usuario'],
+                        'Saque Pix confirmado',
+                        f"Seu saque de R$ {float(s_row['valor'] or 0):.2f} foi pago!",
+                        {'tipo': 'saque_pago', 'saque_id': saque_id},
+                    )
             return jsonify(res)
         except LookupError as exc:
             return jsonify({'erro': str(exc)}), 404
@@ -3783,6 +3798,14 @@ def criar_blueprint_api_v1(
                         u_emp['email'],
                         solicitacao_id,
                         str(payload.get('motivo') or ''),
+                    )
+                if emp_id:
+                    notificador_externo.notificar_usuario_push(
+                        dados,
+                        emp_id,
+                        'Disputa de peso aberta',
+                        f'Operação #{solicitacao_id[:8]} pausada para análise de pesagem.',
+                        {'tipo': 'disputa_peso', 'solicitacao_id': solicitacao_id},
                     )
             return jsonify(res)
         except LookupError as exc:
@@ -4225,6 +4248,22 @@ def criar_blueprint_api_v1(
             'doacao': doacao,
             'repetido': bool(doacao.get('repetido')),
         }), 200
+
+    @bp.route('/dispositivos/push-token', methods=['POST', 'DELETE'])
+    @requer_autenticacao_api
+    def dispositivo_push_token_api():
+        payload = request.get_json(silent=True) or {}
+        uid = request.usuario_token['sub']
+        token = str(payload.get('token') or '').strip()
+        if request.method == 'DELETE':
+            removido = dados.desativar_push_token(uid, token)
+            return jsonify({'ok': True, 'removido': removido}), 200
+        plataforma = str(payload.get('plataforma') or 'android').strip().lower()
+        try:
+            registro = dados.registrar_push_token(uid, token, plataforma=plataforma)
+        except ValueError as exc:
+            return jsonify({'erro': str(exc)}), 400
+        return jsonify({'ok': True, 'dispositivo': registro}), 201
 
     return bp
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_providers.dart';
+import '../../core/notifications/push_notifications_service.dart';
 import '../../core/session/session_providers.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../data/models/usuario.dart';
@@ -19,12 +20,20 @@ class AuthController extends AsyncNotifier<Usuario?> {
   bool _expirandoSessao = false;
 
   @override
-  Future<Usuario?> build() {
+  Future<Usuario?> build() async {
     final subscription = ref.read(unauthorizedSignalProvider).stream.listen((_) {
       unawaited(expirarSessao());
     });
     ref.onDispose(subscription.cancel);
-    return ref.read(authRepositoryProvider).usuarioAtual();
+    final usuario = await ref.read(authRepositoryProvider).usuarioAtual();
+    if (usuario != null) {
+      unawaited(
+        ref
+            .read(pushNotificationsServiceProvider)
+            .sincronizarSessaoAutenticada(),
+      );
+    }
+    return usuario;
   }
 
   Future<void> reload() async {
@@ -54,6 +63,11 @@ class AuthController extends AsyncNotifier<Usuario?> {
     state = resultado;
     if (resultado.hasValue && resultado.value != null) {
       invalidarProvidersSessao(ref);
+      unawaited(
+        ref
+            .read(pushNotificationsServiceProvider)
+            .sincronizarSessaoAutenticada(),
+      );
     }
   }
 
@@ -85,10 +99,16 @@ class AuthController extends AsyncNotifier<Usuario?> {
     state = resultado;
     if (resultado.hasValue && resultado.value != null) {
       invalidarProvidersSessao(ref);
+      unawaited(
+        ref
+            .read(pushNotificationsServiceProvider)
+            .sincronizarSessaoAutenticada(),
+      );
     }
   }
 
   Future<void> logout() async {
+    await ref.read(pushNotificationsServiceProvider).limparSessao();
     await ref.read(authRepositoryProvider).logout();
     invalidarProvidersSessao(ref);
     state = const AsyncData(null);

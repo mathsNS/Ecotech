@@ -5,9 +5,15 @@ from html import escape
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import smtplib
+import time
+import urllib.error
+import urllib.parse
 import urllib.request
+
+import jwt
 
 logger = logging.getLogger(__name__)
 
@@ -258,17 +264,53 @@ class ServicoWhatsAppCloud:
 
 
 class ServicoPushFCM:
-    """Gancho estruturado de notificações push (FCM HTTP v1 / legado via env)."""
+    """Cliente Push Notifications Firebase Cloud Messaging (HTTP v1 OAuth2 + fallback legado)."""
 
-    def __init__(self, http_sender=None):
+    OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token'
+    FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging'
+
+    def __init__(self, http_sender=None, token_provider=None):
         self._http_sender = http_sender
+        self._token_provider = token_provider
+        self._cached_access_token: str | None = None
+        self._cached_token_exp: float = 0.0
+
+    @staticmethod
+    def _carregar_credenciais_v1() -> tuple[str, dict] | None:
+        raw_creds = os.environ.get('ECOTECH_FCM_CREDENTIALS_JSON', '').strip()
+        project_id = os.environ.get('ECOTECH_FCM_PROJECT_ID', '').strip()
+        if not raw_creds:
+            return None
+        try:
+            if raw_creds.startswith('{'):
+                info = json.loads(raw_creds)
+            else:
+                caminho = Path(raw_creds)
+                if not caminho.is_file():
+                    return None
+                info = json.loads(caminho.read_text(encoding='utf-8'))
+        except (OSError, json.JSONDecodeError) as exc:
+            logger.warning('Credenciais Firebase FCM invalidas: %s', exc)
+            return None
+        pid = project_id or str(info.get('project_id') or '').strip()
+        if not pid or not info.get('client_email') or not info.get('private_key'):
+            return None
+        return pid, info
+
+    @property
+    def modo(self) -> str:
+        if self._carregar_credenciais_v1() is not None:
+            return 'fcm_v1'
+        if (
+            os.environ.get('ECOTECH_FCM_ENDPOINT', '').strip()
+            and os.environ.get('ECOTECH_FCM_SERVER_KEY', '').strip()
+        ):
+            return 'fcm_legado'
+        return 'desabilitado'
 
     @property
     def configurado(self) -> bool:
-        return bool(
-            os.environ.get('ECOTECH_FCM_ENDPOINT', '').strip()
-            and os.environ.get('ECOTECH_FCM_SERVER_KEY', '').strip()
-        )
+        return self.modo != 'desabilitado'
 
     @staticmethod
     def montar_payload(
@@ -285,21 +327,117 @@ class ServicoPushFCM:
             },
         }
 
-    def enviar_push(
+    @staticmethod
+    def montar_payload_v1(
+        token_dispositivo: str,
+        titulo: str,
+        mensagem: str,
+        dados_extra: dict | None = None,
+    ) -> dict:
+        return {
+            'message': {
+                'token': token_dispositivo,
+                'notification': {'title': titulo, 'body': mensagem},
+                'data': {
+                    str(k): str(v) for k, v in (dados_extra or {}).items()
+                },
+                'android': {
+                    'priority': 'HIGH',
+                    'notification': {
+                        'channel_id': 'ecotech_operacoes',
+                        'color': '#1E6A43',
+                    },
+                },
+            }
+        }
+
+    def _obter_access_token_v1(self, info: dict) -> str:
+        agora = time.time()
+        if self._cached_access_token and agora < self._cached_token_exp - 60:
+            return self._cached_access_token
+        if self._token_provider is not None:
+            token, ttl = self._token_provider(info)
+            self._cached_access_token = token
+            self._cached_token_exp = agora + int(ttl or 3600)
+            return token
+
+        claims = {
+            'iss': info['client_email'],
+            'scope': self.FCM_SCOPE,
+            'aud': info.get('token_uri') or self.OAUTH_TOKEN_URL,
+            'iat': int(agora),
+            'exp': int(agora) + 3600,
+        }
+        assertion = jwt.encode(claims, info['private_key'], algorithm='RS256')
+        body = urllib.parse.urlencode({
+            'grant_type': 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion': assertion,
+        }).encode('utf-8')
+        req = urllib.request.Request(
+            info.get('token_uri') or self.OAUTH_TOKEN_URL,
+            data=body,
+            headers={'Content-Type': 'application/x-www-form-urlencoded'},
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            dados_tok = json.loads(resp.read().decode('utf-8'))
+        token = str(dados_tok.get('access_token') or '').strip()
+        if not token:
+            raise RuntimeError('Google OAuth2 nao retornou access_token para FCM v1')
+        ttl = int(dados_tok.get('expires_in') or 3600)
+        self._cached_access_token = token
+        self._cached_token_exp = agora + ttl
+        return token
+
+    def enviar_push_detalhado(
         self,
         token_dispositivo: str,
         titulo: str,
         mensagem: str,
         dados_extra: dict | None = None,
-    ) -> bool:
+    ) -> tuple[bool, bool]:
+        """Envia push e retorna (enviado, token_invalido_para_desativar)."""
         if not token_dispositivo or not self.configurado:
-            return False
+            return False, False
+
+        cred_v1 = self._carregar_credenciais_v1()
+        if cred_v1 is not None:
+            project_id, info = cred_v1
+            endpoint = f'https://fcm.googleapis.com/v1/projects/{project_id}/messages:send'
+            payload = self.montar_payload_v1(token_dispositivo, titulo, mensagem, dados_extra)
+            try:
+                access_token = self._obter_access_token_v1(info)
+                if self._http_sender is not None:
+                    res = self._http_sender(endpoint, access_token, payload)
+                    if res == 'UNREGISTERED':
+                        return False, True
+                    return bool(res), False
+                req = urllib.request.Request(
+                    endpoint,
+                    data=json.dumps(payload).encode('utf-8'),
+                    headers={
+                        'Content-Type': 'application/json',
+                        'Authorization': f'Bearer {access_token}',
+                    },
+                    method='POST',
+                )
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    return 200 <= resp.status < 300, False
+            except urllib.error.HTTPError as exc:
+                corpo = exc.read().decode('utf-8', errors='ignore') if exc.fp else ''
+                invalido = exc.code == 404 or 'UNREGISTERED' in corpo.upper()
+                logger.warning('Erro HTTP FCM v1 (%s): %s', exc.code, corpo[:200])
+                return False, invalido
+            except Exception as exc:  # pragma: no cover - fallback defensivo
+                logger.warning('Falha ao enviar push FCM v1: %s', exc)
+                return False, False
+
         endpoint = os.environ.get('ECOTECH_FCM_ENDPOINT', '').strip()
         chave = os.environ.get('ECOTECH_FCM_SERVER_KEY', '').strip()
         payload = self.montar_payload(token_dispositivo, titulo, mensagem, dados_extra)
         try:
             if self._http_sender is not None:
-                return bool(self._http_sender(endpoint, chave, payload))
+                return bool(self._http_sender(endpoint, chave, payload)), False
             req = urllib.request.Request(
                 endpoint,
                 data=json.dumps(payload).encode('utf-8'),
@@ -310,10 +448,20 @@ class ServicoPushFCM:
                 method='POST',
             )
             with urllib.request.urlopen(req, timeout=8) as resp:
-                return 200 <= resp.status < 300
+                return 200 <= resp.status < 300, False
         except Exception as exc:  # pragma: no cover - fallback defensivo
             logger.warning('Falha ao enviar push FCM: %s', exc)
-            return False
+            return False, False
+
+    def enviar_push(
+        self,
+        token_dispositivo: str,
+        titulo: str,
+        mensagem: str,
+        dados_extra: dict | None = None,
+    ) -> bool:
+        ok, _ = self.enviar_push_detalhado(token_dispositivo, titulo, mensagem, dados_extra)
+        return ok
 
 
 class DespachanteNotificacoesExternas:
@@ -333,8 +481,31 @@ class DespachanteNotificacoesExternas:
         return {
             'email': self.email.provedor,
             'whatsapp': self.whatsapp.configurado,
-            'push': self.push.configurado,
+            'push': self.push.modo,
         }
+
+    def notificar_usuario_push(
+        self,
+        dados,
+        usuario_id: str,
+        titulo: str,
+        mensagem: str,
+        dados_extra: dict | None = None,
+    ) -> int:
+        """Dispara push FCM para todos os dispositivos ativos do usuario e limpa tokens mortos."""
+        if not self.push.configurado or not hasattr(dados, 'listar_push_tokens_ativos'):
+            return 0
+        enviados = 0
+        for item in dados.listar_push_tokens_ativos(usuario_id):
+            token = item['token']
+            ok, invalido = self.push.enviar_push_detalhado(
+                token, titulo, mensagem, dados_extra
+            )
+            if ok:
+                enviados += 1
+            elif invalido and hasattr(dados, 'desativar_push_token_global'):
+                dados.desativar_push_token_global(token)
+        return enviados
 
     def notificar_recuperacao_senha(self, email_destino: str, token: str) -> bool:
         texto = (

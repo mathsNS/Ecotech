@@ -140,3 +140,84 @@ def test_whatsapp_cloud_api_normaliza_telefone_br_e_envia_texto_e_template(monke
     desp = DespachanteNotificacoesExternas(whatsapp_service=wa_on)
     status = desp.status_canais()
     assert status['whatsapp'] is True
+
+
+def test_fcm_http_v1_envia_com_oauth2_e_desativa_token_unregistered(tmp_path, monkeypatch):
+    import json
+    from ecotech.infrastructure.persistence.dados import Dados
+    from ecotech.infrastructure.web import criar_app
+
+    creds = {
+        'project_id': 'ecotech-app-prod',
+        'client_email': 'fcm@ecotech-app-prod.iam.gserviceaccount.com',
+        'private_key': '-----BEGIN PRIVATE KEY-----\nFAKE\n-----END PRIVATE KEY-----\n',
+    }
+    monkeypatch.setenv('ECOTECH_FCM_CREDENTIALS_JSON', json.dumps(creds))
+    monkeypatch.setenv('ECOTECH_DB_PATH', str(tmp_path / 'push.db'))
+    monkeypatch.setenv('ECOTECH_SEED_DEMO', 'true')
+    monkeypatch.setenv('ECOTECH_JWT_SECRET', 'segredo-jwt-push-fcm-v1-32-chars!!')
+
+    chamadas = []
+
+    def _fake_sender(endpoint, token, payload):
+        chamadas.append((endpoint, token, payload))
+        if payload['message']['token'] == 'tok_dispositivo_morto_001':
+            return 'UNREGISTERED'
+        return True
+
+    push = ServicoPushFCM(
+        http_sender=_fake_sender,
+        token_provider=lambda info: ('ya29.oauth_access_token_teste', 3600),
+    )
+    assert push.modo == 'fcm_v1'
+    desp = DespachanteNotificacoesExternas(push_service=push)
+    assert desp.status_canais()['push'] == 'fcm_v1'
+
+    app = criar_app()
+    app.config['TESTING'] = True
+    client = app.test_client()
+    r_login = client.post(
+        '/api/v1/auth/login',
+        json={'tipo': 'cidadao', 'credencial': '12345678909', 'senha': 'cidadao123'},
+    )
+    assert r_login.status_code == 200
+    hdr = {'Authorization': f"Bearer {r_login.get_json()['access_token']}"}
+    uid = r_login.get_json()['usuario']['id']
+
+    # Registra 2 tokens via API (1 ativo, 1 que respondera UNREGISTERED)
+    r1 = client.post(
+        '/api/v1/dispositivos/push-token',
+        headers=hdr,
+        json={'token': 'tok_dispositivo_ativo_001', 'plataforma': 'android'},
+    )
+    r2 = client.post(
+        '/api/v1/dispositivos/push-token',
+        headers=hdr,
+        json={'token': 'tok_dispositivo_morto_001', 'plataforma': 'android'},
+    )
+    assert r1.status_code == 201 and r2.status_code == 201
+
+    dados = Dados()
+    try:
+        enviados = desp.notificar_usuario_push(
+            dados, uid, 'Saque pago', 'Seu Pix chegou!', {'saque_id': 'sq1'}
+        )
+        assert enviados == 1
+        assert len(chamadas) == 2
+        assert chamadas[0][0] == 'https://fcm.googleapis.com/v1/projects/ecotech-app-prod/messages:send'
+        assert chamadas[0][1] == 'ya29.oauth_access_token_teste'
+        assert chamadas[0][2]['message']['android']['notification']['color'] == '#1E6A43'
+
+        # Token morto foi desativado automaticamente!
+        ativos = [t['token'] for t in dados.listar_push_tokens_ativos(uid)]
+        assert ativos == ['tok_dispositivo_ativo_001']
+    finally:
+        dados.conn.close()
+
+    # DELETE no logout desativa o token restante
+    r_del = client.delete(
+        '/api/v1/dispositivos/push-token',
+        headers=hdr,
+        json={'token': 'tok_dispositivo_ativo_001'},
+    )
+    assert r_del.status_code == 200 and r_del.get_json()['removido'] is True

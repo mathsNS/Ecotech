@@ -26,9 +26,10 @@ from .lgpd_repo import LgpdRepoMixin
 from .avaliacao_repo import AvaliacaoEmpresaRepoMixin
 from .doacao_repo import DoacaoRepoMixin
 from .gamificacao_repo import GamificacaoRepoMixin
+from .push_repo import PushTokenRepoMixin
 from .migrations import executar_migrations, versao_atual
 
-class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, CadastroOperacionalMtrRepoMixin, InconsistenciasAdminRepoMixin, LgpdRepoMixin, RepositorioBase):
+class Dados(PushTokenRepoMixin, DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, CadastroOperacionalMtrRepoMixin, InconsistenciasAdminRepoMixin, LgpdRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
     def __init__(self, storage: ArmazenamentoObjetos | None = None):
