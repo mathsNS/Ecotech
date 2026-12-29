@@ -1,7 +1,8 @@
 {
     "name": "EcoTech",
     "short_name": "EcoTech",
-    "start_url": ".",
+    "start_url": "/",
+    "scope": "/",
     "display": "standalone",
     "background_color": "#F5F7F5",
     "theme_color": "#1E6A43",
