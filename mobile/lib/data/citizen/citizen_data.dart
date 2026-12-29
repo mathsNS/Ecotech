@@ -12,9 +12,23 @@ class PontoColetaData {
     required this.capacidadeKg,
     required this.ocupacaoKg,
     required this.disponibilidadePercentual,
+    this.latitude,
+    this.longitude,
     this.horarioFuncionamento = const [],
     this.horarioResumo = 'Seg–Sex 08:00–18:00 · Sáb 08:00–12:00',
     this.categoriasAceitas = const ['*'],
+    this.abertoAgora = true,
+    this.statusFuncionamento = 'aberto',
+    this.statusTexto = '',
+    this.proximoHorario,
+    this.distanciaKm,
+    this.planoEmpresa = 'free',
+    this.destaqueBusca = false,
+    this.destaqueAtivo = false,
+    this.destaqueNivel = 0,
+    this.destaqueSelo,
+    this.notaMedia = 0,
+    this.totalAvaliacoes = 0,
   });
 
   factory PontoColetaData.fromJson(Map<String, dynamic> json) =>
@@ -23,6 +37,8 @@ class PontoColetaData {
         nome: json['nome'] as String? ?? '',
         empresa: json['empresa'] as String? ?? '',
         endereco: json['endereco'] as String? ?? '',
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
         capacidadeKg: _double(json['capacidade_kg']),
         ocupacaoKg: _double(json['ocupacao_kg']),
         disponibilidadePercentual: _double(json['disponibilidade_percentual']),
@@ -39,23 +55,83 @@ class PontoColetaData {
         categoriasAceitas: (json['categorias_aceitas'] as List? ?? const ['*'])
             .map((e) => e.toString())
             .toList(),
+        abertoAgora: json['aberto_agora'] == null
+            ? true
+            : json['aberto_agora'] == true,
+        statusFuncionamento:
+            json['status_funcionamento'] as String? ??
+            (json['aberto_agora'] == false ? 'fechado' : 'aberto'),
+        statusTexto: json['status_texto'] as String? ?? '',
+        proximoHorario: json['proximo_horario'] as String?,
+        distanciaKm: (json['distancia_km'] as num?)?.toDouble(),
+        planoEmpresa: json['plano_empresa'] as String? ?? 'free',
+        destaqueBusca: json['destaque_busca'] == true,
+        destaqueAtivo: json['destaque_ativo'] == true,
+        destaqueNivel: _int(json['destaque_nivel']),
+        destaqueSelo: json['destaque_selo'] as String?,
+        notaMedia: _double(json['nota_media']),
+        totalAvaliacoes: _int(json['total_avaliacoes']),
       );
 
   final String id;
   final String nome;
   final String empresa;
   final String endereco;
+  final double? latitude;
+  final double? longitude;
   final double capacidadeKg;
   final double ocupacaoKg;
   final double disponibilidadePercentual;
   final List<JanelaFuncionamento> horarioFuncionamento;
   final String horarioResumo;
   final List<String> categoriasAceitas;
+  final bool abertoAgora;
+  final String statusFuncionamento;
+  final String statusTexto;
+  final String? proximoHorario;
+  final double? distanciaKm;
+  final String planoEmpresa;
+  final bool destaqueBusca;
+  final bool destaqueAtivo;
+  final int destaqueNivel;
+  final String? destaqueSelo;
+  final double notaMedia;
+  final int totalAvaliacoes;
+
+  bool get temCoordenadas => latitude != null && longitude != null;
+  bool get fechadoAgora => !abertoAgora || statusFuncionamento == 'fechado';
 
   bool get aceitaEntrega =>
       capacidadeKg > 0 &&
       ocupacaoKg < capacidadeKg &&
       disponibilidadePercentual > 0;
+
+  PontoColetaData copyWithDistancia(double? km) => PontoColetaData(
+    id: id,
+    nome: nome,
+    empresa: empresa,
+    endereco: endereco,
+    latitude: latitude,
+    longitude: longitude,
+    capacidadeKg: capacidadeKg,
+    ocupacaoKg: ocupacaoKg,
+    disponibilidadePercentual: disponibilidadePercentual,
+    horarioFuncionamento: horarioFuncionamento,
+    horarioResumo: horarioResumo,
+    categoriasAceitas: categoriasAceitas,
+    abertoAgora: abertoAgora,
+    statusFuncionamento: statusFuncionamento,
+    statusTexto: statusTexto,
+    proximoHorario: proximoHorario,
+    distanciaKm: km,
+    planoEmpresa: planoEmpresa,
+    destaqueBusca: destaqueBusca,
+    destaqueAtivo: destaqueAtivo,
+    destaqueNivel: destaqueNivel,
+    destaqueSelo: destaqueSelo,
+    notaMedia: notaMedia,
+    totalAvaliacoes: totalAvaliacoes,
+  );
 }
 
 class SolicitacaoData {
@@ -416,6 +492,8 @@ class EnderecoCepData {
     required this.bairro,
     required this.cidade,
     required this.uf,
+    this.latitude,
+    this.longitude,
   });
 
   factory EnderecoCepData.fromJson(Map<String, dynamic> json) =>
@@ -425,6 +503,8 @@ class EnderecoCepData {
         bairro: json['bairro'] as String? ?? '',
         cidade: json['cidade'] as String? ?? '',
         uf: json['uf'] as String? ?? '',
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
       );
 
   final String cep;
@@ -432,4 +512,6 @@ class EnderecoCepData {
   final String bairro;
   final String cidade;
   final String uf;
+  final double? latitude;
+  final double? longitude;
 }

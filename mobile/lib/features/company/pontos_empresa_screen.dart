@@ -302,6 +302,8 @@ class _PontoCard extends ConsumerWidget {
                     )
                     .toList(),
         ),
+        const SizedBox(height: 8),
+        _DestaqueBuscaTile(ponto: ponto),
       ],
     ),
   );
@@ -325,6 +327,112 @@ class _PontoCard extends ConsumerWidget {
             error is ApiException
                 ? error.mensagem
                 : 'Não foi possível alterar.',
+          ),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+}
+
+class _DestaqueBuscaTile extends ConsumerWidget {
+  const _DestaqueBuscaTile({required this.ponto});
+  final PontoEmpresaData ponto;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isTopTier = ponto.planoEmpresa == 'enterprise';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: ponto.destaqueAtivo
+            ? (isTopTier ? AppColors.goldSoft : AppColors.secondary)
+            : AppColors.canvas,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: ponto.destaqueAtivo && isTopTier
+              ? AppColors.goldBorder
+              : AppColors.border,
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            ponto.permiteDestaque
+                ? (isTopTier ? Icons.star_rounded : Icons.verified_outlined)
+                : Icons.lock_outline,
+            size: 18,
+            color: ponto.destaqueAtivo && isTopTier
+                ? AppColors.goldText
+                : (ponto.permiteDestaque
+                      ? AppColors.primaryDark
+                      : AppColors.textLight),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ponto.permiteDestaque
+                      ? 'Destaque no mapa e nas buscas'
+                      : 'Destaque na primeira pesquisa',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  ponto.permiteDestaque
+                      ? (isTopTier
+                            ? 'Prioridade máxima no topo das recomendações (Enterprise).'
+                            : 'Aparece nas recomendações do mapa (Professional).')
+                      : 'Disponível nos planos Professional e Enterprise.',
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textLight,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (ponto.permiteDestaque)
+            Switch(
+              key: Key('destaque_switch_${ponto.id}'),
+              value: ponto.destaqueBusca,
+              onChanged: (value) => _alternarDestaque(context, ref, value),
+            )
+          else
+            TextButton(
+              onPressed: () => context.push('/empresa/planos'),
+              child: const Text('Ver planos'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _alternarDestaque(
+    BuildContext context,
+    WidgetRef ref,
+    bool destaque,
+  ) async {
+    try {
+      await ref
+          .read(companyRepositoryProvider)
+          .definirDestaquePonto(ponto.id, destaque);
+      if (!context.mounted) return;
+      ref.invalidate(pontosEmpresaProvider);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is ApiException
+                ? error.mensagem
+                : 'Não foi possível atualizar o destaque.',
           ),
           backgroundColor: AppColors.error,
         ),

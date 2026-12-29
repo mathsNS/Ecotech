@@ -29,6 +29,27 @@ class CitizenRepository {
         .toList();
   }
 
+  Future<List<PontoColetaData>> listarPontosProximos({
+    double? lat,
+    double? lng,
+    double? raioKm,
+  }) async {
+    final json = await _get(
+      '/api/v1/pontos-coleta',
+      query: {
+        if (lat != null && lng != null) 'lat': lat,
+        if (lat != null && lng != null) 'lng': lng,
+        if (raioKm != null && raioKm > 0) 'raio_km': raioKm,
+      },
+    );
+    return (json['pontos'] as List? ?? const [])
+        .map(
+          (item) =>
+              PontoColetaData.fromJson(Map<String, dynamic>.from(item as Map)),
+        )
+        .toList();
+  }
+
   Future<EnderecoCepData> consultarCep(String cep) async =>
       EnderecoCepData.fromJson(await _get('/api/v1/cep/$cep'));
 

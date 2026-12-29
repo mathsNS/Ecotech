@@ -43,6 +43,17 @@ class CompanyRepository {
         ),
       );
 
+  Future<PontoEmpresaData> definirDestaquePonto(
+    String id,
+    bool destaque,
+  ) async => PontoEmpresaData.fromJson(
+    await _request(
+      'PATCH',
+      '/api/v1/empresa/pontos/$id',
+      data: {'destaque_busca': destaque},
+    ),
+  );
+
   Future<void> confirmarEntrega(
     String pontoId,
     String solicitacaoId,

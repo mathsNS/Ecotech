@@ -53,6 +53,14 @@ class PontoEmpresaData {
     this.horarioFuncionamento = const [],
     this.horarioResumo = 'Seg–Sex 08:00–18:00 · Sáb 08:00–12:00',
     this.categoriasAceitas = const ['*'],
+    this.planoEmpresa = 'free',
+    this.permiteDestaque = false,
+    this.destaqueBusca = false,
+    this.destaqueAtivo = false,
+    this.destaqueNivel = 0,
+    this.destaqueSelo,
+    this.abertoAgora = true,
+    this.statusTexto = '',
   });
 
   factory PontoEmpresaData.fromJson(Map<String, dynamic> json) =>
@@ -76,6 +84,16 @@ class PontoEmpresaData {
         categoriasAceitas: (json['categorias_aceitas'] as List? ?? const ['*'])
             .map((e) => e.toString())
             .toList(),
+        planoEmpresa: json['plano_empresa'] as String? ?? 'free',
+        permiteDestaque: json['permite_destaque'] == true,
+        destaqueBusca: json['destaque_busca'] == true,
+        destaqueAtivo: json['destaque_ativo'] == true,
+        destaqueNivel: (json['destaque_nivel'] as num?)?.toInt() ?? 0,
+        destaqueSelo: json['destaque_selo'] as String?,
+        abertoAgora: json['aberto_agora'] == null
+            ? true
+            : json['aberto_agora'] == true,
+        statusTexto: json['status_texto'] as String? ?? '',
         solicitacoes: (json['solicitacoes'] as List? ?? const [])
             .map(
               (item) => EntregaPontoData.fromJson(
@@ -94,6 +112,14 @@ class PontoEmpresaData {
   final List<JanelaFuncionamento> horarioFuncionamento;
   final String horarioResumo;
   final List<String> categoriasAceitas;
+  final String planoEmpresa;
+  final bool permiteDestaque;
+  final bool destaqueBusca;
+  final bool destaqueAtivo;
+  final int destaqueNivel;
+  final String? destaqueSelo;
+  final bool abertoAgora;
+  final String statusTexto;
   final List<EntregaPontoData> solicitacoes;
 
   double get ocupacaoPercentual => capacidadeKg <= 0
