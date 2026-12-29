@@ -233,7 +233,7 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
           'Pontos próximos',
           maxLines: 2,
           softWrap: true,
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
         ),
         backgroundColor: AppColors.surfaceSubtle,
       ),
@@ -251,7 +251,6 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                 final query = _search.text.trim().toLowerCase();
                 final hasUserLoc = _userLocation != null;
 
-                // 1. Filtra por texto de busca
                 final byQuery = enriched
                     .where(
                       (p) => '${p.nome} ${p.empresa} ${p.endereco}'
@@ -260,7 +259,6 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                     )
                     .toList();
 
-                // 2. Filtra pelo raio selecionado (quando há localização do usuário)
                 final byRadius = (hasUserLoc && _radiusKm != null)
                     ? byQuery
                           .where(
@@ -272,12 +270,10 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                     : byQuery;
                 final foraDoRaio = byQuery.length - byRadius.length;
 
-                // 3. Filtra por "Abertos agora" se ativado
                 final filtered = _onlyOpen
                     ? byRadius.where((p) => !p.fechadoAgora).toList()
                     : byRadius;
 
-                // 4. Lista principal ordenada por PROXIMIDADE (abertos primeiro -> mais próximos)
                 final proximos = [...filtered]
                   ..sort((a, b) {
                     if (a.fechadoAgora != b.fechadoAgora) {
@@ -296,7 +292,6 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                     return a.nome.toLowerCase().compareTo(b.nome.toLowerCase());
                   });
 
-                // 5. Recomendações priorizadas pelo PLANO (Enterprise > Professional) dentro do raio
                 final recomendados = filtered
                     .where((p) => p.destaqueAtivo)
                     .toList()
@@ -327,14 +322,14 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                   },
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 640),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            // Barra de localização (GPS / CEP)
+                            // Barra compacta de localização (GPS / CEP)
                             _LocationBar(
                               location: _userLocation,
                               locating: _locatingGps,
@@ -345,9 +340,9 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                                   ? null
                                   : () => setState(() => _userLocation = null),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
 
-                            // Mapa interativo gratuito (OpenStreetMap / CARTO)
+                            // Mapa interativo gratuito (OpenStreetMap)
                             if (hasGeoPoints) ...[
                               PontosMapView(
                                 key: _mapKey,
@@ -359,67 +354,67 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                                 onRequestGps: () => _carregarGps(silent: false),
                                 onPinTap: _openDetails,
                               ),
-                              const SizedBox(height: 14),
+                              const SizedBox(height: 12),
                             ],
 
-                            // Campo de busca
+                            // Busca minimalista estilo shadcn
                             TextField(
                               controller: _search,
                               onChanged: (_) => setState(() {}),
                               decoration: InputDecoration(
                                 hintText: 'Buscar por nome ou bairro',
-                                prefixIcon: const Icon(Icons.search),
+                                prefixIcon: const Icon(
+                                  LucideIcons.search,
+                                  size: 18,
+                                  color: AppColors.textLight,
+                                ),
                                 suffixIcon: query.isEmpty
                                     ? null
                                     : IconButton(
                                         tooltip: 'Limpar busca',
-                                        icon: const Icon(Icons.close),
+                                        icon: const Icon(LucideIcons.x, size: 17),
                                         onPressed: () =>
                                             setState(_search.clear),
                                       ),
                               ),
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
 
-                            // Chips de raio e filtro "Abertos agora"
+                            // Filtros compactos de raio e aberto agora
                             Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                              spacing: 6,
+                              runSpacing: 6,
                               children: [
                                 if (hasUserLoc)
                                   for (final r in _radiusOptions)
-                                    ChoiceChip(
-                                      label: Text(
-                                        r == null ? 'Todos' : '${r.toInt()} km',
-                                      ),
+                                    _ShadcnFilterPill(
+                                      label: r == null
+                                          ? 'Todos'
+                                          : '${r.toInt()} km',
                                       selected: _radiusKm == r,
-                                      onSelected: (_) =>
+                                      onTap: () =>
                                           setState(() => _radiusKm = r),
                                     ),
-                                FilterChip(
-                                  label: const Text(
-                                    'Abertos',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                _ShadcnFilterPill(
+                                  label: 'Abertos',
                                   selected: _onlyOpen,
-                                  onSelected: (v) =>
-                                      setState(() => _onlyOpen = v),
+                                  leadingDot: true,
+                                  onTap: () =>
+                                      setState(() => _onlyOpen = !_onlyOpen),
                                 ),
                               ],
                             ),
 
-                            // Aviso inteligente se houver pontos fora do raio atual
                             if (foraDoRaio > 0) ...[
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 10),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
+                                  horizontal: 12,
+                                  vertical: 9,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.secondary,
-                                  borderRadius: BorderRadius.circular(14),
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(12),
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: Wrap(
@@ -430,21 +425,21 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                                   children: [
                                     Text(
                                       proximos.isEmpty
-                                          ? 'Nenhum ponto dentro de ${_radiusKm?.toInt()} km ($foraDoRaio mais distante${foraDoRaio == 1 ? '' : 's'}).'
+                                          ? 'Nenhum ponto em ${_radiusKm?.toInt()} km ($foraDoRaio mais distante${foraDoRaio == 1 ? '' : 's'}).'
                                           : '+$foraDoRaio ponto${foraDoRaio == 1 ? '' : 's'} fora do raio de ${_radiusKm?.toInt()} km.',
                                       style: const TextStyle(
                                         fontSize: 12.5,
-                                        color: AppColors.primaryDark,
-                                        fontWeight: FontWeight.w600,
+                                        color: AppColors.textDark,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                     TextButton(
                                       style: TextButton.styleFrom(
                                         padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
+                                          horizontal: 8,
                                           vertical: 4,
                                         ),
-                                        minimumSize: const Size(0, 30),
+                                        minimumSize: const Size(0, 28),
                                         tapTargetSize:
                                             MaterialTapTargetSize.shrinkWrap,
                                       ),
@@ -457,9 +452,9 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                               ),
                             ],
 
-                            // Seção 1: Recomendações por plano (logo abaixo do mapa)
+                            // Seção 1: Recomendações por plano
                             if (recomendados.isNotEmpty) ...[
-                              const SizedBox(height: 20),
+                              const SizedBox(height: 18),
                               PontoRecommendationStrip(
                                 points: recomendados,
                                 selectedPointId: _focusedPointId,
@@ -467,9 +462,9 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                               ),
                             ],
 
-                            const SizedBox(height: 22),
+                            const SizedBox(height: 20),
 
-                            // Seção 2: Todos os pontos por ordem de proximidade
+                            // Seção 2: Mais próximos
                             Wrap(
                               spacing: 8,
                               runSpacing: 4,
@@ -480,7 +475,12 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                                   hasUserLoc
                                       ? 'Mais próximos de você (${proximos.length})'
                                       : 'Pontos de coleta (${proximos.length})',
-                                  style: Theme.of(context).textTheme.titleMedium,
+                                  style: const TextStyle(
+                                    fontSize: 15.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textDark,
+                                    letterSpacing: -0.2,
+                                  ),
                                 ),
                                 if (hasUserLoc)
                                   Text(
@@ -490,12 +490,12 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                                     style: const TextStyle(
                                       fontSize: 12,
                                       color: AppColors.textLight,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
 
                             if (proximos.isEmpty)
                               CitizenEmpty(
@@ -517,7 +517,7 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
                               OutlinedButton.icon(
                                 onPressed: () =>
                                     context.push('/solicitacoes/nova'),
-                                icon: const Icon(Icons.home_outlined),
+                                icon: const Icon(LucideIcons.house, size: 16),
                                 label: const Text(
                                   'Prefere que busquem em casa? Agendar coleta',
                                   textAlign: TextAlign.center,
@@ -536,6 +536,67 @@ class _PontosScreenState extends ConsumerState<PontosScreen> {
     );
     return widget.selectionMode ? scaffold : AppBackScope(child: scaffold);
   }
+}
+
+class _ShadcnFilterPill extends StatelessWidget {
+  const _ShadcnFilterPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.leadingDot = false,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool leadingDot;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: selected ? AppColors.textDark : AppColors.background,
+    borderRadius: BorderRadius.circular(10),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: selected ? AppColors.textDark : AppColors.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (leadingDot) ...[
+              Container(
+                width: 6.5,
+                height: 6.5,
+                decoration: BoxDecoration(
+                  color: selected ? AppColors.success : AppColors.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? Colors.white : AppColors.textDark,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _LocationBar extends StatelessWidget {
@@ -557,10 +618,10 @@ class _LocationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     decoration: BoxDecoration(
       color: AppColors.background,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(12),
       border: Border.all(color: AppColors.border),
     ),
     child: Column(
@@ -569,8 +630,8 @@ class _LocationBar extends StatelessWidget {
         Row(
           children: [
             Icon(
-              location != null ? LucideIcons.navigation : LucideIcons.mapPin,
-              size: 16,
+              location != null ? LucideIcons.locateFixed : LucideIcons.mapPin,
+              size: 15,
               color: location != null
                   ? AppColors.primary
                   : AppColors.textLight,
@@ -579,12 +640,12 @@ class _LocationBar extends StatelessWidget {
             Expanded(
               child: Text(
                 locating
-                    ? 'Obtendo sua localização...'
+                    ? 'Obtendo localização...'
                     : (location?.rotulo ??
                           (gpsTried
-                              ? 'Localização não ativada'
-                              : 'Ative o GPS para ordenar por distância')),
-                maxLines: 2,
+                              ? 'Definir localização'
+                              : 'Localização atual')),
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 13,
@@ -597,37 +658,43 @@ class _LocationBar extends StatelessWidget {
               IconButton(
                 tooltip: 'Remover localização',
                 visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                 padding: EdgeInsets.zero,
                 onPressed: onClearLocation,
-                icon: const Icon(Icons.close, size: 16),
+                icon: const Icon(LucideIcons.x, size: 15),
               ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         Wrap(
-          spacing: 8,
-          runSpacing: 4,
+          spacing: 4,
+          runSpacing: 2,
           children: [
             TextButton.icon(
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                minimumSize: const Size(0, 28),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: locating ? null : onRequestGps,
-              icon: const Icon(Icons.my_location, size: 14),
-              label: Text(location?.origem == 'gps' ? 'Atualizar GPS' : 'Usar GPS'),
+              icon: const Icon(LucideIcons.locateFixed, size: 13),
+              label: Text(
+                location?.origem == 'gps' ? 'Atualizar GPS' : 'Usar GPS',
+                style: const TextStyle(fontSize: 12.5),
+              ),
             ),
             TextButton.icon(
               style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                minimumSize: const Size(0, 30),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                minimumSize: const Size(0, 28),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               onPressed: onPickCep,
               icon: const Icon(LucideIcons.search, size: 13),
-              label: const Text('Informar CEP'),
+              label: const Text(
+                'Informar CEP',
+                style: TextStyle(fontSize: 12.5),
+              ),
             ),
           ],
         ),

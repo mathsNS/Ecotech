@@ -5,7 +5,6 @@ import 'package:latlong2/latlong.dart' hide Path;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/geo_utils.dart';
 import '../../../data/citizen/citizen_data.dart';
 
@@ -132,7 +131,7 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
     final geoPoints = _geoPoints;
     final userLoc = widget.userLocation;
 
-    // Desenha pontos fechados por baixo, abertos no meio, destacados e selecionado no topo.
+    // Pontos fechados abaixo, abertos no meio, destacados e selecionado no topo.
     final orderedPins = [...geoPoints]
       ..sort((a, b) {
         int weight(PontoColetaData p) {
@@ -145,17 +144,16 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
         return weight(a).compareTo(weight(b));
       });
 
-    final mapHeight = _expanded ? 440.0 : 300.0;
+    final mapHeight = _expanded ? 450.0 : 310.0;
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
       height: mapHeight,
       decoration: BoxDecoration(
-        color: const Color(0xFFE9EFEA),
-        borderRadius: BorderRadius.circular(22),
+        color: const Color(0xFFEBEFEA),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: AppColors.border),
-        boxShadow: AppShadows.card,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -195,9 +193,9 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
                       point: LatLng(userLoc.latitude, userLoc.longitude),
                       radius: widget.radiusKm! * 1000,
                       useRadiusInMeter: true,
-                      color: AppColors.primary.withValues(alpha: 0.08),
-                      borderColor: AppColors.primary.withValues(alpha: 0.35),
-                      borderStrokeWidth: 1.5,
+                      color: AppColors.primary.withValues(alpha: 0.07),
+                      borderColor: AppColors.primary.withValues(alpha: 0.30),
+                      borderStrokeWidth: 1.2,
                     ),
                   ],
                 ),
@@ -206,15 +204,15 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
                   if (userLoc != null)
                     Marker(
                       point: LatLng(userLoc.latitude, userLoc.longitude),
-                      width: 34,
-                      height: 34,
+                      width: 28,
+                      height: 28,
                       child: const _UserLocationPin(),
                     ),
                   for (final point in orderedPins)
                     Marker(
                       point: LatLng(point.latitude!, point.longitude!),
-                      width: point.id == widget.selectedPointId ? 54 : 46,
-                      height: point.id == widget.selectedPointId ? 58 : 48,
+                      width: point.id == widget.selectedPointId ? 40 : 34,
+                      height: point.id == widget.selectedPointId ? 48 : 42,
                       alignment: Alignment.topCenter,
                       child: _CollectionPointPin(
                         key: Key('map_pin_${point.id}'),
@@ -231,23 +229,23 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
             ],
           ),
 
-          // Controles flutuantes de zoom, GPS e enquadramento
+          // Controles minimalistas estilo shadcn/Lucide
           Positioned(
-            top: 12,
-            right: 12,
+            top: 10,
+            right: 10,
             child: Column(
               children: [
                 _MapControlGroup(
                   children: [
                     _MapControlButton(
                       tooltip: 'Aproximar mapa',
-                      icon: Icons.add,
+                      icon: LucideIcons.plus,
                       onPressed: () => _zoomBy(1.2),
                     ),
                     const Divider(height: 1, thickness: 1, color: AppColors.divider),
                     _MapControlButton(
                       tooltip: 'Afastar mapa',
-                      icon: Icons.remove,
+                      icon: LucideIcons.minus,
                       onPressed: () => _zoomBy(-1.2),
                     ),
                   ],
@@ -259,9 +257,7 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
                       tooltip: userLoc == null
                           ? 'Usar minha localização'
                           : 'Centralizar em mim',
-                      icon: widget.locatingGps
-                          ? Icons.gps_not_fixed
-                          : Icons.my_location,
+                      icon: LucideIcons.locateFixed,
                       color: userLoc != null
                           ? const Color(0xFF2563EB)
                           : AppColors.textDark,
@@ -270,15 +266,15 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
                     const Divider(height: 1, thickness: 1, color: AppColors.divider),
                     _MapControlButton(
                       tooltip: 'Ver todos os pontos',
-                      icon: Icons.fit_screen_outlined,
+                      icon: LucideIcons.scan,
                       onPressed: fitAll,
                     ),
                     const Divider(height: 1, thickness: 1, color: AppColors.divider),
                     _MapControlButton(
                       tooltip: _expanded ? 'Reduzir mapa' : 'Expandir mapa',
                       icon: _expanded
-                          ? Icons.close_fullscreen
-                          : Icons.open_in_full,
+                          ? LucideIcons.minimize2
+                          : LucideIcons.maximize2,
                       onPressed: () => setState(() => _expanded = !_expanded),
                     ),
                   ],
@@ -287,51 +283,44 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
             ),
           ),
 
-          // Legenda limpa no canto inferior esquerdo
+          // Legenda discreta
           Positioned(
-            left: 12,
-            bottom: 12,
+            left: 10,
+            bottom: 10,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(12),
+                color: Colors.white.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.border),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _LegendDot(
-                    color: AppColors.primary,
-                    label: 'Destaque',
-                  ),
-                  SizedBox(width: 10),
-                  _LegendDot(
-                    color: Colors.white,
-                    borderColor: AppColors.primary,
-                    label: 'Aberto',
-                  ),
-                  SizedBox(width: 10),
-                  _LegendDot(color: Color(0xFFB7C0BA), label: 'Fechado'),
+                  _LegendDot(color: AppColors.primaryDark, label: 'Destaque'),
+                  SizedBox(width: 9),
+                  _LegendDot(color: AppColors.primaryLight, label: 'Aberto'),
+                  SizedBox(width: 9),
+                  _LegendDot(color: Color(0xFF9CA3AF), label: 'Fechado'),
                 ],
               ),
             ),
           ),
 
-          // Atribuição discreta OSM / CARTO
+          // Atribuição OSM discreta
           Positioned(
-            right: 10,
+            right: 8,
             bottom: 6,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.8),
+                color: Colors.white.withValues(alpha: 0.78),
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text(
                 '© OpenStreetMap',
                 style: TextStyle(
-                  fontSize: 9.5,
+                  fontSize: 9,
                   color: AppColors.textLight,
                   fontWeight: FontWeight.w500,
                 ),
@@ -350,27 +339,19 @@ class _UserLocationPin extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Container(
-      width: 28,
-      height: 28,
+      width: 24,
+      height: 24,
       decoration: BoxDecoration(
-        color: const Color(0xFF2563EB).withValues(alpha: 0.2),
+        color: const Color(0xFF2563EB).withValues(alpha: 0.18),
         shape: BoxShape.circle,
       ),
       child: Center(
         child: Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
+          width: 11,
+          height: 11,
+          decoration: const BoxDecoration(
+            color: Color(0xFF2563EB),
             shape: BoxShape.circle,
-            border: Border.all(color: Colors.white, width: 2.5),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x332563EB),
-                blurRadius: 6,
-                offset: Offset(0, 2),
-              ),
-            ],
           ),
         ),
       ),
@@ -378,6 +359,7 @@ class _UserLocationPin extends StatelessWidget {
   );
 }
 
+/// Pino minimalista puro (estilo shadcn/Lucide), sem borda externa.
 class _CollectionPointPin extends StatelessWidget {
   const _CollectionPointPin({
     required this.point,
@@ -394,79 +376,38 @@ class _CollectionPointPin extends StatelessWidget {
   Widget build(BuildContext context) {
     final closed = point.fechadoAgora;
     final featured = !closed && point.destaqueAtivo;
-    final isTopTier = featured && point.destaqueNivel >= 2;
 
-    final fillColor = closed
-        ? const Color(0xFFE5E9E6)
-        : (featured
-              ? (isTopTier ? AppColors.primaryDark : AppColors.primary)
-              : Colors.white);
-    final borderColor = closed
-        ? Colors.white
-        : (featured ? Colors.white : AppColors.primary);
-    final iconColor = closed
-        ? const Color(0xFF7B857F)
-        : (featured ? Colors.white : AppColors.primary);
-    final tailColor = closed
-        ? const Color(0xFFB8C0BB)
-        : (featured ? fillColor : AppColors.primary);
-    final size = selected ? 40.0 : (featured ? 36.0 : 32.0);
+    final pinColor = closed
+        ? const Color(0xFF9CA3AF)
+        : (featured ? AppColors.primaryDark : AppColors.primaryLight);
+    final width = selected ? 34.0 : (featured ? 30.0 : 26.0);
+    final height = selected ? 44.0 : (featured ? 39.0 : 34.0);
 
     return Semantics(
       button: true,
       label:
           '${point.nome}, ${closed ? 'fechado no momento' : 'aberto agora'}',
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Opacity(
-          opacity: closed ? 0.82 : 1.0,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  color: fillColor,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: borderColor,
-                    width: selected ? 2.8 : 2.2,
-                  ),
-                  boxShadow: [
-                    if (featured || selected)
-                      BoxShadow(
-                        color: AppColors.primary.withValues(
-                          alpha: selected ? 0.28 : 0.18,
-                        ),
-                        blurRadius: selected ? 12 : 8,
-                        spreadRadius: selected ? 2 : 1,
-                        offset: const Offset(0, 2),
-                      )
-                    else
-                      BoxShadow(
-                        color: Colors.black.withValues(
-                          alpha: closed ? 0.12 : 0.16,
-                        ),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                  ],
-                ),
-                child: Icon(
-                  closed
-                      ? LucideIcons.clock
-                      : (featured ? LucideIcons.store : LucideIcons.mapPin),
-                  size: selected ? 18 : 16,
-                  color: iconColor,
+          opacity: closed ? 0.80 : 1.0,
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: AnimatedScale(
+              duration: const Duration(milliseconds: 140),
+              scale: selected ? 1.08 : 1.0,
+              alignment: Alignment.bottomCenter,
+              child: CustomPaint(
+                size: Size(width, height),
+                painter: _MinimalMapPinPainter(
+                  color: pinColor,
+                  closed: closed,
+                  featured: featured,
+                  selected: selected,
                 ),
               ),
-              CustomPaint(
-                size: const Size(10, 6),
-                painter: _PinTailPainter(color: tailColor),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -474,23 +415,93 @@ class _CollectionPointPin extends StatelessWidget {
   }
 }
 
-class _PinTailPainter extends CustomPainter {
-  const _PinTailPainter({required this.color});
+class _MinimalMapPinPainter extends CustomPainter {
+  const _MinimalMapPinPainter({
+    required this.color,
+    required this.closed,
+    required this.featured,
+    required this.selected,
+  });
+
   final Color color;
+  final bool closed;
+  final bool featured;
+  final bool selected;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final r = size.width * 0.44;
+    final cy = r + 1.5;
+    final tipY = size.height - 3.5;
+
+    // Sombra suave no ponto de contato no mapa
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, size.height - 2),
+        width: size.width * (selected ? 0.52 : 0.42),
+        height: 4.2,
+      ),
+      Paint()
+        ..color = Colors.black.withValues(alpha: closed ? 0.14 : 0.22)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.2),
+    );
+
+    // Silhueta pura de pino (gota limpa, sem borda)
     final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width / 2, size.height)
-      ..lineTo(size.width, 0)
+      ..moveTo(cx, tipY)
+      ..cubicTo(
+        cx - r * 0.92,
+        cy + r * 0.92,
+        cx - r,
+        cy + r * 0.30,
+        cx - r,
+        cy,
+      )
+      ..arcToPoint(
+        Offset(cx + r, cy),
+        radius: Radius.circular(r),
+        clockwise: true,
+      )
+      ..cubicTo(
+        cx + r,
+        cy + r * 0.30,
+        cx + r * 0.92,
+        cy + r * 0.92,
+        cx,
+        tipY,
+      )
       ..close();
+
     canvas.drawPath(path, Paint()..color = color);
+
+    // Centro limpo minimalista (círculo branco ou traço de fechado)
+    if (closed) {
+      final slashPaint = Paint()
+        ..color = Colors.white.withValues(alpha: 0.92)
+        ..strokeWidth = 2.0
+        ..strokeCap = StrokeCap.round;
+      final d = r * 0.36;
+      canvas.drawLine(
+        Offset(cx - d, cy - d),
+        Offset(cx + d, cy + d),
+        slashPaint,
+      );
+    } else {
+      canvas.drawCircle(
+        Offset(cx, cy),
+        featured ? r * 0.34 : r * 0.32,
+        Paint()..color = Colors.white,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(covariant _PinTailPainter oldDelegate) =>
-      oldDelegate.color != color;
+  bool shouldRepaint(covariant _MinimalMapPinPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.closed != closed ||
+      oldDelegate.featured != featured ||
+      oldDelegate.selected != selected;
 }
 
 class _MapControlGroup extends StatelessWidget {
@@ -499,12 +510,11 @@ class _MapControlGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: 38,
+    width: 34,
     decoration: BoxDecoration(
-      color: Colors.white.withValues(alpha: 0.95),
-      borderRadius: BorderRadius.circular(12),
+      color: Colors.white.withValues(alpha: 0.94),
+      borderRadius: BorderRadius.circular(10),
       border: Border.all(color: AppColors.border),
-      boxShadow: AppShadows.subtle,
     ),
     clipBehavior: Clip.antiAlias,
     child: Column(mainAxisSize: MainAxisSize.min, children: children),
@@ -530,45 +540,34 @@ class _MapControlButton extends StatelessWidget {
     child: InkWell(
       onTap: onPressed,
       child: SizedBox(
-        width: 38,
-        height: 36,
-        child: Icon(icon, size: 18, color: color),
+        width: 34,
+        height: 33,
+        child: Icon(icon, size: 15, color: color),
       ),
     ),
   );
 }
 
 class _LegendDot extends StatelessWidget {
-  const _LegendDot({
-    required this.color,
-    required this.label,
-    this.borderColor,
-  });
+  const _LegendDot({required this.color, required this.label});
 
   final Color color;
   final String label;
-  final Color? borderColor;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 9,
-        height: 9,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          border: borderColor == null
-              ? null
-              : Border.all(color: borderColor!, width: 1.8),
-        ),
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
       const SizedBox(width: 4),
       Text(
         label,
         style: const TextStyle(
-          fontSize: 11,
+          fontSize: 10.5,
           fontWeight: FontWeight.w600,
           color: AppColors.textDark,
         ),

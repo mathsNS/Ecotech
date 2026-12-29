@@ -3,11 +3,10 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../core/formatters/app_formatters.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/geo_utils.dart';
 import '../../../data/citizen/citizen_data.dart';
 
-/// Faixa de locais recomendados logo abaixo do mapa, priorizados pelo plano da empresa.
+/// Faixa editorial limpa de locais recomendados logo abaixo do mapa, priorizados pelo plano.
 class PontoRecommendationStrip extends StatelessWidget {
   const PontoRecommendationStrip({
     required this.points,
@@ -27,106 +26,77 @@ class PontoRecommendationStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Recomendados para você',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppColors.textDark,
-              ),
-            ),
-            SizedBox(height: 2),
-            Text(
-              'Parceiros em destaque na sua região',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: AppColors.textLight,
-              ),
-            ),
-          ],
+        const Text(
+          'Recomendados para você',
+          style: TextStyle(
+            fontSize: 15.5,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textDark,
+            letterSpacing: -0.2,
+          ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 2),
+        const Text(
+          'Parceiros em destaque na sua região',
+          style: TextStyle(
+            fontSize: 12.5,
+            color: AppColors.textLight,
+          ),
+        ),
+        const SizedBox(height: 10),
         SizedBox(
-          height: 158,
+          height: 128,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: points.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
               final point = points[index];
               final isSelected = point.id == selectedPointId;
-              final isTopTier = point.destaqueNivel >= 2;
               final closed = point.fechadoAgora;
 
               return SizedBox(
-                width: 262,
+                width: 264,
                 child: Material(
                   color: isSelected ? AppColors.secondary : AppColors.background,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(14),
                   child: InkWell(
                     key: Key('rec_card_${point.id}'),
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(14),
                     onTap: () => onTapPoint(point),
                     child: Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(14),
                         border: Border.all(
                           color: isSelected
                               ? AppColors.primary
                               : AppColors.border,
-                          width: isSelected ? 1.6 : 1,
                         ),
-                        boxShadow: AppShadows.subtle,
                       ),
                       child: Opacity(
                         opacity: closed ? 0.72 : 1.0,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            // Linha superior minimalista: etiqueta limpa + distância
                             Row(
                               children: [
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: isTopTier
-                                          ? AppColors.primaryDark
-                                          : AppColors.secondary,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          LucideIcons.badgeCheck,
-                                          size: 12,
-                                          color: isTopTier
-                                              ? Colors.white
-                                              : AppColors.primaryDark,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            point.destaqueSelo ?? 'Recomendado',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                              color: isTopTier
-                                                  ? Colors.white
-                                                  : AppColors.primaryDark,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                Icon(
+                                  LucideIcons.badgeCheck,
+                                  size: 13,
+                                  color: AppColors.primary,
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    point.destaqueSelo ?? 'Recomendado',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary,
                                     ),
                                   ),
                                 ),
@@ -136,22 +106,23 @@ class PontoRecommendationStrip extends StatelessWidget {
                                     formatarDistanciaKm(point.distanciaKm!),
                                     style: const TextStyle(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primaryDark,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.textDark,
                                     ),
                                   ),
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                             Text(
                               point.nome,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 color: AppColors.textDark,
+                                letterSpacing: -0.1,
                               ),
                             ),
                             const SizedBox(height: 2),
@@ -162,7 +133,7 @@ class PontoRecommendationStrip extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 12,
+                                fontSize: 12.5,
                                 color: AppColors.textLight,
                               ),
                             ),
@@ -170,11 +141,11 @@ class PontoRecommendationStrip extends StatelessWidget {
                             Row(
                               children: [
                                 Container(
-                                  width: 7,
-                                  height: 7,
+                                  width: 6.5,
+                                  height: 6.5,
                                   decoration: BoxDecoration(
                                     color: closed
-                                        ? const Color(0xFF8E9791)
+                                        ? const Color(0xFF9CA3AF)
                                         : AppColors.success,
                                     shape: BoxShape.circle,
                                   ),
@@ -187,36 +158,36 @@ class PontoRecommendationStrip extends StatelessWidget {
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w500,
                                       color: closed
                                           ? AppColors.textLight
-                                          : AppColors.primary,
+                                          : AppColors.textDark,
                                     ),
                                   ),
                                 ),
                                 if (point.totalAvaliacoes > 0) ...[
                                   const Icon(
-                                    Icons.star_rounded,
-                                    size: 13,
-                                    color: Color(0xFFD99B16),
+                                    LucideIcons.star,
+                                    size: 12,
+                                    color: AppColors.textLight,
                                   ),
-                                  const SizedBox(width: 2),
+                                  const SizedBox(width: 3),
                                   Text(
                                     AppFormatters.numero(
                                       point.notaMedia,
                                       casas: 1,
                                     ),
                                     style: const TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
                                       color: AppColors.textDark,
                                     ),
                                   ),
                                   const SizedBox(width: 8),
                                 ],
                                 const Icon(
-                                  LucideIcons.chevronRight,
-                                  size: 16,
+                                  LucideIcons.arrowUpRight,
+                                  size: 15,
                                   color: AppColors.textLight,
                                 ),
                               ],

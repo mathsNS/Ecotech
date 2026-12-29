@@ -77,16 +77,15 @@ class _PontoDetailSheetContent extends StatelessWidget {
       builder: (context, scrollController) => Container(
         decoration: const BoxDecoration(
           color: AppColors.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: SafeArea(
           top: false,
           child: Column(
             children: [
               const SizedBox(height: 10),
-              // Barra única de arrasto
               Container(
-                width: 40,
+                width: 38,
                 height: 4,
                 decoration: BoxDecoration(
                   color: AppColors.border,
@@ -98,63 +97,68 @@ class _PontoDetailSheetContent extends StatelessWidget {
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
                   children: [
-                    // Badges superiores: status, destaque do plano e distância
+                    // Metadados superiores limpos (status, destaque e distância)
                     Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                      spacing: 12,
+                      runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        _StatusBadge(
+                        _StatusLabel(
                           closed: closed,
                           lotado: !closed && !point.aceitaEntrega,
                         ),
                         if (point.destaqueAtivo && point.destaqueSelo != null)
-                          _PlanHighlightBadge(
-                            label: point.destaqueSelo!,
-                            topTier: point.destaqueNivel >= 2,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.badgeCheck,
+                                size: 14,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                point.destaqueSelo!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primaryDark,
+                                ),
+                              ),
+                            ],
                           ),
                         if (point.distanciaKm != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.canvas,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: AppColors.border),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  LucideIcons.navigation,
-                                  size: 12,
-                                  color: AppColors.primary,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                LucideIcons.navigation,
+                                size: 13,
+                                color: AppColors.textLight,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${formatarDistanciaKm(point.distanciaKm!)} de você',
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textDark,
                                 ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  '${formatarDistanciaKm(point.distanciaKm!)} de você',
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: AppColors.textDark,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                       ],
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
 
                     // Nome, empresa e avaliação
                     Text(
                       point.nome,
                       style: const TextStyle(
                         fontSize: 20,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                         color: AppColors.textDark,
+                        letterSpacing: -0.3,
                         height: 1.2,
                       ),
                     ),
@@ -169,22 +173,21 @@ class _PontoDetailSheetContent extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 14,
                               color: AppColors.textLight,
-                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
                         if (point.totalAvaliacoes > 0) ...[
                           const Icon(
-                            Icons.star_rounded,
-                            size: 16,
-                            color: Color(0xFFD99B16),
+                            LucideIcons.star,
+                            size: 14,
+                            color: AppColors.textDark,
                           ),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 4),
                           Text(
                             '${AppFormatters.numero(point.notaMedia, casas: 1)} (${point.totalAvaliacoes})',
                             style: const TextStyle(
                               fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.textDark,
                             ),
                           ),
@@ -200,21 +203,16 @@ class _PontoDetailSheetContent extends StatelessWidget {
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: const Color(0xFFF4F6F5),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFD7DDD9)),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.border),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE5EAE7),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Icon(
-                                Icons.schedule_rounded,
+                            const Padding(
+                              padding: EdgeInsets.only(top: 2),
+                              child: Icon(
+                                LucideIcons.mapPinOff,
                                 size: 18,
                                 color: AppColors.textLight,
                               ),
@@ -250,10 +248,10 @@ class _PontoDetailSheetContent extends StatelessWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                     ],
 
-                    // Endereço e botão de rotas
+                    // Endereço e rotas
                     _DetailInfoCard(
                       icon: LucideIcons.mapPin,
                       title: 'Endereço',
@@ -278,17 +276,17 @@ class _PontoDetailSheetContent extends StatelessWidget {
                               ),
                             ),
                             onPressed: () => _abrirRotas(context),
-                            icon: const Icon(LucideIcons.navigation, size: 15),
+                            icon: const Icon(LucideIcons.navigation, size: 14),
                             label: const Text('Como chegar'),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
 
-                    // Horário de funcionamento
+                    // Horário
                     _DetailInfoCard(
-                      icon: LucideIcons.clock,
+                      icon: LucideIcons.clock3,
                       title: 'Horário de funcionamento',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -298,7 +296,7 @@ class _PontoDetailSheetContent extends StatelessWidget {
                               point.statusTexto,
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: closed
                                     ? AppColors.textLight
                                     : AppColors.primary,
@@ -317,15 +315,15 @@ class _PontoDetailSheetContent extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
 
                     // Categorias aceitas
                     _DetailInfoCard(
                       icon: LucideIcons.cpu,
                       title: 'Materiais aceitos',
                       child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 6,
+                        runSpacing: 6,
                         children: [
                           for (final cat in point.categoriasAceitas)
                             Container(
@@ -334,26 +332,27 @@ class _PontoDetailSheetContent extends StatelessWidget {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color: AppColors.secondary,
-                                borderRadius: BorderRadius.circular(10),
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: AppColors.border),
                               ),
                               child: Text(
                                 rotuloCategoriaAceita(cat),
                                 style: const TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.primaryDark,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppColors.textDark,
                                 ),
                               ),
                             ),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
 
-                    // Capacidade disponível
+                    // Capacidade
                     _DetailInfoCard(
-                      icon: LucideIcons.packageCheck,
+                      icon: LucideIcons.package,
                       title: 'Capacidade de recebimento',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -372,7 +371,7 @@ class _PontoDetailSheetContent extends StatelessWidget {
                                 '${AppFormatters.numero(livrePct)}% livre',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                   color: point.aceitaEntrega
                                       ? AppColors.primary
                                       : AppColors.textLight,
@@ -382,14 +381,14 @@ class _PontoDetailSheetContent extends StatelessWidget {
                           ),
                           const SizedBox(height: 8),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(6),
                             child: LinearProgressIndicator(
                               value: ratioLivre,
-                              minHeight: 8,
-                              backgroundColor: AppColors.secondary,
+                              minHeight: 6,
+                              backgroundColor: AppColors.divider,
                               valueColor: AlwaysStoppedAnimation(
                                 closed
-                                    ? const Color(0xFF9AA59E)
+                                    ? const Color(0xFF9CA3AF)
                                     : AppColors.primary,
                               ),
                             ),
@@ -401,7 +400,7 @@ class _PontoDetailSheetContent extends StatelessWidget {
                 ),
               ),
 
-              // Barra de ação fixa no rodapé do sheet
+              // Barra de ação fixa no rodapé
               Container(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                 decoration: const BoxDecoration(
@@ -413,7 +412,7 @@ class _PontoDetailSheetContent extends StatelessWidget {
                   child: closed && point.aceitaEntrega
                       ? OutlinedButton.icon(
                           onPressed: onSelect,
-                          icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                          icon: const Icon(LucideIcons.calendar, size: 16),
                           label: Text(
                             selectionMode
                                 ? 'Agendar neste ponto para outro horário'
@@ -422,6 +421,7 @@ class _PontoDetailSheetContent extends StatelessWidget {
                         )
                       : ElevatedButton(
                           onPressed: point.aceitaEntrega ? onSelect : null,
+                          style: ElevatedButton.styleFrom(elevation: 0),
                           child: Text(
                             !point.aceitaEntrega
                                 ? 'Sem capacidade disponível'
@@ -442,87 +442,43 @@ class _PontoDetailSheetContent extends StatelessWidget {
   }
 }
 
-class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.closed, required this.lotado});
+class _StatusLabel extends StatelessWidget {
+  const _StatusLabel({required this.closed, required this.lotado});
   final bool closed;
   final bool lotado;
 
   @override
   Widget build(BuildContext context) {
-    final bg = closed
-        ? const Color(0xFFECEFED)
-        : (lotado ? AppColors.warningSoft : AppColors.successSoft);
     final fg = closed
         ? AppColors.textLight
-        : (lotado ? AppColors.warningText : AppColors.primaryDark);
+        : (lotado ? AppColors.warningText : AppColors.primary);
     final dot = closed
-        ? const Color(0xFF8E9791)
+        ? const Color(0xFF9CA3AF)
         : (lotado ? AppColors.warning : AppColors.success);
     final label = closed
         ? 'Fechado no momento'
         : (lotado ? 'Capacidade cheia' : 'Aberto agora');
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: fg,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PlanHighlightBadge extends StatelessWidget {
-  const _PlanHighlightBadge({required this.label, required this.topTier});
-  final String label;
-  final bool topTier;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      color: topTier ? AppColors.primaryDark : AppColors.secondary,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Row(
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          LucideIcons.badgeCheck,
-          size: 13,
-          color: topTier ? Colors.white : AppColors.primaryDark,
+        Container(
+          width: 7.5,
+          height: 7.5,
+          decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         Text(
           label,
           style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w700,
-            color: topTier ? Colors.white : AppColors.primaryDark,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            color: fg,
           ),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _DetailInfoCard extends StatelessWidget {
@@ -541,7 +497,7 @@ class _DetailInfoCard extends StatelessWidget {
     padding: const EdgeInsets.all(14),
     decoration: BoxDecoration(
       color: AppColors.canvas,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       border: Border.all(color: AppColors.border),
     ),
     child: Column(
@@ -549,13 +505,13 @@ class _DetailInfoCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(icon, size: 15, color: AppColors.primary),
+            Icon(icon, size: 14, color: AppColors.textLight),
             const SizedBox(width: 7),
             Text(
               title,
               style: const TextStyle(
                 fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: AppColors.textDark,
               ),
             ),

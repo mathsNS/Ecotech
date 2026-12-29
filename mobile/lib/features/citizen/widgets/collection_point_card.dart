@@ -29,17 +29,15 @@ class CollectionPointCard extends StatelessWidget {
     final ratioLivre = point.capacidadeKg > 0
         ? (1 - point.ocupacaoKg / point.capacidadeKg).clamp(0, 1).toDouble()
         : 0.0;
-    final isTopTier = point.destaqueAtivo && point.destaqueNivel >= 2;
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 12),
       color: selected
           ? AppColors.secondary
-          : (closed ? const Color(0xFFF8F9F8) : AppColors.background),
-      elevation: selected ? 4 : (closed ? 0.5 : 2),
-      shadowColor: AppColors.cardShadow,
+          : (closed ? const Color(0xFFF9FAF9) : AppColors.background),
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(
           color: selected ? AppColors.primary : AppColors.border,
           width: selected ? 1.5 : 1,
@@ -49,95 +47,105 @@ class CollectionPointCard extends StatelessWidget {
       child: InkWell(
         onTap: onOpenDetails,
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           child: Opacity(
-            opacity: closed ? 0.8 : 1.0,
+            opacity: closed ? 0.78 : 1.0,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Linha superior: status aberto/fechado, destaque do plano e distância
+                // Cabeçalho limpo: status inline, destaque sutil e distância
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+                  spacing: 10,
+                  runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    _CardStatusChip(
-                      closed: closed,
-                      semCapacidade: !point.aceitaEntrega,
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: closed
+                                ? const Color(0xFF9CA3AF)
+                                : (point.aceitaEntrega
+                                      ? AppColors.success
+                                      : AppColors.warning),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            closed
+                                ? 'Fechado no momento'
+                                : (point.aceitaEntrega
+                                      ? 'Aberto agora'
+                                      : 'Lotado'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: closed
+                                  ? AppColors.textLight
+                                  : (point.aceitaEntrega
+                                        ? AppColors.primary
+                                        : AppColors.warningText),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     if (point.destaqueAtivo && point.destaqueSelo != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isTopTier
-                              ? AppColors.primaryDark
-                              : AppColors.secondary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              LucideIcons.badgeCheck,
-                              size: 12,
-                              color: isTopTier
-                                  ? Colors.white
-                                  : AppColors.primaryDark,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                point.destaqueSelo!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: isTopTier
-                                      ? Colors.white
-                                      : AppColors.primaryDark,
-                                ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            LucideIcons.badgeCheck,
+                            size: 13,
+                            color: AppColors.primary,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              point.destaqueSelo!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primaryDark,
                               ),
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     if (point.distanciaKm != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.canvas,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Text(
-                          formatarDistanciaKm(point.distanciaKm!),
-                          style: const TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.primaryDark,
-                          ),
+                      Text(
+                        formatarDistanciaKm(point.distanciaKm!),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textDark,
                         ),
                       ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
 
                 // Nome, empresa e avaliação
                 Text(
                   point.nome,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
                     color: closed ? AppColors.textLight : AppColors.textDark,
+                    letterSpacing: -0.1,
                   ),
                 ),
                 if (point.empresa.isNotEmpty || point.totalAvaliacoes > 0) ...[
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Wrap(
                     spacing: 10,
                     runSpacing: 4,
@@ -148,7 +156,7 @@ class CollectionPointCard extends StatelessWidget {
                           point.empresa,
                           style: const TextStyle(
                             color: AppColors.textLight,
-                            fontSize: 13.5,
+                            fontSize: 13,
                           ),
                         ),
                       if (point.totalAvaliacoes > 0)
@@ -156,16 +164,16 @@ class CollectionPointCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(
-                              Icons.star_rounded,
-                              size: 14,
-                              color: Color(0xFFD99B16),
+                              LucideIcons.star,
+                              size: 13,
+                              color: AppColors.textLight,
                             ),
                             const SizedBox(width: 3),
                             Text(
                               '${AppFormatters.numero(point.notaMedia, casas: 1)} (${point.totalAvaliacoes})',
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w600,
                                 color: AppColors.textDark,
                               ),
                             ),
@@ -174,7 +182,7 @@ class CollectionPointCard extends StatelessWidget {
                     ],
                   ),
                 ],
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
                 // Endereço
                 Row(
@@ -183,34 +191,35 @@ class CollectionPointCard extends StatelessWidget {
                     const Padding(
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
-                        Icons.location_on_outlined,
-                        size: 17,
+                        LucideIcons.mapPin,
+                        size: 14,
                         color: AppColors.textLight,
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Text(
                         point.endereco,
                         style: const TextStyle(
-                          fontSize: 13.5,
+                          fontSize: 13,
                           color: AppColors.textDark,
+                          height: 1.35,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
 
-                // Horário / próximo horário
+                // Horário
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Padding(
                       padding: EdgeInsets.only(top: 2),
                       child: Icon(
-                        LucideIcons.clock,
-                        size: 15,
+                        LucideIcons.clock3,
+                        size: 14,
                         color: AppColors.textLight,
                       ),
                     ),
@@ -218,7 +227,7 @@ class CollectionPointCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         closed && point.proximoHorario != null
-                            ? 'Fechado no momento · ${point.proximoHorario}'
+                            ? 'Fechado · ${point.proximoHorario}'
                             : (point.statusTexto.isNotEmpty
                                   ? point.statusTexto
                                   : point.horarioResumo),
@@ -230,92 +239,46 @@ class CollectionPointCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
-                // Capacidade
+                // Capacidade limpa
                 Wrap(
-                  spacing: 12,
-                  runSpacing: 6,
+                  spacing: 10,
+                  runSpacing: 4,
                   children: [
                     Text(
                       '${AppFormatters.numero(point.ocupacaoKg)} / ${AppFormatters.numero(point.capacidadeKg)} kg',
                       style: const TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: AppColors.textLight,
                       ),
                     ),
                     Text(
                       '${AppFormatters.numero(livrePct)}% livre',
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 12,
                         color: point.aceitaEntrega && !closed
                             ? AppColors.primary
                             : AppColors.textLight,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 LinearProgressIndicator(
                   value: ratioLivre,
-                  minHeight: 7,
-                  borderRadius: BorderRadius.circular(8),
-                  backgroundColor: AppColors.secondary,
+                  minHeight: 5,
+                  borderRadius: BorderRadius.circular(6),
+                  backgroundColor: AppColors.divider,
                   valueColor: AlwaysStoppedAnimation(
-                    closed ? const Color(0xFF9AA59E) : AppColors.primary,
+                    closed ? const Color(0xFF9CA3AF) : AppColors.primary,
                   ),
                   semanticsLabel: 'Capacidade livre',
                 ),
                 const SizedBox(height: 14),
 
-                // Ação principal (e detalhes quando houver)
-                if (onOpenDetails != null) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          closed
-                              ? 'Toque para ver horários e detalhes'
-                              : (point.aceitaEntrega
-                                    ? 'Disponível para entrega'
-                                    : 'Sem capacidade disponível'),
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: !closed && point.aceitaEntrega
-                                ? AppColors.primary
-                                : AppColors.textLight,
-                          ),
-                        ),
-                      ),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          minimumSize: const Size(0, 32),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: onOpenDetails,
-                        child: const Text('Detalhes'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                ] else ...[
-                  Text(
-                    closed
-                        ? 'Fechado no momento'
-                        : (point.aceitaEntrega
-                              ? 'Disponível para entrega'
-                              : 'Sem capacidade disponível'),
-                    style: TextStyle(
-                      color: !closed && point.aceitaEntrega
-                          ? AppColors.primary
-                          : AppColors.textLight,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-
+                // Botão único limpo (tocar no card expande os detalhes)
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton(
@@ -326,14 +289,14 @@ class CollectionPointCard extends StatelessWidget {
                         : null,
                     style: closed
                         ? ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFE7ECE9),
+                            backgroundColor: const Color(0xFFECEFED),
                             foregroundColor: AppColors.textDark,
                             elevation: 0,
                           )
-                        : null,
+                        : ElevatedButton.styleFrom(elevation: 0),
                     child: Text(
                       closed
-                          ? 'Ver horários (fechado)'
+                          ? 'Ver horários'
                           : (selected
                                 ? 'Manter este ponto'
                                 : 'Selecionar ponto'),
@@ -344,63 +307,6 @@ class CollectionPointCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _CardStatusChip extends StatelessWidget {
-  const _CardStatusChip({
-    required this.closed,
-    required this.semCapacidade,
-  });
-
-  final bool closed;
-  final bool semCapacidade;
-
-  @override
-  Widget build(BuildContext context) {
-    final bg = closed
-        ? const Color(0xFFECEFED)
-        : (semCapacidade ? AppColors.warningSoft : AppColors.successSoft);
-    final fg = closed
-        ? AppColors.textLight
-        : (semCapacidade ? AppColors.warningText : AppColors.primaryDark);
-    final dot = closed
-        ? const Color(0xFF8E9791)
-        : (semCapacidade ? AppColors.warning : AppColors.success);
-    final text = closed
-        ? 'Fechado no momento'
-        : (semCapacidade ? 'Lotado' : 'Aberto agora');
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 6.5,
-            height: 6.5,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: fg,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
