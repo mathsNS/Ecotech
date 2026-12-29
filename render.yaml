@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: ecotech-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: ECOTECH_ENV
+        value: production
+      - key: ECOTECH_GUNICORN_WORKERS
+        value: "1"
+      - key: ECOTECH_DB_PATH
+        value: /tmp/ecotech.db
+      - key: ECOTECH_SEED_DEMO
+        value: "true"
+      - key: ECOTECH_CORS_ORIGINS
+        value: https://ecotech-br.pages.dev
+      - key: ECOTECH_STORAGE_PROVIDER
+        value: vault
+      - key: ECOTECH_VAULT_SYNC
+        value: "true"
+      - key: ECOTECH_VAULT_URL
+        value: https://ecotech-ops.calangio.workers.dev
+      - key: ECOTECH_VAULT_SECRET
+        sync: false
+      - key: ECOTECH_CRON_SECRET
+        sync: false
+      - key: ECOTECH_SECRET_KEY
+        sync: false
+      - key: ECOTECH_JWT_SECRET
+        sync: false
+      - key: ECOTECH_ASAAS_ENV
+        value: sandbox
+      - key: ECOTECH_ASAAS_API_KEY
+        sync: false
+      - key: ECOTECH_ASAAS_WEBHOOK_TOKEN
+        sync: false
+      - key: ECOTECH_ASAAS_AUTO_PIX
+        value: "false"
+      - key: ECOTECH_RESEND_API_KEY
+        sync: false
+      - key: ECOTECH_EMAIL_FROM
+        value: EcoTech <onboarding@resend.dev>
+      - key: ECOTECH_SENTRY_DSN
+        sync: false
+      - key: ECOTECH_SENTRY_TRACES_RATE
+        value: "0.05"

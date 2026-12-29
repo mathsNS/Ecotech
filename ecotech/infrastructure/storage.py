@@ -239,14 +239,87 @@ class ArmazenamentoS3SigV4(ArmazenamentoObjetos):
             return False
 
 
+class ArmazenamentoVaultHttp(ArmazenamentoObjetos):
+    """Armazena midias no Cloudflare KV via Worker autenticado (1 GB gratis, sem cartao)."""
+
+    provedor = "vault"
+
+    def __init__(
+        self,
+        *,
+        vault_url: str,
+        vault_secret: str,
+        timeout: int = 20,
+        opener=urlopen,
+    ) -> None:
+        self.vault_url = vault_url.strip().rstrip("/")
+        self.vault_secret = vault_secret.strip()
+        self.timeout = timeout
+        self._opener = opener
+
+    def _url_objeto(self, chave: str) -> str:
+        limpa = str(chave or "").strip().lstrip("/").replace("\\", "/")
+        if not limpa or ".." in Path(limpa).parts:
+            raise ValueError("Chave de armazenamento invalida")
+        return f"{self.vault_url}/vault/obj/{quote(limpa, safe='/')}"
+
+    def _headers(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        hdrs = {
+            "X-Vault-Secret": self.vault_secret,
+            "User-Agent": "EcoTech-Storage/1.0",
+        }
+        if extra:
+            hdrs.update(extra)
+        return hdrs
+
+    def salvar(self, chave: str, conteudo: bytes, mime_type: str = "application/octet-stream") -> str:
+        limpa = str(chave or "").strip().lstrip("/").replace("\\", "/")
+        req = Request(
+            self._url_objeto(limpa),
+            data=conteudo,
+            headers=self._headers({"Content-Type": mime_type or "application/octet-stream"}),
+            method="PUT",
+        )
+        with self._opener(req, timeout=self.timeout) as resp:
+            status = getattr(resp, "status", 200)
+            if not (200 <= status < 300):
+                raise RuntimeError(f"Falha ao salvar objeto no vault (HTTP {status}).")
+        return limpa
+
+    def obter(self, chave: str) -> bytes | None:
+        try:
+            req = Request(self._url_objeto(chave), headers=self._headers(), method="GET")
+            with self._opener(req, timeout=self.timeout) as resp:
+                return resp.read()
+        except HTTPError as exc:
+            if exc.code == 404:
+                return None
+            logger.warning("Erro HTTP ao ler objeto %s no vault: %s", chave, exc.code)
+            return None
+        except (URLError, TimeoutError, OSError, ValueError) as exc:
+            logger.warning("Falha ao ler objeto %s no vault: %s", chave, exc)
+            return None
+
+    def remover(self, chave: str) -> bool:
+        try:
+            req = Request(self._url_objeto(chave), headers=self._headers(), method="DELETE")
+            with self._opener(req, timeout=self.timeout) as resp:
+                return 200 <= getattr(resp, "status", 200) < 300
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError) as exc:
+            logger.warning("Falha ao remover objeto %s no vault: %s", chave, exc)
+            return False
+
+
 def criar_armazenamento_padrao() -> ArmazenamentoObjetos:
-    """Seleciona automaticamente R2/S3, disco local ou SQLite pelas variaveis de ambiente."""
+    """Seleciona automaticamente R2/S3, Cloudflare KV Vault, disco local ou SQLite pelas variaveis de ambiente."""
     provedor = os.environ.get("ECOTECH_STORAGE_PROVIDER", "").strip().lower()
     endpoint = os.environ.get("ECOTECH_R2_ENDPOINT", "").strip() or os.environ.get("ECOTECH_S3_ENDPOINT", "").strip()
     bucket = os.environ.get("ECOTECH_R2_BUCKET", "").strip() or os.environ.get("ECOTECH_S3_BUCKET", "").strip()
     access_key = os.environ.get("ECOTECH_R2_ACCESS_KEY_ID", "").strip() or os.environ.get("ECOTECH_S3_ACCESS_KEY_ID", "").strip()
     secret_key = os.environ.get("ECOTECH_R2_SECRET_ACCESS_KEY", "").strip() or os.environ.get("ECOTECH_S3_SECRET_ACCESS_KEY", "").strip()
     regiao = os.environ.get("ECOTECH_R2_REGION", "").strip() or os.environ.get("ECOTECH_S3_REGION", "auto").strip() or "auto"
+    vault_url = os.environ.get("ECOTECH_VAULT_URL", "").strip()
+    vault_secret = os.environ.get("ECOTECH_VAULT_SECRET", "").strip()
 
     if provedor in ("r2", "s3") or (not provedor and endpoint and bucket and access_key and secret_key):
         return ArmazenamentoS3SigV4(
@@ -257,6 +330,9 @@ def criar_armazenamento_padrao() -> ArmazenamentoObjetos:
             region=regiao,
             provedor="s3" if provedor == "s3" else "r2",
         )
+
+    if provedor == "vault" and vault_url and vault_secret:
+        return ArmazenamentoVaultHttp(vault_url=vault_url, vault_secret=vault_secret)
 
     if provedor == "local":
         diretorio = os.environ.get("ECOTECH_STORAGE_LOCAL_DIR", "/data/uploads").strip() or "/data/uploads"

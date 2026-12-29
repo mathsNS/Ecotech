@@ -147,6 +147,13 @@ def criar_app() -> Flask:
     app.config.setdefault('CSRF_ENABLED', True)
     app.add_template_filter(formatar_data_br, 'data_br')
     
+    # restaura banco SQLite do Cloudflare KV Vault (se configurado para container efemero)
+    from .vault_sync import SincronizadorVaultSQLite
+    vault_sync = SincronizadorVaultSQLite()
+    db_path_atual = Dados._caminho_banco()
+    if vault_sync.configurado and db_path_atual != ':memory:':
+        vault_sync.restaurar_se_disponivel(db_path_atual)
+
     # instancia unica de dados compartilhada por todos os servicos
     dados = Dados()
     
@@ -182,6 +189,16 @@ def criar_app() -> Flask:
     # dados exemplo: em producao exige ECOTECH_SEED_DEMO=true ou comando CLI `flask seed-demo`
     if app.config.get('SEED_DEMO_ENABLED') and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
         _inicializar_dados_exemplo(servico_usuario, servico_ponto, servico_descarte, dados)
+
+    if vault_sync.configurado and db_path_atual != ':memory:':
+        if not vault_sync.restaurado_no_boot:
+            vault_sync.sincronizar_agora(db_path_atual)
+
+        @app.after_request
+        def _sincronizar_vault_apos_mutacao(response):
+            if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and response.status_code < 500:
+                vault_sync.agendar_sincronizacao(db_path_atual)
+            return response
     
     def _parse_data_entrega(texto):
         if not texto:
@@ -2374,6 +2391,7 @@ def criar_app() -> Flask:
             'env': app.config.get('ECOTECH_ENV', 'development'),
             'schema_version': dados.buscar_versao_schema(),
             'storage': dados.storage.provedor,
+            'vault_sync': vault_sync.configurado,
         }), 200
 
     @app.cli.command('backup-banco')
