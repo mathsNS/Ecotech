@@ -1,0 +1,77 @@
+services:
+  caddy:
+    image: caddy:2.8-alpine
+    restart: always
+    container_name: ecotech-caddy
+    depends_on:
+      website:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      ECOTECH_API_DOMAIN: ${ECOTECH_API_DOMAIN:?Defina ECOTECH_API_DOMAIN no .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  website:
+    build: ./
+    restart: always
+    container_name: ecotech-api
+    env_file:
+      - .env
+    environment:
+      ECOTECH_ENV: production
+      ECOTECH_SEED_DEMO: "false"
+      ECOTECH_DB_PATH: /data/ecotech.db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    volumes:
+      - ecotech_data:/data
+
+  worker:
+    build: ./
+    restart: always
+    container_name: ecotech-worker
+    depends_on:
+      website:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      FLASK_APP: wsgi:app
+      ECOTECH_ENV: production
+      ECOTECH_SEED_DEMO: "false"
+      ECOTECH_DB_PATH: /data/ecotech.db
+    command: ["sh", "-c", "while true; do flask processar-ofertas; sleep 60; done"]
+    volumes:
+      - ecotech_data:/data
+
+  backup:
+    build: ./
+    restart: always
+    container_name: ecotech-backup
+    depends_on:
+      website:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      FLASK_APP: wsgi:app
+      ECOTECH_ENV: production
+      ECOTECH_SEED_DEMO: "false"
+      ECOTECH_DB_PATH: /data/ecotech.db
+      ECOTECH_BACKUP_DIR: /data/backups
+    command: ["sh", "-c", "while true; do flask backup-banco; sleep 86400; done"]
+    volumes:
+      - ecotech_data:/data
+
+volumes:
+  ecotech_data:
+  caddy_data:
+  caddy_config:

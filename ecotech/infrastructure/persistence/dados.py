@@ -1,4 +1,6 @@
 import json
+import os
+from pathlib import Path
 import sqlite3
 import threading
 import uuid
@@ -10,6 +12,7 @@ from ...domain.dispositivos import Celular
 from ...domain.descarte import PontoColeta, ItemDescarte, SolicitacaoDescarte, RastreamentoEntrega
 from ...domain.repositorio import RepositorioBase
 from ...domain.logistica import BaseOperacional
+from ..storage import ArmazenamentoObjetos, criar_armazenamento_padrao
 from .excecoes_repo import ExcecoesOperacionaisRepoMixin
 from .horarios_repo import HorariosPontoRepoMixin
 from .pesagem_repo import AuditoriaPesoRepoMixin
@@ -28,9 +31,10 @@ from .migrations import executar_migrations, versao_atual
 class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, ExcecoesOperacionaisRepoMixin, HorariosPontoRepoMixin, AuditoriaPesoRepoMixin, AntifraudeEntregaRepoMixin, SessaoSegurancaRepoMixin, LedgerFinanceiroRepoMixin, AnticonluioRepoMixin, CadastroOperacionalMtrRepoMixin, InconsistenciasAdminRepoMixin, LgpdRepoMixin, RepositorioBase):
     """Implementação SQLite do RepositorioBase."""
 
-    def __init__(self):
+    def __init__(self, storage: ArmazenamentoObjetos | None = None):
         self._local = threading.local()
         self._connect_fn = sqlite3.connect
+        self.storage: ArmazenamentoObjetos = storage or criar_armazenamento_padrao()
         conn = self.conn
         try:
             conn.execute("PRAGMA journal_mode = WAL")
@@ -38,8 +42,17 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
             pass
         self.criar_tabelas()
 
+    @staticmethod
+    def _caminho_banco() -> str:
+        return os.environ.get('ECOTECH_DB_PATH', 'ecotech.db').strip() or 'ecotech.db'
+
     def _abrir_conexao(self) -> sqlite3.Connection:
-        conn = self._connect_fn('ecotech.db', check_same_thread=False)
+        db_path = self._caminho_banco()
+        if db_path != ':memory:' and self._connect_fn is sqlite3.connect:
+            parent = Path(db_path).parent
+            if str(parent) not in ('', '.'):
+                parent.mkdir(parents=True, exist_ok=True)
+        conn = self._connect_fn(db_path, check_same_thread=False)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 5000")
@@ -1320,10 +1333,21 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
             WHERE m.id=?""", (id_mensagem,)).fetchone()
 
     def salvar_foto_solicitacao(self, foto_id, solicitacao_id, nome, mime_type, conteudo, agora):
+        storage_key = None
+        storage_provider = 'sqlite'
+        conteudo_db = conteudo
+        if self.storage.externo:
+            chave = f"fotos/{solicitacao_id}/{foto_id}/{nome}"
+            storage_key = self.storage.salvar(chave, conteudo, mime_type=mime_type)
+            storage_provider = self.storage.provedor
+            conteudo_db = b""
         with self.transacao_imediata():
             self.conn.execute("""INSERT INTO solicitacao_foto
-                (id,solicitacao_id,nome_arquivo,mime_type,tamanho,conteudo,criada_em)
-                VALUES(?,?,?,?,?,?,?)""", (foto_id,solicitacao_id,nome,mime_type,len(conteudo),conteudo,agora))
+                (id,solicitacao_id,nome_arquivo,mime_type,tamanho,conteudo,criada_em,storage_key,storage_provider)
+                VALUES(?,?,?,?,?,?,?,?,?)""", (
+                foto_id, solicitacao_id, nome, mime_type, len(conteudo),
+                conteudo_db, agora, storage_key, storage_provider,
+            ))
 
     def validar_foto_da_solicitacao(self, solicitacao_id, foto_id):
         if not isinstance(foto_id, str) or not self.conn.execute(
@@ -1337,7 +1361,19 @@ class Dados(DoacaoRepoMixin, GamificacaoRepoMixin, AvaliacaoEmpresaRepoMixin, Ex
             FROM solicitacao_foto WHERE solicitacao_id=? ORDER BY criada_em,id""", (solicitacao_id,)).fetchall()
 
     def buscar_foto_solicitacao(self, foto_id):
-        return self.conn.execute("SELECT * FROM solicitacao_foto WHERE id=?", (foto_id,)).fetchone()
+        row = self.conn.execute("SELECT * FROM solicitacao_foto WHERE id=?", (foto_id,)).fetchone()
+        if row is None:
+            return None
+        chaves = set(row.keys())
+        storage_key = row['storage_key'] if 'storage_key' in chaves else None
+        if storage_key and not row['conteudo']:
+            blob = self.storage.obter(storage_key)
+            if blob is None:
+                return None
+            dados_foto = dict(row)
+            dados_foto['conteudo'] = blob
+            return dados_foto
+        return row
 
     def marcar_mensagens_chat_lidas(self,solicitacao_id,usuario_id,agora):
         conversa=self._conversa_autorizada(solicitacao_id,usuario_id)

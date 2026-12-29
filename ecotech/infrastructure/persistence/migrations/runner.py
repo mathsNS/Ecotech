@@ -31,6 +31,7 @@ from .v026_raio_coleta_domiciliar import aplicar as aplicar_v026
 from .v027_gamificacao import aplicar as aplicar_v027
 from .v028_doacoes import aplicar as aplicar_v028
 from .v029_historico_pontos_base import aplicar as aplicar_v029
+from .v030_storage_fotos import aplicar as aplicar_v030
 
 
 MIGRATIONS = (
@@ -63,6 +64,7 @@ MIGRATIONS = (
     (27, "gamificacao", aplicar_v027),
     (28, "doacoes", aplicar_v028),
     (29, "historico_pontos_base", aplicar_v029),
+    (30, "storage_fotos", aplicar_v030),
 )
 
 

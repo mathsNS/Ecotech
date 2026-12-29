@@ -2337,7 +2337,32 @@ def criar_app() -> Flask:
             f"<title>Política de Privacidade - EcoTech</title></head><body style='font-family:sans-serif;max-width:780px;margin:32px auto;padding:0 16px;line-height:1.6;'>"
             f"<h1>Política de Privacidade EcoTech (v{doc['privacidade_versao']})</h1>"
             f"<p>{doc['privacidade_texto']}</p>"
-            f"<p><a href='/termos'>Ver Termos de Uso</a></p></body></html>"
+            f"<p><a href='/termos'>Ver Termos de Uso</a> · <a href='/excluir-conta'>Solicitar Exclusão de Conta (LGPD)</a></p></body></html>"
+        ), 200
+
+    @app.route('/excluir-conta', methods=['GET'])
+    def excluir_conta_publica_web():
+        email_dpo = os.environ.get('ECOTECH_DPO_EMAIL', 'privacidade@ecotech.com.br').strip()
+        return (
+            "<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'>"
+            "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+            "<title>Exclusão de Conta e Dados (LGPD) - EcoTech</title></head>"
+            "<body style='font-family:Plus Jakarta Sans,sans-serif;background:#F5F7F5;color:#18231B;margin:0;padding:32px 16px;'>"
+            "<main style='max-width:720px;margin:0 auto;background:#FFFFFF;border:1px solid #E3E8E4;border-radius:20px;padding:32px;line-height:1.65;'>"
+            "<p style='color:#1E6A43;font-weight:700;font-size:12px;letter-spacing:0.6px;margin:0 0 6px;'>ECOTECH · PRIVACIDADE &amp; LGPD</p>"
+            "<h1 style='margin:0 0 16px;font-size:24px;'>Exclusão de Conta e Dados Pessoais</h1>"
+            "<p>Você pode solicitar a exclusão e anonimização definitiva da sua conta EcoTech diretamente pelo aplicativo a qualquer momento:</p>"
+            "<ol><li>Abra o aplicativo <strong>EcoTech</strong> e faça login na sua conta.</li>"
+            "<li>Acesse <strong>Perfil</strong> (ou menu <strong>Mais → Perfil</strong>).</li>"
+            "<li>Toque em <strong>Excluir / anonimizar minha conta</strong> e confirme sua senha atual.</li></ol>"
+            "<h2>Quais dados são excluídos imediatamente</h2>"
+            "<ul><li>Nome, e-mail, CPF/CNPJ cadastral, senhas, tokens de sessão e chaves Pix salvas são anonimizados/removidos imediatamente.</li>"
+            "<li>Sua sessão é revogada em todos os dispositivos e o acesso à conta é encerrado permanentemente.</li></ul>"
+            "<h2>Quais registros são preservados por obrigação legal</h2>"
+            "<ul><li>Registros fiscais, contábeis e ambientais exigidos pela Política Nacional de Resíduos Sólidos (PNRS — MTR, CDF e protocolos SINIR) são mantidos de forma anonimizada pelo prazo legal.</li></ul>"
+            f"<p>Caso não tenha mais acesso ao aplicativo, envie sua solicitação pelo e-mail <a href='mailto:{email_dpo}' style='color:#1E6A43;font-weight:600;'>{email_dpo}</a> informando o e-mail ou CPF/CNPJ cadastrado.</p>"
+            "<p style='margin-top:24px;font-size:14px;'><a href='/privacidade' style='color:#1E6A43;'>Política de Privacidade</a> · <a href='/termos' style='color:#1E6A43;'>Termos de Uso</a></p>"
+            "</main></body></html>"
         ), 200
 
     @app.route('/health', methods=['GET'])
@@ -2346,7 +2371,54 @@ def criar_app() -> Flask:
             'status': 'ok',
             'env': app.config.get('ECOTECH_ENV', 'development'),
             'schema_version': dados.buscar_versao_schema(),
+            'storage': dados.storage.provedor,
         }), 200
+
+    @app.cli.command('backup-banco')
+    @click.option(
+        '--destino', default=None,
+        help='Diretorio local de destino para o snapshot .db.gz.',
+    )
+    @click.option(
+        '--reter', default=7, type=int,
+        help='Quantidade maxima de backups locais mantidos no diretorio.',
+    )
+    def backup_banco_cli(destino, reter):
+        """Gera backup consistente online do SQLite (gzip) e envia para R2/S3 quando ativo."""
+        import gzip
+        import sqlite3
+        from pathlib import Path
+
+        pasta = Path(destino or os.environ.get('ECOTECH_BACKUP_DIR', 'backups'))
+        pasta.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+        tmp_db = pasta / f'ecotech-{stamp}.db'
+        gz_path = pasta / f'ecotech-{stamp}.db.gz'
+
+        dest_conn = sqlite3.connect(str(tmp_db))
+        try:
+            dados.conn.backup(dest_conn)
+        finally:
+            dest_conn.close()
+
+        with tmp_db.open('rb') as orig, gzip.open(gz_path, 'wb', compresslevel=6) as comp:
+            comp.write(orig.read())
+        tmp_db.unlink(missing_ok=True)
+
+        enviado_remoto = False
+        if dados.storage.externo:
+            chave = f'backups/{gz_path.name}'
+            dados.storage.salvar(chave, gz_path.read_bytes(), mime_type='application/gzip')
+            enviado_remoto = True
+
+        # Mantem apenas os N snapshots mais recentes localmente
+        snapshots = sorted(pasta.glob('ecotech-*.db.gz'), reverse=True)
+        for antigo in snapshots[max(1, reter):]:
+            antigo.unlink(missing_ok=True)
+
+        click.echo(
+            f'Backup concluido: {gz_path} ({gz_path.stat().st_size} bytes, remoto={enviado_remoto}).'
+        )
 
     @app.cli.command('seed-demo')
     def seed_demo_cli():
