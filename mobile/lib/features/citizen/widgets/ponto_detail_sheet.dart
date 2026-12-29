@@ -500,27 +500,24 @@ class _PlanHighlightBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: topTier ? AppColors.goldSoft : AppColors.secondary,
+      color: topTier ? AppColors.primaryDark : AppColors.secondary,
       borderRadius: BorderRadius.circular(20),
-      border: Border.all(
-        color: topTier ? AppColors.goldBorder : AppColors.border,
-      ),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(
-          topTier ? Icons.star_rounded : Icons.verified_outlined,
+          LucideIcons.badgeCheck,
           size: 13,
-          color: topTier ? AppColors.goldText : AppColors.primaryDark,
+          color: topTier ? Colors.white : AppColors.primaryDark,
         ),
-        const SizedBox(width: 4),
+        const SizedBox(width: 5),
         Text(
           label,
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
-            color: topTier ? AppColors.goldText : AppColors.primaryDark,
+            color: topTier ? Colors.white : AppColors.primaryDark,
           ),
         ),
       ],

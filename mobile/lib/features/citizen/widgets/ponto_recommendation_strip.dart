@@ -27,45 +27,23 @@ class PontoRecommendationStrip extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Recomendados para você',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textDark,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Parceiros em destaque na sua região',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: AppColors.textLight,
-                    ),
-                  ),
-                ],
+            Text(
+              'Recomendados para você',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppColors.textDark,
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: AppColors.goldSoft,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.goldBorder),
-              ),
-              child: const Text(
-                'Em destaque',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.goldText,
-                ),
+            SizedBox(height: 2),
+            Text(
+              'Parceiros em destaque na sua região',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: AppColors.textLight,
               ),
             ),
           ],
@@ -99,9 +77,7 @@ class PontoRecommendationStrip extends StatelessWidget {
                         border: Border.all(
                           color: isSelected
                               ? AppColors.primary
-                              : (isTopTier && !closed
-                                    ? AppColors.goldBorder
-                                    : AppColors.border),
+                              : AppColors.border,
                           width: isSelected ? 1.6 : 1,
                         ),
                         boxShadow: AppShadows.subtle,
@@ -121,7 +97,7 @@ class PontoRecommendationStrip extends StatelessWidget {
                                     ),
                                     decoration: BoxDecoration(
                                       color: isTopTier
-                                          ? AppColors.goldSoft
+                                          ? AppColors.primaryDark
                                           : AppColors.secondary,
                                       borderRadius: BorderRadius.circular(8),
                                     ),
@@ -129,12 +105,10 @@ class PontoRecommendationStrip extends StatelessWidget {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
-                                          isTopTier
-                                              ? Icons.star_rounded
-                                              : Icons.verified_outlined,
+                                          LucideIcons.badgeCheck,
                                           size: 12,
                                           color: isTopTier
-                                              ? AppColors.goldText
+                                              ? Colors.white
                                               : AppColors.primaryDark,
                                         ),
                                         const SizedBox(width: 4),
@@ -147,7 +121,7 @@ class PontoRecommendationStrip extends StatelessWidget {
                                               fontSize: 11,
                                               fontWeight: FontWeight.w700,
                                               color: isTopTier
-                                                  ? AppColors.goldText
+                                                  ? Colors.white
                                                   : AppColors.primaryDark,
                                             ),
                                           ),

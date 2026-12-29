@@ -345,28 +345,20 @@ class _DestaqueBuscaTile extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: ponto.destaqueAtivo
-            ? (isTopTier ? AppColors.goldSoft : AppColors.secondary)
-            : AppColors.canvas,
+        color: ponto.destaqueAtivo ? AppColors.secondary : AppColors.canvas,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: ponto.destaqueAtivo && isTopTier
-              ? AppColors.goldBorder
-              : AppColors.border,
+          color: ponto.destaqueAtivo ? AppColors.primary.withValues(alpha: 0.28) : AppColors.border,
         ),
       ),
       child: Row(
         children: [
           Icon(
-            ponto.permiteDestaque
-                ? (isTopTier ? Icons.star_rounded : Icons.verified_outlined)
-                : Icons.lock_outline,
+            ponto.permiteDestaque ? LucideIcons.badgeCheck : Icons.lock_outline,
             size: 18,
-            color: ponto.destaqueAtivo && isTopTier
-                ? AppColors.goldText
-                : (ponto.permiteDestaque
-                      ? AppColors.primaryDark
-                      : AppColors.textLight),
+            color: ponto.permiteDestaque
+                ? AppColors.primaryDark
+                : AppColors.textLight,
           ),
           const SizedBox(width: 10),
           Expanded(

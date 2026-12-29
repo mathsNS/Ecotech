@@ -301,15 +301,18 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _LegendDot(color: AppColors.primary, label: 'Aberto'),
-                  SizedBox(width: 10),
                   _LegendDot(
-                    color: AppColors.primaryDark,
-                    borderColor: AppColors.gold,
+                    color: AppColors.primary,
                     label: 'Destaque',
                   ),
                   SizedBox(width: 10),
-                  _LegendDot(color: Color(0xFF94A099), label: 'Fechado'),
+                  _LegendDot(
+                    color: Colors.white,
+                    borderColor: AppColors.primary,
+                    label: 'Aberto',
+                  ),
+                  SizedBox(width: 10),
+                  _LegendDot(color: Color(0xFFB7C0BA), label: 'Fechado'),
                 ],
               ),
             ),
@@ -394,12 +397,20 @@ class _CollectionPointPin extends StatelessWidget {
     final isTopTier = featured && point.destaqueNivel >= 2;
 
     final fillColor = closed
-        ? const Color(0xFF9AA59E)
-        : (isTopTier ? AppColors.primaryDark : AppColors.primary);
+        ? const Color(0xFFE5E9E6)
+        : (featured
+              ? (isTopTier ? AppColors.primaryDark : AppColors.primary)
+              : Colors.white);
     final borderColor = closed
-        ? const Color(0xFFE5EAE6)
-        : (featured ? AppColors.gold : Colors.white);
-    final size = selected ? 38.0 : (featured ? 35.0 : 32.0);
+        ? Colors.white
+        : (featured ? Colors.white : AppColors.primary);
+    final iconColor = closed
+        ? const Color(0xFF7B857F)
+        : (featured ? Colors.white : AppColors.primary);
+    final tailColor = closed
+        ? const Color(0xFFB8C0BB)
+        : (featured ? fillColor : AppColors.primary);
+    final size = selected ? 40.0 : (featured ? 36.0 : 32.0);
 
     return Semantics(
       button: true,
@@ -408,70 +419,52 @@ class _CollectionPointPin extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: Opacity(
-          opacity: closed ? 0.78 : 1.0,
+          opacity: closed ? 0.82 : 1.0,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    width: size,
-                    height: size,
-                    decoration: BoxDecoration(
-                      color: fillColor,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: borderColor,
-                        width: featured || selected ? 2.6 : 2.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: closed
-                              ? const Color(0x26000000)
-                              : AppColors.primaryDark.withValues(
-                                  alpha: selected ? 0.38 : 0.24,
-                                ),
-                          blurRadius: selected ? 10 : 6,
-                          offset: const Offset(0, 3),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      closed
-                          ? Icons.schedule_rounded
-                          : (featured ? LucideIcons.sparkles : LucideIcons.recycle),
-                      size: selected ? 18 : 16,
-                      color: closed
-                          ? const Color(0xFFF3F5F4)
-                          : (isTopTier ? AppColors.gold : Colors.white),
-                    ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  color: fillColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: borderColor,
+                    width: selected ? 2.8 : 2.2,
                   ),
-                  if (featured)
-                    Positioned(
-                      right: -2,
-                      top: -2,
-                      child: Container(
-                        width: 14,
-                        height: 14,
-                        decoration: BoxDecoration(
-                          color: AppColors.gold,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1.4),
+                  boxShadow: [
+                    if (featured || selected)
+                      BoxShadow(
+                        color: AppColors.primary.withValues(
+                          alpha: selected ? 0.28 : 0.18,
                         ),
-                        child: const Icon(
-                          Icons.star_rounded,
-                          size: 9,
-                          color: AppColors.primaryDark,
+                        blurRadius: selected ? 12 : 8,
+                        spreadRadius: selected ? 2 : 1,
+                        offset: const Offset(0, 2),
+                      )
+                    else
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: closed ? 0.12 : 0.16,
                         ),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
                       ),
-                    ),
-                ],
+                  ],
+                ),
+                child: Icon(
+                  closed
+                      ? LucideIcons.clock
+                      : (featured ? LucideIcons.store : LucideIcons.mapPin),
+                  size: selected ? 18 : 16,
+                  color: iconColor,
+                ),
               ),
               CustomPaint(
                 size: const Size(10, 6),
-                painter: _PinTailPainter(color: fillColor),
+                painter: _PinTailPainter(color: tailColor),
               ),
             ],
           ),

@@ -41,11 +41,7 @@ class CollectionPointCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: selected
-              ? AppColors.primary
-              : (isTopTier && !closed
-                    ? AppColors.goldBorder
-                    : AppColors.border),
+          color: selected ? AppColors.primary : AppColors.border,
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -77,25 +73,18 @@ class CollectionPointCard extends StatelessWidget {
                         ),
                         decoration: BoxDecoration(
                           color: isTopTier
-                              ? AppColors.goldSoft
+                              ? AppColors.primaryDark
                               : AppColors.secondary,
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isTopTier
-                                ? AppColors.goldBorder
-                                : AppColors.border,
-                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              isTopTier
-                                  ? Icons.star_rounded
-                                  : Icons.verified_outlined,
+                              LucideIcons.badgeCheck,
                               size: 12,
                               color: isTopTier
-                                  ? AppColors.goldText
+                                  ? Colors.white
                                   : AppColors.primaryDark,
                             ),
                             const SizedBox(width: 4),
@@ -108,7 +97,7 @@ class CollectionPointCard extends StatelessWidget {
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: isTopTier
-                                      ? AppColors.goldText
+                                      ? Colors.white
                                       : AppColors.primaryDark,
                                 ),
                               ),
