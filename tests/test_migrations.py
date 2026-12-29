@@ -28,7 +28,7 @@ def dados(tmp_path, monkeypatch):
 
 
 def test_banco_vazio_sobe_na_versao_atual(dados):
-    assert dados.buscar_versao_schema() == 31
+    assert dados.buscar_versao_schema() == 32
     aplicadas = dados.conn.execute(
         "SELECT versao, nome FROM schema_migration ORDER BY versao"
     ).fetchall()
@@ -64,6 +64,7 @@ def test_banco_vazio_sobe_na_versao_atual(dados):
         (29, 'historico_pontos_base'),
         (30, 'storage_fotos'),
         (31, 'push_tokens'),
+        (32, 'pagamentos_psp'),
     ]
 
 
@@ -73,7 +74,7 @@ def test_reexecutar_migrations_e_idempotente(dados):
     total = dados.conn.execute(
         "SELECT COUNT(*) FROM schema_migration"
     ).fetchone()[0]
-    assert total == 31
+    assert total == 32
 
 
 def test_pontos_legados_nao_recebem_data_ficticia_de_conquista(dados):
@@ -159,7 +160,7 @@ def test_colunas_legadas_sao_adicionadas_sem_ocultar_erros(tmp_path, monkeypatch
         row['name'] for row in repositorio.conn.execute("PRAGMA table_info(usuario)")
     }
     assert 'password_hash' in colunas
-    assert repositorio.buscar_versao_schema() == 31
+    assert repositorio.buscar_versao_schema() == 32
 
 
 def test_migration_adiciona_ano_de_fabricacao_ao_dispositivo(dados):

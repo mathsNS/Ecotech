@@ -28,6 +28,13 @@ class PlansController extends AsyncNotifier<PlansData> {
     }
   }
 
+  Future<PlanCheckoutData> startCheckout(
+    String planId, {
+    String billingType = 'PIX',
+  }) => ref
+      .read(plansRepositoryProvider)
+      .startCheckout(planId, billingType: billingType);
+
   Future<void> reload() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(

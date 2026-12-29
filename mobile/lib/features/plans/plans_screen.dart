@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_exception.dart';
@@ -127,8 +128,13 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Seu plano mudará de ${current?.name ?? data.currentPlan} para '
-                '${plan.name}. A alteração é imediata neste ambiente de demonstração.',
+                data.gatewayActive && plan.monthlyPrice > 0
+                    ? 'Será gerada uma assinatura mensal de '
+                          '${AppFormatters.moeda(plan.monthlyPrice)} via Pix '
+                          '(Asaas${data.gatewayEnvironment == 'sandbox' ? ' · Sandbox' : ''}). '
+                          'O plano é ativado automaticamente após a confirmação.'
+                    : 'Seu plano mudará de ${current?.name ?? data.currentPlan} para '
+                          '${plan.name}. A alteração é imediata neste ambiente de demonstração.',
                 style: const TextStyle(
                   fontSize: 13.5,
                   height: 1.45,
@@ -148,7 +154,11 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
                   Expanded(
                     child: ElevatedButton(
                       onPressed: () => Navigator.pop(sheetContext, true),
-                      child: const Text('Confirmar alteração'),
+                      child: Text(
+                        data.gatewayActive && plan.monthlyPrice > 0
+                            ? 'Gerar cobrança Pix'
+                            : 'Confirmar alteração',
+                      ),
                     ),
                   ),
                 ],
@@ -161,11 +171,20 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _changingPlan = plan.id);
     try {
-      await ref.read(plansControllerProvider.notifier).changePlan(plan.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Plano ${plan.name} ativado com sucesso.')),
-      );
+      if (data.gatewayActive && plan.monthlyPrice > 0) {
+        final checkout = await ref
+            .read(plansControllerProvider.notifier)
+            .startCheckout(plan.id);
+        if (!mounted) return;
+        await _mostrarCheckoutPix(checkout);
+        await ref.read(plansControllerProvider.notifier).reload();
+      } else {
+        await ref.read(plansControllerProvider.notifier).changePlan(plan.id);
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Plano ${plan.name} ativado com sucesso.')),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       final message = error is ApiException
@@ -176,6 +195,96 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     } finally {
       if (mounted) setState(() => _changingPlan = null);
     }
+  }
+
+  Future<void> _mostrarCheckoutPix(PlanCheckoutData checkout) async {
+    var copiado = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Assinatura ${checkout.planName}',
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Valor mensal: ${AppFormatters.moeda(checkout.monthlyPrice)}'
+                  '${checkout.environment == 'sandbox' ? ' (Ambiente Sandbox)' : ''}',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppColors.textLight,
+                  ),
+                ),
+                if ((checkout.pixCopyPaste ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceSubtle,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: SelectableText(
+                      checkout.pixCopyPaste!,
+                      maxLines: 3,
+                      style: AppTextStyles.monoId.copyWith(
+                        fontSize: 11.5,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await Clipboard.setData(
+                        ClipboardData(text: checkout.pixCopyPaste!),
+                      );
+                      setSheetState(() => copiado = true);
+                    },
+                    icon: Icon(
+                      copiado ? Icons.check_circle_outline : Icons.copy,
+                      size: 18,
+                    ),
+                    label: Text(
+                      copiado
+                          ? 'Código Pix copiado!'
+                          : 'Copiar código Pix (Copia e Cola)',
+                    ),
+                  ),
+                ],
+                if ((checkout.invoiceUrl ?? '').isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'Link da fatura: ${checkout.invoiceUrl}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textLight,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                ElevatedButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: const Text('Já paguei · Atualizar plano'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

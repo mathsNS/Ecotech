@@ -4,26 +4,78 @@ class PlansData {
     required this.plans,
     required this.featureFlags,
     required this.demoEnvironment,
+    this.gatewayActive = false,
+    this.gatewayEnvironment = 'desabilitado',
+    this.activeSubscriptionStatus,
   });
 
-  factory PlansData.fromJson(Map<String, dynamic> json) => PlansData(
-    currentPlan: json['plano_atual'] as String? ?? 'free',
-    plans: (json['planos'] as List? ?? const [])
-        .map((item) => PlanData.fromJson(Map<String, dynamic>.from(item as Map)))
-        .toList(),
-    featureFlags: Map<String, bool>.from(
-      (json['feature_flags'] as Map?)?.map(
-            (key, value) => MapEntry(key.toString(), value == true),
-          ) ??
-          const {},
-    ),
-    demoEnvironment: json['ambiente_demonstracao'] == true,
-  );
+  factory PlansData.fromJson(Map<String, dynamic> json) {
+    final assinatura = json['assinatura_atual'];
+    return PlansData(
+      currentPlan: json['plano_atual'] as String? ?? 'free',
+      plans: (json['planos'] as List? ?? const [])
+          .map(
+            (item) => PlanData.fromJson(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList(),
+      featureFlags: Map<String, bool>.from(
+        (json['feature_flags'] as Map?)?.map(
+              (key, value) => MapEntry(key.toString(), value == true),
+            ) ??
+            const {},
+      ),
+      demoEnvironment: json['ambiente_demonstracao'] == true,
+      gatewayActive: json['gateway_ativo'] == true,
+      gatewayEnvironment:
+          json['gateway_ambiente'] as String? ?? 'desabilitado',
+      activeSubscriptionStatus: assinatura is Map
+          ? assinatura['status'] as String?
+          : null,
+    );
+  }
 
   final String currentPlan;
   final List<PlanData> plans;
   final Map<String, bool> featureFlags;
   final bool demoEnvironment;
+  final bool gatewayActive;
+  final String gatewayEnvironment;
+  final String? activeSubscriptionStatus;
+}
+
+class PlanCheckoutData {
+  const PlanCheckoutData({
+    required this.planId,
+    required this.planName,
+    required this.monthlyPrice,
+    required this.environment,
+    required this.status,
+    this.invoiceUrl,
+    this.pixCopyPaste,
+  });
+
+  factory PlanCheckoutData.fromJson(Map<String, dynamic> json) {
+    final raw = json['checkout'] is Map
+        ? Map<String, dynamic>.from(json['checkout'] as Map)
+        : json;
+    return PlanCheckoutData(
+      planId: raw['plano_id'] as String? ?? '',
+      planName: raw['plano_nome'] as String? ?? '',
+      monthlyPrice: (raw['valor_mensal'] as num?)?.toDouble() ?? 0,
+      environment: raw['ambiente'] as String? ?? 'sandbox',
+      status: raw['status'] as String? ?? 'pendente',
+      invoiceUrl: raw['invoice_url'] as String?,
+      pixCopyPaste: raw['pix_copia_cola'] as String?,
+    );
+  }
+
+  final String planId;
+  final String planName;
+  final double monthlyPrice;
+  final String environment;
+  final String status;
+  final String? invoiceUrl;
+  final String? pixCopyPaste;
 }
 
 class PlanData {

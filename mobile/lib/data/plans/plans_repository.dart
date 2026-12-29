@@ -17,6 +17,17 @@ class PlansRepository {
     await _json('POST', '/api/v1/planos/alterar', data: {'plano': planId}),
   );
 
+  Future<PlanCheckoutData> startCheckout(
+    String planId, {
+    String billingType = 'PIX',
+  }) async => PlanCheckoutData.fromJson(
+    await _json(
+      'POST',
+      '/api/v1/planos/checkout',
+      data: {'plano': planId, 'forma_pagamento': billingType},
+    ),
+  );
+
   Future<Map<String, dynamic>> _json(
     String method,
     String path, {

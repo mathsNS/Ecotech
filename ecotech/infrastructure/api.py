@@ -47,6 +47,7 @@ from ..application.services import (
     ServicoUsuario,
 )
 from .notificacoes_externas import DespachanteNotificacoesExternas
+from .pagamentos import criar_gateway_pagamento_padrao
 from .pdf import gerar_cdf, gerar_mtr, gerar_relatorio_pnrs_pdf
 from .persistence.lgpd_repo import (
     VERSAO_PRIVACIDADE_ATUAL,
@@ -146,6 +147,10 @@ def criar_blueprint_api_v1(
         servico_despacho=servico_despacho,
     )
     notificador_externo = DespachanteNotificacoesExternas()
+
+    def _obter_gateway_pagamento():
+        ext = current_app.extensions.get('gateway_pagamento')
+        return ext if ext is not None else criar_gateway_pagamento_padrao()
 
     @bp.errorhandler(413)
     def corpo_excedido(_erro):
@@ -3634,12 +3639,17 @@ def criar_blueprint_api_v1(
         payload = request.usuario_token
         if payload['tipo'] != 'empresa':
             return jsonify({'erro': 'Planos estao disponiveis apenas para empresas'}), 403
+        gw = _obter_gateway_pagamento()
         plano_atual = dados.buscar_plano_empresa(payload['sub'])
         return jsonify({
             'plano_atual': plano_atual,
             'feature_flags': recursos_do_plano(plano_atual),
             'planos': listar_planos(),
-            'ambiente_demonstracao': True,
+            'ambiente_demonstracao': not gw.configurado,
+            'gateway_ativo': gw.configurado,
+            'gateway_provedor': gw.provedor if gw.configurado else None,
+            'gateway_ambiente': gw.ambiente,
+            'assinatura_atual': dados.buscar_assinatura_atual_empresa(payload['sub']),
         })
 
     @bp.route('/planos/alterar', methods=['POST'])
@@ -3650,10 +3660,29 @@ def criar_blueprint_api_v1(
             return jsonify({'erro': 'Planos estao disponiveis apenas para empresas'}), 403
         corpo = request.get_json(silent=True) or {}
         plano_id = str(corpo.get('plano', '')).strip().lower()
-        if buscar_plano(plano_id) is None:
+        plano_obj = buscar_plano(plano_id)
+        if plano_obj is None:
             return jsonify({'erro': 'Plano invalido'}), 400
+        gw = _obter_gateway_pagamento()
+        if plano_id != 'free' and gw.configurado:
+            return jsonify({
+                'erro': 'Este plano exige assinatura pelo checkout de pagamento.',
+                'requer_checkout': True,
+            }), 402
         plano_anterior = dados.buscar_plano_empresa(payload['sub'])
         repetido = plano_anterior == plano_id
+        if plano_id == 'free' and gw.configurado:
+            assinatura = dados.buscar_assinatura_atual_empresa(payload['sub'])
+            if assinatura and assinatura.get('psp_subscription_id') and assinatura.get('status') in ('ativa', 'pendente'):
+                try:
+                    gw.cancelar_assinatura(assinatura['psp_subscription_id'])
+                except Exception:
+                    pass
+                dados.atualizar_assinatura_por_webhook(
+                    psp_subscription_id=assinatura['psp_subscription_id'],
+                    novo_status='cancelada',
+                    rebaixar_para_free=True,
+                )
         if not repetido:
             dados.atualizar_plano_empresa(payload['sub'], plano_id)
         return jsonify({
@@ -3663,8 +3692,258 @@ def criar_blueprint_api_v1(
             'repetido': repetido,
             'feature_flags': recursos_do_plano(plano_id),
             'planos': listar_planos(),
-            'ambiente_demonstracao': True,
+            'ambiente_demonstracao': not gw.configurado,
+            'gateway_ativo': gw.configurado,
+            'assinatura_atual': dados.buscar_assinatura_atual_empresa(payload['sub']),
         })
+
+    @bp.route('/planos/checkout', methods=['POST'])
+    @requer_autenticacao_api
+    def checkout_plano_api():
+        payload = request.usuario_token
+        if payload['tipo'] != 'empresa':
+            return jsonify({'erro': 'Planos estao disponiveis apenas para empresas'}), 403
+        gw = _obter_gateway_pagamento()
+        if not gw.configurado:
+            return jsonify({
+                'erro': 'Gateway de pagamentos nao configurado neste ambiente.'
+            }), 503
+        corpo = request.get_json(silent=True) or {}
+        plano_id = str(corpo.get('plano', '')).strip().lower()
+        plano_obj = buscar_plano(plano_id)
+        if plano_obj is None or float(plano_obj.get('preco_mensal') or 0) <= 0:
+            return jsonify({'erro': 'Selecione um plano pago valido (professional ou enterprise).'}), 400
+        billing_type = str(corpo.get('forma_pagamento') or 'PIX').strip().upper()
+        empresa_row = dados.buscar_empresa(payload['sub'])
+        usuario_row = dados.buscar_usuario(payload['sub'])
+        if not empresa_row or not usuario_row:
+            return jsonify({'erro': 'Empresa nao encontrada'}), 404
+        try:
+            customer_existente = dados.buscar_psp_customer_empresa(payload['sub'], gw.provedor)
+            customer_id = gw.garantir_cliente(
+                empresa_id=payload['sub'],
+                nome=empresa_row['razao_social'] or usuario_row['nome'],
+                email=usuario_row['email'],
+                cnpj=empresa_row['cnpj'],
+                customer_id_existente=customer_existente,
+            )
+            checkout = gw.criar_assinatura_plano(
+                customer_id=customer_id,
+                plano_id=plano_id,
+                nome_plano=plano_obj['nome'],
+                valor_mensal=float(plano_obj['preco_mensal']),
+                external_reference=f"plano:{payload['sub']}:{plano_id}",
+                billing_type=billing_type,
+            )
+            assinatura = dados.registrar_assinatura_checkout(
+                empresa_id=payload['sub'],
+                plano_id=plano_id,
+                valor_mensal_centavos=int(round(float(plano_obj['preco_mensal']) * 100)),
+                provedor=gw.provedor,
+                psp_customer_id=checkout['psp_customer_id'],
+                psp_subscription_id=checkout['psp_subscription_id'],
+                psp_payment_id=checkout.get('psp_payment_id'),
+                invoice_url=checkout.get('invoice_url'),
+                pix_copia_cola=checkout.get('pix_copia_cola'),
+                status=checkout.get('status') or 'pendente',
+            )
+        except (ValueError, RuntimeError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+        return jsonify({
+            'ok': True,
+            'checkout': {
+                **checkout,
+                'plano_id': plano_id,
+                'plano_nome': plano_obj['nome'],
+                'valor_mensal': float(plano_obj['preco_mensal']),
+            },
+            'assinatura': assinatura,
+        }), 201
+
+    @bp.route('/admin/saques/<saque_id>/disparar-pix', methods=['POST'])
+    @requer_autenticacao_api
+    def admin_disparar_pix_saque_api(saque_id):
+        bloqueio = _exigir_admin()
+        if bloqueio:
+            return bloqueio
+        gw = _obter_gateway_pagamento()
+        if not gw.configurado:
+            return jsonify({'erro': 'Gateway Pix Asaas nao configurado neste ambiente.'}), 503
+        saque_row = dados.buscar_saque_por_id(saque_id)
+        if not saque_row:
+            return jsonify({'erro': 'Saque nao encontrado.'}), 404
+        status_atual = str(saque_row.get('status') or '').lower()
+        if status_atual not in ('pendente', 'em_analise'):
+            return jsonify({'erro': f'Saque em status "{status_atual}" nao pode ser enviado ao Pix.'}), 409
+        if saque_row.get('psp_transfer_id'):
+            return jsonify({'erro': 'Transferencia Pix ja foi disparada para este saque.'}), 409
+        chave_pix = str(saque_row.get('chave_pix') or '').strip()
+        if not chave_pix:
+            return jsonify({'erro': 'Saque sem chave Pix cadastrada.'}), 400
+        valor_reais = round(int(saque_row.get('valor_centavos') or 0) / 100.0, 2) or float(saque_row.get('valor') or 0)
+        try:
+            if status_atual == 'pendente':
+                dados.atualizar_status_saque_admin(
+                    saque_id=saque_id,
+                    admin_id=request.usuario_token['sub'],
+                    acao='analisar',
+                )
+            transfer = gw.transferir_pix(
+                valor_reais=valor_reais,
+                chave_pix=chave_pix,
+                descricao=f'EcoTech Saque #{saque_id[:8]}',
+                external_reference=f'saque:{saque_id}',
+            )
+            dados.vincular_transferencia_pix_saque(
+                saque_id,
+                provedor=gw.provedor,
+                psp_transfer_id=transfer['transfer_id'],
+                psp_status=transfer['status'],
+            )
+            resultado_ledger = None
+            if transfer['status'] == 'DONE':
+                resultado_ledger = dados.atualizar_status_saque_admin(
+                    saque_id=saque_id,
+                    admin_id=request.usuario_token['sub'],
+                    acao='pagar',
+                    protocolo=transfer['protocolo'],
+                )
+                u_row = dados.buscar_usuario(saque_row['id_usuario'])
+                if u_row and u_row['email']:
+                    notificador_externo.notificar_saque_pago(
+                        u_row['email'], valor_reais, transfer['protocolo']
+                    )
+                notificador_externo.notificar_usuario_push(
+                    dados,
+                    saque_row['id_usuario'],
+                    'Saque Pix confirmado',
+                    f'Seu saque de R$ {valor_reais:.2f} foi pago!',
+                    {'tipo': 'saque_pago', 'saque_id': saque_id},
+                )
+        except (ValueError, RuntimeError) as exc:
+            return jsonify({'erro': str(exc)}), 400
+        return jsonify({
+            'ok': True,
+            'saque_id': saque_id,
+            'transferencia': transfer,
+            'ledger': resultado_ledger,
+        }), 200
+
+    @bp.route('/webhooks/asaas', methods=['POST'])
+    def webhook_asaas_api():
+        gw = _obter_gateway_pagamento()
+        token_recebido = (
+            request.headers.get('asaas-access-token')
+            or request.headers.get('Asaas-Access-Token')
+            or ''
+        )
+        if not gw.validar_webhook(token_recebido):
+            return jsonify({'erro': 'Token de webhook invalido'}), 401
+        corpo = request.get_json(silent=True) or {}
+        tipo_evento = str(corpo.get('event') or '').strip().upper()
+        if not tipo_evento:
+            return jsonify({'erro': 'Evento de webhook ausente'}), 400
+
+        pagamento = corpo.get('payment') or {}
+        assinatura_ev = corpo.get('subscription') or {}
+        transferencia = corpo.get('transfer') or {}
+        entidade_id = (
+            corpo.get('id')
+            or pagamento.get('id')
+            or transferencia.get('id')
+            or assinatura_ev.get('id')
+            or 'sem_id'
+        )
+        evento_id = f"{tipo_evento}:{entidade_id}"
+        ref_externa = (
+            pagamento.get('externalReference')
+            or transferencia.get('externalReference')
+            or assinatura_ev.get('externalReference')
+            or ''
+        )
+
+        novo = dados.registrar_webhook_idempotente(
+            evento_id=evento_id,
+            provedor='asaas',
+            tipo_evento=tipo_evento,
+            referencia_externa=str(ref_externa or ''),
+            payload=corpo,
+        )
+        if not novo:
+            return jsonify({'ok': True, 'repetido': True}), 200
+
+        acao_executada = 'ignorado'
+        if tipo_evento in ('PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'):
+            sub_id = str(pagamento.get('subscription') or '').strip() or None
+            pay_id = str(pagamento.get('id') or '').strip() or None
+            atualizada = dados.atualizar_assinatura_por_webhook(
+                psp_subscription_id=sub_id,
+                psp_payment_id=pay_id,
+                novo_status='ativa',
+                ativar_plano=True,
+            )
+            if atualizada:
+                acao_executada = f"plano_ativado:{atualizada['plano_id']}"
+                dados.salvar_notificacao(
+                    atualizada['empresa_id'],
+                    f"Assinatura do plano {atualizada['plano_id'].title()} confirmada com sucesso!",
+                    chave_idempotencia=f'webhook:{evento_id}',
+                )
+        elif tipo_evento in ('PAYMENT_OVERDUE', 'SUBSCRIPTION_DELETED', 'SUBSCRIPTION_INACTIVATED'):
+            sub_id = str(pagamento.get('subscription') or assinatura_ev.get('id') or '').strip() or None
+            pay_id = str(pagamento.get('id') or '').strip() or None
+            rebaixar = tipo_evento != 'PAYMENT_OVERDUE'
+            atualizada = dados.atualizar_assinatura_por_webhook(
+                psp_subscription_id=sub_id,
+                psp_payment_id=pay_id,
+                novo_status='inadimplente' if tipo_evento == 'PAYMENT_OVERDUE' else 'cancelada',
+                rebaixar_para_free=rebaixar,
+            )
+            if atualizada:
+                acao_executada = 'plano_rebaixado_free' if rebaixar else 'assinatura_inadimplente'
+        elif tipo_evento == 'TRANSFER_DONE':
+            tid = str(transferencia.get('id') or '').strip()
+            saque_row = dados.buscar_saque_por_psp_transfer(tid) if tid else None
+            if saque_row and str(saque_row.get('status') or '').lower() in ('pendente', 'em_analise'):
+                protocolo = str(transferencia.get('endToEndIdentifier') or tid)
+                dados.vincular_transferencia_pix_saque(
+                    saque_row['id'], provedor='asaas', psp_transfer_id=tid, psp_status='DONE'
+                )
+                dados.atualizar_status_saque_admin(
+                    saque_id=saque_row['id'],
+                    admin_id='webhook:asaas',
+                    acao='pagar',
+                    protocolo=protocolo,
+                )
+                valor_r = round(int(saque_row.get('valor_centavos') or 0) / 100.0, 2) or float(saque_row.get('valor') or 0)
+                u_row = dados.buscar_usuario(saque_row['id_usuario'])
+                if u_row and u_row['email']:
+                    notificador_externo.notificar_saque_pago(u_row['email'], valor_r, protocolo)
+                notificador_externo.notificar_usuario_push(
+                    dados,
+                    saque_row['id_usuario'],
+                    'Saque Pix confirmado',
+                    f'Seu saque de R$ {valor_r:.2f} foi pago!',
+                    {'tipo': 'saque_pago', 'saque_id': saque_row['id']},
+                )
+                acao_executada = f"saque_pago:{saque_row['id']}"
+        elif tipo_evento in ('TRANSFER_FAILED', 'TRANSFER_CANCELLED'):
+            tid = str(transferencia.get('id') or '').strip()
+            saque_row = dados.buscar_saque_por_psp_transfer(tid) if tid else None
+            if saque_row and str(saque_row.get('status') or '').lower() in ('pendente', 'em_analise'):
+                motivo = str(transferencia.get('failReason') or 'Transferencia Pix rejeitada pelo PSP.')
+                dados.vincular_transferencia_pix_saque(
+                    saque_row['id'], provedor='asaas', psp_transfer_id=tid, psp_status=tipo_evento
+                )
+                dados.atualizar_status_saque_admin(
+                    saque_id=saque_row['id'],
+                    admin_id='webhook:asaas',
+                    acao='estornar',
+                    motivo=motivo,
+                )
+                acao_executada = f"saque_estornado:{saque_row['id']}"
+
+        return jsonify({'ok': True, 'repetido': False, 'acao': acao_executada}), 200
 
     @bp.route('/operacoes', methods=['GET'])
     @requer_autenticacao_api
