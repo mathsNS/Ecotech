@@ -330,7 +330,10 @@ def criar_app() -> Flask:
     
     @app.route('/')
     def index():
-        """Página inicial / Hero visual."""
+        """Página inicial / Hero visual (redireciona ao PWA quando ECOTECH_PUBLIC_APP_URL estiver ativo)."""
+        public_app_url = os.environ.get('ECOTECH_PUBLIC_APP_URL', '').strip()
+        if public_app_url.startswith(('https://', 'http://')):
+            return redirect(public_app_url, code=302)
         usuario = dados_usuario()
         return render_template('index.html', usuario=usuario)
     

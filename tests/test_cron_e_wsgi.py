@@ -44,3 +44,19 @@ def test_wsgi_expoe_app_e_application(tmp_path, monkeypatch):
 
     importlib.reload(wsgi)
     assert wsgi.app is wsgi.application
+
+
+def test_raiz_redireciona_para_pwa_quando_public_app_url_configurado(tmp_path, monkeypatch):
+    monkeypatch.setenv('ECOTECH_DB_PATH', str(tmp_path / 'redirect.db'))
+    monkeypatch.setenv('ECOTECH_SEED_DEMO', 'false')
+    monkeypatch.setenv('ECOTECH_PUBLIC_APP_URL', 'https://ecotech-br.pages.dev')
+    app = criar_app()
+    client = app.test_client()
+
+    resp = client.get('/', follow_redirects=False)
+    assert resp.status_code == 302
+    assert resp.headers['Location'] == 'https://ecotech-br.pages.dev'
+
+    # Rotas legais e health continuam servidas normalmente
+    assert client.get('/health').status_code == 200
+    assert client.get('/privacidade').status_code == 200
