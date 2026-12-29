@@ -6,6 +6,7 @@ neste modulo, ela ja existe nos services e no dominio.
 """
 
 import csv
+import hmac
 import io
 import json
 import math
@@ -4721,6 +4722,17 @@ def criar_blueprint_api_v1(
         except ValueError as exc:
             return jsonify({'erro': str(exc)}), 400
         return jsonify({'ok': True, 'dispositivo': registro}), 201
+
+    @bp.route('/interno/processar-ofertas', methods=['POST'])
+    def interno_processar_ofertas_api():
+        esperado = os.environ.get('ECOTECH_CRON_SECRET', '').strip()
+        if len(esperado) < 16:
+            return jsonify({'erro': 'ECOTECH_CRON_SECRET nao configurado.'}), 503
+        recebido = request.headers.get('X-Cron-Secret', '').strip()
+        if not recebido or not hmac.compare_digest(recebido, esperado):
+            return jsonify({'erro': 'Nao autorizado.'}), 401
+        ativadas = servico_despacho.processar_ofertas_expiradas(datetime.now())
+        return jsonify({'ok': True, 'ativadas': len(ativadas)}), 200
 
     return bp
 

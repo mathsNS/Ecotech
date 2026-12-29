@@ -1,0 +1,9 @@
+flask>=3.0.0,<4.0.0
+python-dotenv>=1.0.0,<2.0.0
+fpdf2>=2.8.0,<3.0.0
+pillow>=10.4,<14
+segno>=1.6.1,<2.0.0
+pyjwt>=2.8.0,<3.0.0
+cryptography>=43.0
+sentry-sdk[flask]>=2.19.0
+gunicorn>=23.0.0,<24.0.0
