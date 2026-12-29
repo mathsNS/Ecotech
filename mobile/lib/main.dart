@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'core/router/app_router.dart';
 import 'core/api/api_config.dart';
+import 'core/observability/app_observability.dart';
+import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   ApiConfig.validate();
   LicenseRegistry.addLicense(() async* {
     final license = await rootBundle.loadString(
@@ -20,7 +22,9 @@ void main() {
     );
     yield LicenseEntryWithLineBreaks(['PlusJakartaSans'], jakartaLicense);
   });
-  runApp(const ProviderScope(child: EcoTechApp()));
+  await AppObservability.runGuarded(
+    () => runApp(const ProviderScope(child: EcoTechApp())),
+  );
 }
 
 class EcoTechApp extends ConsumerWidget {

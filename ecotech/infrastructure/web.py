@@ -141,6 +141,8 @@ def criar_app() -> Flask:
     mimetypes.add_type('font/woff2', '.woff2')
     app = Flask(__name__)
     configurar_seguranca(app)
+    from .observabilidade import inicializar_observabilidade
+    inicializar_observabilidade(app.config.get('ECOTECH_ENV'))
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(hours=8)
     app.config.setdefault('CSRF_ENABLED', True)
     app.add_template_filter(formatar_data_br, 'data_br')
