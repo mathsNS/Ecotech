@@ -83,13 +83,24 @@ def inicializar_observabilidade(ambiente: str | None = None) -> bool:
     except ValueError:
         traces = 0.05
 
-    sentry_sdk.init(
-        dsn=dsn,
-        integrations=[FlaskIntegration()],
-        environment=env,
-        traces_sample_rate=max(0.0, min(1.0, traces)),
-        send_default_pii=False,
-        before_send=sanitizar_evento_sentry,
-    )
+    opcoes: dict[str, Any] = {
+        'dsn': dsn,
+        'integrations': [FlaskIntegration()],
+        'environment': env,
+        'traces_sample_rate': max(0.0, min(1.0, traces)),
+        'before_send': sanitizar_evento_sentry,
+    }
+    try:
+        from sentry_sdk.consts import DEFAULT_OPTIONS
+        if 'send_default_pii' in DEFAULT_OPTIONS:
+            opcoes['send_default_pii'] = False
+    except Exception:
+        pass
+
+    try:
+        sentry_sdk.init(**opcoes)
+    except Exception as exc:  # pragma: no cover - observabilidade nunca derruba a API
+        logger.warning('Falha ao inicializar Sentry: %s', exc)
+        return False
     _SENTRY_INICIALIZADO = True
     return True
