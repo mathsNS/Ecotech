@@ -4,6 +4,7 @@ from ecotech.infrastructure.notificacoes_externas import (
     DespachanteNotificacoesExternas,
     ServicoEmailTransacional,
     ServicoPushFCM,
+    ServicoWhatsAppCloud,
 )
 
 
@@ -84,3 +85,58 @@ def test_fcm_push_monta_payload_e_dispara_quando_configurado(monkeypatch):
     assert len(enviados) == 1
     assert enviados[0][2]['to'] == 'dev-tok-1'
     assert enviados[0][2]['data']['sol_id'] == 's1'
+
+
+def test_resend_http_envia_texto_e_html_identidade_ecotech(monkeypatch):
+    monkeypatch.delenv('ECOTECH_SMTP_HOST', raising=False)
+    monkeypatch.setenv('ECOTECH_RESEND_API_KEY', 're_test_12345')
+    monkeypatch.setenv('ECOTECH_EMAIL_FROM', 'EcoTech <no-reply@ecotech.com.br>')
+
+    enviados = []
+    email_svc = ServicoEmailTransacional(
+        http_sender=lambda url, key, payload: enviados.append((url, key, payload)) or True
+    )
+    assert email_svc.provedor == 'resend'
+    desp = DespachanteNotificacoesExternas(email_service=email_svc)
+    assert desp.notificar_recuperacao_senha('ana@ecotech.com.br', '654321') is True
+
+    assert len(enviados) == 1
+    url, key, payload = enviados[0]
+    assert url == 'https://api.resend.com/emails'
+    assert key == 're_test_12345'
+    assert payload['to'] == ['ana@ecotech.com.br']
+    assert '654321' in payload['text']
+    assert '654321' in payload['html']
+    assert '#1E6A43' in payload['html']
+
+
+def test_whatsapp_cloud_api_normaliza_telefone_br_e_envia_texto_e_template(monkeypatch):
+    monkeypatch.delenv('ECOTECH_WHATSAPP_TOKEN', raising=False)
+    monkeypatch.delenv('ECOTECH_WHATSAPP_PHONE_ID', raising=False)
+    wa_off = ServicoWhatsAppCloud()
+    assert wa_off.configurado is False
+    assert wa_off.enviar_texto('(88) 99999-1234', 'Oi') is False
+    assert ServicoWhatsAppCloud.normalizar_telefone_br('(88) 99999-1234') == '5588999991234'
+    assert ServicoWhatsAppCloud.normalizar_telefone_br('+55 11 98888-7777') == '5511988887777'
+
+    enviados = []
+    monkeypatch.setenv('ECOTECH_WHATSAPP_TOKEN', 'EAAG_TESTE')
+    monkeypatch.setenv('ECOTECH_WHATSAPP_PHONE_ID', '1020304050')
+    monkeypatch.setenv('ECOTECH_WHATSAPP_API_VERSION', 'v21.0')
+    wa_on = ServicoWhatsAppCloud(
+        http_sender=lambda ep, tok, payload: enviados.append((ep, tok, payload)) or True
+    )
+    assert wa_on.enviar_texto('(88) 99999-1234', 'Saque pago!') is True
+    assert wa_on.enviar_template('88999991234', 'saque_pago', ['R$ 50,00', 'PIX-99']) is True
+
+    assert len(enviados) == 2
+    assert enviados[0][0] == 'https://graph.facebook.com/v21.0/1020304050/messages'
+    assert enviados[0][2]['to'] == '5588999991234'
+    assert enviados[0][2]['type'] == 'text'
+    assert enviados[1][2]['type'] == 'template'
+    assert enviados[1][2]['template']['name'] == 'saque_pago'
+    assert enviados[1][2]['template']['components'][0]['parameters'][0]['text'] == 'R$ 50,00'
+
+    desp = DespachanteNotificacoesExternas(whatsapp_service=wa_on)
+    status = desp.status_canais()
+    assert status['whatsapp'] is True
