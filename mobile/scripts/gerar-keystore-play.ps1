@@ -10,9 +10,17 @@ if (Test-Path $resolvedKeystore) {
     throw "Keystore ja existe em $resolvedKeystore. Nao sobrescreva uma chave de upload ja publicada na Play Store!"
 }
 
-$keytool = Get-Command keytool -ErrorAction SilentlyContinue
-if (-not $keytool) {
-    throw "keytool nao encontrado no PATH. Instale o JDK 17+ ou abra o terminal com JAVA_HOME configurado."
+$keytoolCmd = Get-Command keytool -ErrorAction SilentlyContinue
+$keytoolPath = if ($keytoolCmd) { $keytoolCmd.Source } else { $null }
+if (-not $keytoolPath) {
+    $candidatos = @(
+        "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe",
+        "$env:JAVA_HOME\bin\keytool.exe"
+    )
+    $keytoolPath = $candidatos | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+}
+if (-not $keytoolPath) {
+    throw "keytool nao encontrado no PATH nem no JBR do Android Studio. Instale o JDK 17+ ou configure JAVA_HOME."
 }
 
 $storePass = Read-Host -Prompt "Digite uma senha forte para a Keystore (min. 12 caracteres)" -AsSecureString
@@ -24,7 +32,7 @@ if ($storePassPlain.Length -lt 8) {
 }
 
 Write-Host "Gerando chave de upload RSA 2048-bit (validade 27 anos)..." -ForegroundColor Green
-& keytool -genkey -v `
+& $keytoolPath -genkey -v `
     -keystore $resolvedKeystore `
     -keyalg RSA -keysize 2048 -validity 10000 `
     -alias $Alias `
