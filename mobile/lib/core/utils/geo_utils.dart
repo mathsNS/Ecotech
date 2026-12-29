@@ -91,33 +91,40 @@ const diasSemanaAbreviados = <String>[
 /// Obtém a localização atual do dispositivo (GPS nativo ou Geolocation no Safari/Web).
 Future<UserLocationData?> obterLocalizacaoDispositivo() async {
   try {
-    final servicoAtivo = await Geolocator.isLocationServiceEnabled();
-    if (!servicoAtivo) return null;
-
-    var permissao = await Geolocator.checkPermission();
-    if (permissao == LocationPermission.denied) {
-      permissao = await Geolocator.requestPermission();
-    }
-    if (permissao == LocationPermission.denied ||
-        permissao == LocationPermission.deniedForever) {
-      return null;
-    }
-
-    final pos = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.medium,
-        timeLimit: Duration(seconds: 8),
-      ),
-    );
-    return UserLocationData(
-      latitude: pos.latitude,
-      longitude: pos.longitude,
-      rotulo: 'Sua localização atual',
-      origem: 'gps',
+    return await _capturarGpsInterno().timeout(
+      const Duration(seconds: 6),
+      onTimeout: () => null,
     );
   } catch (_) {
     return null;
   }
+}
+
+Future<UserLocationData?> _capturarGpsInterno() async {
+  final servicoAtivo = await Geolocator.isLocationServiceEnabled();
+  if (!servicoAtivo) return null;
+
+  var permissao = await Geolocator.checkPermission();
+  if (permissao == LocationPermission.denied) {
+    permissao = await Geolocator.requestPermission();
+  }
+  if (permissao == LocationPermission.denied ||
+      permissao == LocationPermission.deniedForever) {
+    return null;
+  }
+
+  final pos = await Geolocator.getCurrentPosition(
+    locationSettings: const LocationSettings(
+      accuracy: LocationAccuracy.medium,
+      timeLimit: Duration(seconds: 5),
+    ),
+  );
+  return UserLocationData(
+    latitude: pos.latitude,
+    longitude: pos.longitude,
+    rotulo: 'Sua localização atual',
+    origem: 'gps',
+  );
 }
 
 /// Provider de captura de GPS (pode ser substituído em testes de widget).

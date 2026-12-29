@@ -180,8 +180,9 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
             ),
             children: [
               TileLayer(
-                urlTemplate:
-                    'https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
+                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                fallbackUrl:
+                    'https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',
                 userAgentPackageName: 'br.com.ecotech.app',
                 tileProvider: tileProviderOverride,
               ),
@@ -325,7 +326,7 @@ class PontosMapViewState extends ConsumerState<PontosMapView> {
                 borderRadius: BorderRadius.circular(6),
               ),
               child: const Text(
-                '© OSM · CARTO',
+                '© OpenStreetMap',
                 style: TextStyle(
                   fontSize: 9.5,
                   color: AppColors.textLight,
