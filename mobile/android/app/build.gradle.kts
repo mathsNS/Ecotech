@@ -62,8 +62,19 @@ android {
 
     buildTypes {
         release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            val requireSigning = project.hasProperty("requireReleaseSigning")
             if (hasReleaseSigning) {
                 signingConfig = signingConfigs.getByName("release")
+            } else if (requireSigning) {
+                throw org.gradle.api.GradleException(
+                    "Build Google Play exige assinatura release configurada em android/key.properties ou variaveis ECOTECH_KEYSTORE_*."
+                )
             } else {
                 // Fallback apenas para homologacao local sem keystore configurado.
                 // Para publicacao em loja, configure android/key.properties ou variaveis ECOTECH_KEYSTORE_*.

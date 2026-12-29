@@ -47,7 +47,9 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Assinatura de release Android (nunca commitar chaves)
+# Assinatura de release Android e credenciais Firebase (nunca commitar chaves)
 android/key.properties
 *.jks
 *.keystore
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
